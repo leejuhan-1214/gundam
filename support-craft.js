@@ -46,6 +46,7 @@ export function createSupportCraft(T) {
   ring.userData.combatFx=true;marker.add(ring,story.root);
   carrier.ship.visible=false;marker.add(carrier.ship);
   function setObjective(stage,world){
+    story.releaseCarrier();
     marker.visible=Boolean(stage?.point);
     for(const model of models.values())model.visible=false;
     if(!marker.visible){story.set(null,world);return;}
@@ -71,6 +72,6 @@ export function createSupportCraft(T) {
     chosen.rotation.y=yaw;
   }
   return {fighter,marker,setObjective,storyTarget:story.root,traceStoryRay:story.trace,
-    hitStoryRay:story.hitRay,hitStoryBlade:story.hitBlade,canInteractStory:story.canInteract,pushStory:story.push,
+    storyCenter:story.center,hitStoryRay:story.hitRay,hitStoryBlade:story.hitBlade,canInteractStory:story.canInteract,pushStory:story.push,
     get ready(){return carrier.ready;}};
 }

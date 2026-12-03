@@ -1,3 +1,4 @@
+import {getStoryCarrier} from './ambient-craft.js';
 // Mission targets face local +Z. Only their visible fitted meshes can confirm a shot.
 const Y_AXIS=[0,1,0],face=[Math.PI/2,0,0];
 const paint={navy:0x3d5064,blue:0x7585a0,iron:0x485259,black:0x272e32,metal:0xa4ada9,
@@ -101,12 +102,6 @@ function cargo(w,v){
 }
 function aircraft(w,v){
   const c=paint;
-  if(v==='gaw'){
-    // The active objective is the Gaw's outer engine and its attached violet wing, at saber height.
-    w.wing(0x766386,[[-13,-1.6],[-3,2.1],[7.8,1.73],[11.3,-2.22],[4.8,-3.15],[-7.6,-2.87]],.82,.66);
-    for(const x of [-2.13,1.42]){w.ell(0x766386,[x,.74,.26],[1.96,1.70,5.20]);w.tube(c.iron,[x,.81,3.89],1.56,.77,face);w.tube(c.black,[x,.81,4.30],1.29,.18,face);w.ell(c.metal,[x,.81,4.31],[.52,.52,.29]);w.tube(c.iron,[x,.80,-4.41],1.04,.75,face);}
-    w.box(c.maroon,[-6.86,1.57,-.52],[2.05,.16,2.09],[0,.24,0]);return;
-  }
   if(v==='gunperry'){
     w.box(c.olive,[0,1.79,-.28],[5.52,2.86,8.30]);w.box(c.iron,[0,.29,-.17],[5.87,.45,8.56]);w.ell(c.khaki,[0,3.27,3.40],[1.93,1.23,2.81]);w.ell(c.window,[0,3.95,4.08],[1.40,.71,1.88]);
     for(const s of [-1,1]){w.wing(c.olive,[[s*1,.91],[s*7.75,1.32],[s*8.52,-1.51],[s*2.31,-2.84]],3.21,.55);w.tube(c.deep,[s*6.11,3.79,-.21],2.65,.88);w.tube(c.black,[s*6.11,4.27,-.21],2.25,.11);w.tube(c.khaki,[s*6.11,4.35,-.21],.49,.15);
@@ -168,20 +163,40 @@ export function createStoryProps(T,airframes){
   const cameraRay=new T.Raycaster(),bladeRay=new T.Ray(),hilt=new T.Vector3(),tip=new T.Vector3(),first=new T.Vector3(),last=new T.Vector3(),boundsHit=new T.Vector3();
   const intersections=[];
   const pushRay=new T.Ray(),pushDirection=new T.Vector3(),pushCenter=new T.Vector3(),lastPush=new T.Vector3(),delta=new T.Vector3();
-  let make=null,stage=null,stroke=-1,pushed=0,site=null,ground=0;
+  const wingBox=new T.Box3(new T.Vector3(51,-5.4,-20),new T.Vector3(74,7.7,12));
+  const wingPoint=new T.Vector3();
+  let make=null,stage=null,stroke=-1,pushed=0,site=null,ground=0,carrier=null;
+  function releaseCarrier(){
+    // Preserve the ship's world pose when handing it back for the crash animation.
+    if(carrier?.parent===root){
+      carrier.updateWorldMatrix(true,false);const pose=carrier.matrixWorld.clone();root.remove(carrier);
+      pose.decompose(carrier.position,carrier.quaternion,carrier.scale);carrier.updateWorldMatrix(false,true);
+    }
+    carrier=null;
+  }
   function set(s,world){
+    releaseCarrier();
     root.clear();root.visible=false;targets.length=0;stage=null;stroke=-1;pushed=0;lastPush.set(0,0,0);site=world;
     if(!s?.action?.prop||!s.point)return;
     const {prop,variant=''}=s.action,key=prop+'|'+variant;
-    if(!templates.has(key)){make??=workshop(T);templates.set(key,buildProp(T,make,airframes,prop,variant));}
-    const model=templates.get(key);if(!model)return;
+    let model;
+    if(variant==='gaw'&&prop==='aircraft'){
+      // The goal lies on the port-side fan cowl of the complete 159 m carrier.
+      carrier=getStoryCarrier(T,world);model=carrier;model.position.set(-62,-1.1,6);
+      model.rotation.set(0,0,0);model.visible=true;
+    }else{
+      if(!templates.has(key)){make??=workshop(T);templates.set(key,buildProp(T,make,airframes,prop,variant));}
+      model=templates.get(key);
+    }
+    if(!model)return;
     stage=s;ground=world.navigationSurfaceAt?.(s.point.x,s.point.z)??world.heightAt(s.point.x,s.point.z);root.add(model);root.visible=true;
     const airborne=prop==='aircraft'?variant==='gaw'?7.5:variant==='gunperry'?4.5:12:prop==='ship'?7.0:0;
     let y=s.action.height??airborne;
     if(s.minAltitude&&['fire','saber','boost'].includes(s.action.input))y=Math.max(y,s.minAltitude);
-    root.position.set(0,y,0);root.rotation.set(0,Math.atan2(-s.point.x,-s.point.z||.001)+.38,0);
+    root.position.set(0,y,0);root.rotation.set(0,carrier?1.99:Math.atan2(-s.point.x,-s.point.z||.001)+.38,0);
     root.traverseVisible(o=>{if(o.isMesh&&!o.userData.combatFx)targets.push(o);});
-    root.updateWorldMatrix(true,true);bounds.setFromObject(root);
+    root.updateWorldMatrix(true,true);
+    if(carrier)bounds.copy(wingBox).applyMatrix4(carrier.matrixWorld);else bounds.setFromObject(root);
   }
   function trace(ray,far){
     if(!stage||!root.visible||!root.parent?.visible||!(far>=0))return Infinity;
@@ -189,7 +204,12 @@ export function createStoryProps(T,airframes){
       if(!ray.intersectBox(bounds,boundsHit)||boundsHit.distanceToSquared(ray.origin)>far*far)return Infinity;
     }
     cast.ray.copy(ray);cast.near=0;cast.far=far;intersections.length=0;
-    cast.intersectObjects(targets,false,intersections);return intersections[0]?.distance??Infinity;
+    cast.intersectObjects(targets,false,intersections);
+    if(carrier){
+      const first=intersections[0];if(!first)return Infinity;
+      carrier.worldToLocal(wingPoint.copy(first.point));return wingBox.containsPoint(wingPoint)?first.distance:Infinity;
+    }
+    return intersections[0]?.distance??Infinity;
   }
   function event(weapon){return {stageId:stage.id,weapon};}
   function hitRay(ray,far,weapon){
@@ -249,5 +269,6 @@ export function createStoryProps(T,airframes){
     }
     return pushed>=4.19;
   }
-  return {root,set,trace,hitRay,hitBlade,canInteract,push};
+  const center=out=>stage?bounds.getCenter(out):null;
+  return {root,set,releaseCarrier,center,trace,hitRay,hitBlade,canInteract,push};
 }

@@ -131,9 +131,15 @@ function assaultCarrier(T){
   const armor=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:flightDeckTexture(T),roughness:.62,metalness:.17,side:T.DoubleSide}));
   armor.castShadow=true;armor.receiveShadow=true;root.add(armor);root.name='가우 공격항모';return root;
 }
+// The target stage and the subsequent crash retain the same authored airframe.
+const carriers=new WeakMap();
+export function getStoryCarrier(T,world){
+  if(!carriers.has(world))carriers.set(world,assaultCarrier(T));
+  return carriers.get(world);
+}
 export function createStoryShips(THREE,scene,world){
   const group=new THREE.Group();group.name='Story aircraft';scene.add(group);
-  let carrier=null,chapterId=0,stageIndex=-1,t=0,fall=null,smoke=null;
+  let carrier=null,chapterId=0,stageIndex=-1,t=0,fall=null,smoke=null,wingApproach=false;
   function wreck(chapter,index){return chapter===11&&index>=1||chapter===10&&index>=2}
   function wreckSmoke(){
     const group=new THREE.Group(),canvas=document.createElement('canvas');canvas.width=canvas.height=64;
@@ -144,10 +150,11 @@ export function createStoryShips(THREE,scene,world){
     for(let i=0;i<6;i++){const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false});group.add(new THREE.Sprite(mat))}
     group.name='추락 지점 연기';return group
   }
-  function clear(){if(carrier){carrier.visible=false;carrier.removeFromParent()}if(smoke){smoke.visible=false;smoke.removeFromParent()}chapterId=0;stageIndex=-1;t=0;fall=null}
+  function clear(){if(carrier){carrier.visible=false;carrier.removeFromParent()}if(smoke){smoke.visible=false;smoke.removeFromParent()}chapterId=0;stageIndex=-1;t=0;fall=null;wingApproach=false}
   function update(dt=0){
     if(!carrier?.visible)return;
     t+=Math.max(0,Math.min(.25,dt));
+    if(wingApproach)return;
     const isWreck=wreck(chapterId,stageIndex);
     if(isWreck){
       const x=chapterId===11?174:73,z=chapterId===11?39:-175,y=world.heightAt(x,z);
@@ -179,13 +186,14 @@ export function createStoryShips(THREE,scene,world){
   function set(chapter,stage,index=0){
     const id=typeof chapter==='number'?chapter:chapter?.id;
     if(![6,9,10,11].includes(id)||!stage){clear();return}
-    if(!carrier)carrier=assaultCarrier(THREE);
+    if(!carrier)carrier=getStoryCarrier(THREE,world);
+    wingApproach=id===11&&stage.action?.variant==='gaw';
     if(id===chapterId&&!wreck(chapterId,stageIndex)&&wreck(id,index))fall={time:t,p:carrier.position.clone(),yaw:carrier.rotation.y};
     else if(id!==chapterId||!wreck(id,index))fall=null;
     if(id!==chapterId)t=0;
     if(smoke&&!wreck(id,index)){smoke.visible=false;smoke.removeFromParent()}
     chapterId=id;stageIndex=index;carrier.visible=true;
-    if(carrier.parent!==group)group.add(carrier);update(0)
+    if(!wingApproach&&carrier.parent!==group)group.add(carrier);update(0)
   }
   return {group,set,update,clear}
 }

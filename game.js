@@ -97,7 +97,7 @@ async function start() {
   const craft=createSupportCraft(THREE);scene.add(craft.marker);actor.add(craft.fighter);
   craft.marker.visible=craft.fighter.visible=false;
   const focus=new THREE.Vector3(),projected=new THREE.Vector3();
-  const objectivePosition=new THREE.Vector3(),objectiveBounds=new THREE.Box3(),velocity=new THREE.Vector3();
+  const objectivePosition=new THREE.Vector3(),velocity=new THREE.Vector3();
   const mobile=()=>stage.clientWidth/stage.clientHeight<.9;
   const frame={actor,camera,reserve,yaw:0,active:false,fighter:false,fighterModel:craft.fighter,aimNdc:new THREE.Vector2()};
   const reticle=$('crosshair');
@@ -185,7 +185,7 @@ async function start() {
     if(frame.fighter){actor.position.y=Math.max(actor.position.y,world.heightAt(actor.position.x,actor.position.z)+3.5);}
     if(order.point){
       const {x,z}=order.point;
-      if(order.action&&craft.storyTarget?.visible)objectiveBounds.setFromObject(craft.storyTarget).getCenter(objectivePosition);
+      if(order.action&&craft.storyTarget?.visible)craft.storyCenter(objectivePosition);
       else objectivePosition.set(x,(world.navigationSurfaceAt?.(x,z)??world.heightAt(x,z))+Math.max(5.2,order.minAltitude||0),z);
     }
     showObjective(order);text('objective-progress','');
