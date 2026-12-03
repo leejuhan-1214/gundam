@@ -301,7 +301,12 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     }
     if(vulcan){
       const side=shooterSide;shooterSide=-shooterSide;
-      if(frame.fighter)return frame.actor.localToWorld(from.set(side*.65,.3,3.4));
+      if(frame.fighter){
+        const model=frame.fighterModel;
+        const socket=model?.userData.vulcanSocket;
+        if(socket)return model.localToWorld(from.set(side*socket[0],socket[1],socket[2]));
+        return frame.actor.localToWorld(from.set(side*.65,.3,3.4));
+      }
       if(headJoint)return headJoint.localToWorld(from.set(side*VULCAN_EYELET.x,VULCAN_EYELET.y,VULCAN_EYELET.z));
       return from.set(side*.51,16.35,1.02).applyAxisAngle(unitY,frame.yaw||0).add(frame.actor.position);
     }

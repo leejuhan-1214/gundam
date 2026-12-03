@@ -88,7 +88,7 @@ async function start() {
   craft.marker.visible=craft.fighter.visible=false;
   const focus=new THREE.Vector3(),projected=new THREE.Vector3();
   const mobile=()=>stage.clientWidth/stage.clientHeight<.9;
-  const frame={actor,camera,yaw:0,active:false,fighter:false,aimNdc:new THREE.Vector2()};
+  const frame={actor,camera,yaw:0,active:false,fighter:false,fighterModel:craft.fighter,aimNdc:new THREE.Vector2()};
   const reticle=$('crosshair');
   const weapons=['rifle','saber','vulcan'];
   const weaponNames={rifle:'빔 라이플',saber:'빔 사벨',vulcan:'헤드 발칸'};

@@ -91,6 +91,12 @@ export function createAirframes(T){
     for(const s of [-1,1]){
       surface([[s*.48,.73,.68],[s*.43,.79,1.25],[s*.32,.47,2.12],[s*.36,.39,2.03],[s*.49,.55,.89]],0x78aab3,2);
       surface([[s*.77,.04,1.03],[s*.58,.0,2.51],[s*.32,-.23,3.72],[s*.31,-.36,3.73],[s*.55,-.30,2.47],[s*.76,-.26,1.05]],white);
+      // Two paired gun apertures sit in each cheek of the folding nose section.
+      for(const x of [.431,.506]){
+        part(cylinder,blue,[s*x,-.14,3.07],[.069,.68,.069],[Math.PI/2,0,0]);
+        part(cylinder,dark,[s*x,-.14,3.40],[.054,.06,.054],[Math.PI/2,0,0],1);
+        part(cylinder,black,[s*x,-.14,3.434],[.036,.008,.036],[Math.PI/2,0,0],1);
+      }
       rod([s*.51,.52,.44],[s*.43,.41,1.51],.045,white);rod([s*.43,.41,1.51],[s*.32,.32,2.28],.041,white);
       rod([s*.48,.76,.72],[s*.43,.84,1.19],.030,white);rod([s*.43,.84,1.19],[s*.32,.47,2.1],.027,white);
       rod([s*.48,.62,1.43],[s*.40,.82,1.35],.026,alloy);
@@ -111,7 +117,9 @@ export function createAirframes(T){
     fin(0,[[.53,-3.91],[.59,-2.16],[2.03,-3.31],[2.22,-4.1],[1.92,-4.14]],.17,redLight,red);
     fin(0,[[.72,-4.01],[.72,-3.51],[1.91,-3.94],[1.99,-4.08]],.185,0xb34043,red);
     decal('WB 102',[0,.845,-1.70],1.12,.3,[1,0,0],[0,0,1]);
-    return finish('FF-X7 Core Fighter');
+    const craft=finish('FF-X7 Core Fighter');
+    craft.userData.vulcanSocket=[.4685,-.14,3.44];
+    return craft;
   }
   function liftFan(x,z,y,r){
     part(cylinder,black,[x,y,z],[r,.13,r],undefined,1);

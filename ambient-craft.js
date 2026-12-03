@@ -170,9 +170,9 @@ export function createStoryShips(THREE,scene,world){
     }
     // Slow, continuous arcs keep the aircraft in the local action area across long holds.
     const phase=t*(chapterId===10?.040:.028)+(chapterId===9?.72:0);
-    const x=chapterId===10?Math.sin(phase)*151:Math.sin(phase+.30)*192+48;
-    const z=chapterId===10?-121+Math.cos(phase)*88:188+Math.cos(phase)*72;
-    const y=chapterId===9?145:chapterId===11?114:chapterId===10?125:142;
+    const x=chapterId===10?Math.sin(phase)*151:Math.sin(phase+.30)*192+(chapterId===6?110:48);
+    const z=chapterId===10?-121+Math.cos(phase)*88:(chapterId===6?280:188)+Math.cos(phase)*72;
+    const y=chapterId===9?145:chapterId===11?114:chapterId===10?125:136;
     const dx=Math.cos(phase+(chapterId===10?0:.30))*(chapterId===10?151:192),dz=-Math.sin(phase)*(chapterId===10?88:72);
     carrier.position.set(x,y+Math.sin(phase*.9)*3.1,z);carrier.rotation.set(.012,Math.atan2(dx,dz),.048*Math.cos(phase))
   }
