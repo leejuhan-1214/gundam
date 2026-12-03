@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { createWorld } from './world.js';
-import { createUnits } from './units.js';
+import { createUnits, preloadZaku } from './units.js';
 import { createCombat } from './combat.js';
 import { createLaunch, createThrusters } from './flight.js';
 import { createPilot } from './motion.js';
+import { createSaber } from './saber.js';
 import { createDrive } from './pilot.js';
 import { bindInputs } from './input.js';
 import { createMaps } from './map.js';
@@ -65,12 +66,11 @@ async function start() {
   const actor=new THREE.Group();scene.add(actor);
   const camera=new THREE.PerspectiveCamera(43,1,.25,3100);
   const drive=createDrive(actor,world), vehicle=drive.state;
-  const combat=createCombat(THREE,scene,world,createUnits(THREE));
   const maps=createMaps(world,$('radar-canvas'),$('world-map'));
   const mobile=()=>stage.clientWidth/stage.clientHeight<.9;
   let phase='ready', initialized=false, introTime=0, follow=true, yaw=Math.PI, pitch=.17, distance=38;
-  let hasView=false, lastHud=-1000, shotAim=0, saberPose=0, equip='rx78';
-  let launch, jets, rig;
+  let hasView=false, lastHud=-1000, shotAim=0, equip='rx78';
+  let launch, jets, rig, saber, combat;
   const focus=new THREE.Vector3(),nextFocus=new THREE.Vector3(),boom=new THREE.Vector3();
   const cameraAim=new THREE.Vector3();
   const frame={actor,camera,yaw:0,active:false};
@@ -84,11 +84,16 @@ async function start() {
     camera.aspect=w/h;
     camera.fov=(phase==='ready'||phase==='launch')?(mobile()?52:45):(mobile()?57:47);
     camera.clearViewOffset();
-    if(phase==='ready'||phase==='launch'){
-      const shift=mobile()?0:(phase==='ready'?-.135:-.055);
-      camera.setViewOffset(w,h,Math.round(w*shift),Math.round(h*(mobile()?(phase==='ready'?-.135:0):0)),w,h);
-    }
+    if(phase==='ready'||phase==='launch')frameLaunchCamera(phase==='ready'?0:Math.min(introTime/5.1,1));
     camera.updateProjectionMatrix();
+  }
+  function frameLaunchCamera(progress) {
+    const w=stage.clientWidth,h=stage.clientHeight;
+    const offset=1-THREE.MathUtils.smoothstep(progress,0,.8);
+    const x=mobile()?0:Math.round(-.135*w*offset);
+    const y=mobile()?Math.round(.082*h*offset):0;
+    if(!camera.view?.enabled || camera.view.offsetX!==x || camera.view.offsetY!==y || camera.view.fullWidth!==w || camera.view.fullHeight!==h)
+      camera.setViewOffset(w,h,x,y,w,h);
   }
   new ResizeObserver(setProjection).observe(stage);setProjection();
   function setPhase(value) {
@@ -122,7 +127,7 @@ async function start() {
   }
   function finishIntro() {
     if(!initialized)return;
-    launch.clear();drive.reset();
+    saber.reset();shotAim=0;launch.clear();drive.reset();
     setPhase('play');hasView=false;setView(true);yaw=vehicle.yaw+Math.PI;pitch=.16;distance=37;input.clear();
   }
   function go() {
@@ -137,7 +142,7 @@ async function start() {
   function returnToLaunch() {
     if(!initialized)return;
     input.clear();drive.reset();combat.reset();maps.clearWaypoint();introTime=0;hasView=false;
-    shotAim=0;saberPose=0;setPhase('ready');launch.pose(0);jets.update(.1,{power:0,airborne:false});$('next-sortie').hidden=true;
+    shotAim=0;saber.reset();setPhase('ready');launch.pose(0);jets.update(.1,{power:0,airborne:false});$('next-sortie').hidden=true;
   }
   const input=bindInputs(canvas,{
     canPlay:()=>initialized && phase==='play'&&!paused(),
@@ -153,7 +158,7 @@ async function start() {
   });
   $('launch').addEventListener('click',go);$('skip').addEventListener('click',go);$('respawn').addEventListener('click',go);
   $('view').addEventListener('click',()=>setView(!follow));$('reset').addEventListener('click',returnToLaunch);
-  $('next-sortie').addEventListener('click',()=>{if(phase==='play'&&combat.getHud().cleared){combat.reset();$('next-sortie').hidden=true;canvas.focus({preventScroll:true});}});
+  $('next-sortie').addEventListener('click',()=>{if(phase==='play'&&combat.getHud().cleared){saber.reset();shotAim=0;combat.reset();$('next-sortie').hidden=true;canvas.focus({preventScroll:true});}});
   $('help').addEventListener('click',openHelp);$('close-help').addEventListener('click',()=>help.close());
   $('open-map').addEventListener('click',toggleMap);$('close-map').addEventListener('click',()=>mapDialog.close());
   for(const dlg of [help,mapDialog]){
@@ -169,7 +174,11 @@ async function start() {
   document.addEventListener('fullscreenchange',()=>fs.setAttribute('aria-pressed',String(!!document.fullscreenElement)));
   $('launch').disabled=true;
   const loader=new GLTFLoader();
-  const gltf=await loader.loadAsync('./assets/gundam.glb',e=>{if(e.total)$('loading-label').textContent='기체 불러오는 중 '+Math.round(100*e.loaded/e.total)+'%';});
+  const [gltf]=await Promise.all([
+    loader.loadAsync('./assets/gundam.glb'),
+    preloadZaku(THREE,loader)
+  ]);
+  combat=createCombat(THREE,scene,world,createUnits(THREE));
   const suit=gltf.scene;actor.add(suit);
   let armor;
   suit.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false;if(!armor&&o.material.map)armor=o.material;}});
@@ -183,10 +192,12 @@ async function start() {
   }
   select.addEventListener('change',equipSuit);equipSuit();
   rig=createPilot(THREE,suit);launch=createLaunch(THREE,actor,suit);jets=createThrusters(THREE,actor,suit);
+  saber=createSaber(THREE,actor,suit);frame.saber=saber;
   initialized=true;$('launch').disabled=false;
   function introView(progress){
     const cue=launch.pose(progress);camera.position.copy(cue.camera);
-    if(mobile())camera.position.sub(cue.target).multiplyScalar(1.24).add(cue.target);
+    frameLaunchCamera(progress);
+    if(mobile())camera.position.sub(cue.target).multiplyScalar(Math.max(1.24,.78/camera.aspect)).add(cue.target);
     camera.lookAt(cue.target);camera.updateMatrixWorld();light();
   }
   function playView(dt) {
@@ -235,17 +246,18 @@ async function start() {
     pressed.follow=follow;pressed.aimYaw=Math.atan2(cameraAim.x,cameraAim.z);
     drive.step(dt,pressed);frame.yaw=vehicle.yaw;
     playView(dt);
-    if(pressed.saber && combat.playerFire('saber',frame))saberPose=1;
+    if(pressed.saber)combat.playerFire('saber',frame);
     else if(pressed.fire && combat.playerFire('rifle',frame))shotAim=1;
-    shotAim=Math.max(0,shotAim-dt*1.65);saberPose=Math.max(0,saberPose-dt*2.6);
+    shotAim=saber.state.active?0:Math.max(0,shotAim-dt*1.65);
     const speed=clamp(vehicle.speed/(vehicle.boost?30:7.2),0,1);
     rig.update(dt,{speed,boosting:vehicle.boost,crouch:vehicle.crouch,turn:vehicle.turn,
       reverse:vehicle.reverse,airborne:vehicle.airborne,vertical:clamp(vehicle.vy/21,-1,1),
-      forward:vehicle.forward,lateral:vehicle.lateral,aim:shotAim,firing:shotAim,saber:saberPose});
+      forward:vehicle.forward,lateral:vehicle.lateral,aim:shotAim,firing:shotAim});
+    saber.update(dt);
     jets.update(dt,{power:vehicle.power,vertical:clamp(vehicle.vy/21,-1,1),speed:clamp(vehicle.speed/48,0,1),forward:vehicle.forward,airborne:vehicle.airborne});
     combat.update(dt,frame);
     const stats=combat.getHud();
-    if(stats.defeated){input.clear();jets.update(.2,{power:0,airborne:false});setPhase('down');}
+    if(stats.defeated){input.clear();saber.reset();jets.update(.2,{power:0,airborne:false});setPhase('down');}
     return stats;
   }
   let previousTime=0;

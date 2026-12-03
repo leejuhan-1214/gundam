@@ -21,21 +21,20 @@ export function createWorld(THREE, scene) {
   const body=color(0xffffff), steel=color(0xffffff,0.55,0.41), terrain=color(0xffffff,0.98,0)
   const rubber=color(0x334044,0.9,0.025)
   const paint=color(0xffffff,0.85,0.02)
-  const foliage=color(0xffffff,0.93,0.01)
   const lamp=new THREE.MeshBasicMaterial({color:0xffe9bc,toneMapped:false})
   const blueGlass=color(0x648d9f,0.32,0.38)
   blueGlass.emissive.setHex(0x192c38)
   const cube=new THREE.BoxGeometry(1,1,1)
   const cylinder=new THREE.CylinderGeometry(0.5,0.5,1,16)
   const sphere=new THREE.SphereGeometry(0.5,14,8)
-  const leaves=new THREE.IcosahedronGeometry(0.5,1)
   const plane=new THREE.PlaneGeometry(1,1)
   const batches=new Map(), colorCache=new Map(), marker=new THREE.Object3D()
   const axis=new THREE.Vector3(0,1,0),vec=new THREE.Vector3()
   const neutral=0xffffff
   function instance(geo,mat,tint) {
-    const key=geo.uuid+mat.uuid
-    if(!batches.has(key)) batches.set(key,{geo,mat,matrices:[],colors:[]})
+    const casts=mat!==paint&&mat!==lamp&&mat!==terrain&&geo!==plane&&marker.position.y>.36&&marker.scale.y>.19
+    const key=geo.uuid+mat.uuid+(casts?'s':'')
+    if(!batches.has(key)) batches.set(key,{geo,mat,casts,matrices:[],colors:[]})
     const batch=batches.get(key)
     marker.updateMatrix()
     batch.matrices.push(marker.matrix.clone())
@@ -96,18 +95,41 @@ export function createWorld(THREE, scene) {
     mat.customProgramCacheKey=()=> 'metre-texture-'+size.join('-')
     return mat
   }
+  // Seeded, seamless value noise supplies weathering at aggregate and metre scales.
+  function noiseField(n) {
+    const values=new Float32Array(n*n)
+    for(let i=0;i<values.length;i++)values[i]=random()
+    return (x,y)=>{
+      x=(x%n+n)%n;y=(y%n+n)%n
+      const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j
+      const a=u*u*(3-2*u),b=v*v*(3-2*v)
+      const left=values[j*n+i]*(1-b)+values[((j+1)%n)*n+i]*b
+      const right=values[j*n+(i+1)%n]*(1-b)+values[((j+1)%n)*n+(i+1)%n]*b
+      return left*(1-a)+right*a
+    }
+  }
   function groundTile(asphalt) {
-    const c=canvas(256), pixels=c.createImageData(256,256)
-    for(let k=0;k<pixels.data.length;k+=4){
-      const v=(asphalt?98:211)+(random()-.5)*(asphalt?15:11)
-      pixels.data[k]=v;pixels.data[k+1]=v+(asphalt?5:0);pixels.data[k+2]=v+(asphalt?6:-5);pixels.data[k+3]=255
+    const size=512,c=canvas(size),pixels=c.createImageData(size,size),field=noiseField(32)
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const i=(y*size+x)*4
+      const broad=field(x/64,y/64), mottling=field(x/16,y/16)
+      const base=asphalt?88:182
+      const v=base+(broad-.5)*(asphalt?20:28)+(mottling-.5)*13+(random()-.5)*(asphalt?26:16)
+      pixels.data[i]=v;pixels.data[i+1]=v+(asphalt?5:1);pixels.data[i+2]=v+(asphalt?7:-1);pixels.data[i+3]=255
     }
     c.putImageData(pixels,0,0)
-    if(!asphalt){
-      c.strokeStyle='rgba(65,70,69,0.35)';c.lineWidth=2
-      c.strokeRect(0,0,256,256)
-      c.strokeStyle='rgba(84,83,78,0.16)';c.lineWidth=1
-      c.beginPath();c.moveTo(126,0);c.lineTo(126,101);c.lineTo(59,169);c.lineTo(0,169);c.stroke()
+    if(!asphalt) {
+      c.strokeStyle='rgba(83,84,78,.68)';c.lineWidth=2;c.strokeRect(.5,.5,511,511)
+      c.strokeStyle='rgba(247,245,230,.53)';c.lineWidth=1;c.strokeRect(2.2,2.2,508,508)
+      for(const y of [7,504])for(const x of [7,504]){
+        c.fillStyle='rgba(90,91,86,.52)';c.beginPath();c.arc(x,y,1.4,0,Math.PI*2);c.fill()
+      }
+      for(let i=0;i<8;i++){
+        const x=range(0,512),y=range(0,512),r=range(10,76)
+        const g=c.createRadialGradient(x,y,0,x,y,r)
+        g.addColorStop(0,'rgba(67,71,64,.07)');g.addColorStop(1,'rgba(67,71,64,0)')
+        c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
+      }
     }
     return map(c,true)
   }
@@ -221,7 +243,7 @@ export function createWorld(THREE, scene) {
   }
   function yardLine(x,z,w,d,shade=0xe3ba50,y=.076){box(paint,shade,x,y,z,w,.017,d)}
   // The open launch compound is raised only a few centimetres above its approach roads.
-  box(slab,0xb6b6a7,0,.016,-13,186,.085,173)
+  box(slab,0xa3a696,0,.016,-13,186,.085,173)
   for(const lane of [-47,47]) {
     yardLine(lane,-13,.24,160)
     yardLine(lane+Math.sign(lane)*.54,-13,.09,160,ivory)
@@ -267,6 +289,84 @@ export function createWorld(THREE, scene) {
   rampGeo.computeVertexNormals()
   mesh(rampGeo,color(0xb6a080),0,0,0)
   for(const x of [-8.1,8.1]) beam(steel,0xd5a665,[x,2.035,6],[x,.046,11],.17,.17)
+  // Bolt-on service panels, traverse rails and removable machinery covers on the actual carrier deck.
+  const deckCanvas=canvas(900,1500),plateNoise=noiseField(48)
+  const deckPixels=deckCanvas.createImageData(900,1500)
+  for(let y=0;y<1500;y++)for(let x=0;x<900;x++){
+    const i=(y*900+x)*4
+    const faded=plateNoise(x/85,y/85)*16+plateNoise(x/12,y/12)*9+(random()-.5)*9
+    deckPixels.data[i]=113+faded;deckPixels.data[i+1]=112+faded;deckPixels.data[i+2]=99+faded;deckPixels.data[i+3]=255
+  }
+  deckCanvas.putImageData(deckPixels,0,0)
+  function deckPlate(x,y,w,h,grille=false) {
+    deckCanvas.fillStyle='rgba(21,29,29,.72)';deckCanvas.fillRect(x,y,w,h)
+    const fill=deckCanvas.createLinearGradient(x,y,x+w,y+h)
+    fill.addColorStop(0,'#a1a095');fill.addColorStop(.46,'#898b82');fill.addColorStop(1,'#797d75')
+    deckCanvas.fillStyle=fill;deckCanvas.fillRect(x+3,y+3,w-6,h-6)
+    deckCanvas.strokeStyle='rgba(215,215,193,.55)';deckCanvas.lineWidth=2
+    deckCanvas.strokeRect(x+5,y+5,w-10,h-10)
+    if(grille){
+      for(let j=y+15;j<y+h-13;j+=8){
+        deckCanvas.fillStyle='#555f5c';deckCanvas.fillRect(x+16,j,w-32,4)
+        deckCanvas.fillStyle='#a5a99b';deckCanvas.fillRect(x+16,j+4,w-32,1.8)
+      }
+    }
+    for(const dx of [11,w-11])for(const dy of [11,h-11]){
+      deckCanvas.fillStyle='#66695d';deckCanvas.beginPath();deckCanvas.arc(x+dx,y+dy,3.5,0,Math.PI*2);deckCanvas.fill()
+      deckCanvas.fillStyle='#b2b3a0';deckCanvas.fillRect(x+dx-1.6,y+dy-2.1,2.6,1.2)
+    }
+  }
+  for(let r=0;r<8;r++){
+    for(const x of [47,684])deckPlate(x,36+r*181,169,165,r%3===1)
+    for(const x of [240,460])deckPlate(x,36+r*181,198,165)
+  }
+  for(const x of [15,859]){
+    deckCanvas.save();deckCanvas.beginPath();deckCanvas.rect(x,18,26,1462);deckCanvas.clip()
+    deckCanvas.fillStyle='#6c6551';deckCanvas.fillRect(x,18,26,1462)
+    deckCanvas.fillStyle='#c9a85b'
+    for(let y=-24;y<1500;y+=47){
+      deckCanvas.beginPath();deckCanvas.moveTo(x,y+19);deckCanvas.lineTo(x+27,y-8);deckCanvas.lineTo(x+27,y+12);deckCanvas.lineTo(x,y+39);deckCanvas.fill()
+    }
+    deckCanvas.restore()
+  }
+  for(let i=0;i<4200;i++){
+    const x=range(1,898),y=range(1,1498)
+    deckCanvas.fillStyle=i%3?'rgba(39,47,47,.16)':'rgba(224,225,209,.22)'
+    deckCanvas.fillRect(x,y,range(.4,5),range(.5,2))
+  }
+  deckCanvas.save();deckCanvas.translate(789,1350);deckCanvas.rotate(-Math.PI/2)
+  deckCanvas.fillStyle='#cfc9af';deckCanvas.font='bold 27px monospace';deckCanvas.fillText('E.F.S.F.  07',0,0);deckCanvas.restore()
+  const deckMat=new THREE.MeshStandardMaterial({map:map(deckCanvas),roughness:.8,metalness:.26})
+  const deckSurface=mesh(new THREE.PlaneGeometry(17.54,29.8),deckMat,0,2.024,-9,-Math.PI/2)
+  deckSurface.receiveShadow=true
+  for(const side of [-1,1]){
+    for(const z of [-20,-13.5,-7,0,4.1]){
+      box(steel,0x586460,side*8.95,1.32,z, .22,.68,2.7)
+      box(paint,0xb8aa7f,side*9.075,1.45,z,.045,.23,1.65)
+      box(steel,0xd4c8a7,side*9.08,1.02,z,.07,.12,.42)
+    }
+    box(steel,charcoal,side*5.16,2.045,-8.4,.29,.06,28.2)
+    box(steel,0xb9b9a8,side*5.16,2.085,-8.4,.083,.035,28.1)
+    for(const z of [-20,-11.4,-2.8,4.5]){
+      box(steel,0x5e6865,side*6.82,2.07,z,.78,.10,.49)
+      box(body,0xb5a476,side*6.82,2.13,z,.32,.09,.29)
+    }
+  }
+  // Recessed outer service trench and tie-down markings around the laydown area.
+  const apron=canvas(1024,1024)
+  const asphaltTone=apron.createRadialGradient(520,470,110,520,470,630)
+  asphaltTone.addColorStop(0,'rgba(45,47,44,.14)');asphaltTone.addColorStop(1,'rgba(45,47,44,0)')
+  apron.fillStyle=asphaltTone;apron.fillRect(0,0,1024,1024)
+  for(const lane of [167,212,801,843]){
+    for(let n=0;n<25;n++){
+      const x=lane+range(-10,10),y=range(0,380)
+      const g=apron.createLinearGradient(x,y,x,900)
+      g.addColorStop(0,'rgba(44,45,42,0)');g.addColorStop(.33,'rgba(44,45,42,.037)');g.addColorStop(.72,'rgba(44,45,42,.054)');g.addColorStop(1,'rgba(44,45,42,0)')
+      apron.strokeStyle=g;apron.lineWidth=range(2,5);apron.beginPath();apron.moveTo(x,y);apron.bezierCurveTo(x-15,420,x+8,650,x+5,980);apron.stroke()
+    }
+  }
+  const apronMat=new THREE.MeshBasicMaterial({map:map(apron),transparent:true,depthWrite:false})
+  mesh(new THREE.PlaneGeometry(66,66),apronMat,0,.094,-8,-Math.PI/2)
   const mapFootprints=[], roofGrid=new Map()
   function footprint(x,z,w,d,kind){mapFootprints.push({x,z,w,d,kind})}
   function roof(x,z,w,d,y) {
@@ -347,30 +447,160 @@ export function createWorld(THREE, scene) {
       box(lamp,neutral,bx,h*.63,z+d/2+.31,doorWidth*.53,.14,.2)
     }
     box(steel,0x82908e,x+w*.22,h+.7,z-d*.16,w*.25,1.4,d*.33)
+    // North-light roof monitors and loading-door canopies give working sheds a toothed skyline.
+    const count=Math.max(2,Math.floor(d/9))
+    for(let row=0;row<count;row++){
+      const rz=z+(row-(count-1)/2)*(d*.77/count)
+      shape(cube,steel,0x9faeac,x,h+1.1,rz,w*.76,.42,3.85,-.33)
+      shape(cube,blueGlass,neutral,x,h+1.56,rz+1.77,w*.75,1.60,.22)
+    }
+    box(steel,0x718184,x,h*.625,z+d*.5+1.55,w*.89,.34,3.15)
+    for(const side of [-1,1]){
+      beam(steel,0x919994,[x+side*w*.40,h*.49,z+d*.5],[x+side*w*.40,h*.61,z+d*.5+2.9],.2)
+      box(steel,0x838b84,x+side*w*.47,h*.5,z+d*.5+.22,.22,h,.22)
+    }
     solid(x,z,w,d,h+.2);footprint(x,z,w,d,'warehouse');roof(x,z,w,d,h+.2)
     contact(x,z,w*1.3,d*1.36)
   }
   warehouse(-56,-92,38,16,14,0xaf7659)
   sign('MAINTENANCE|YARD 07 / SERVICE DEPOT',-57,10.8,-83.7,18,4.5)
   warehouse(66,-92,40,16,11.8,0x92956a)
+  // Flight-line control room. A dark continuous observation window sits above the service apron.
+  const cx=-33,cz=-53
+  box(slab,0xbcb9a8,cx,.35,cz,17,.7,14)
+  for(const x of [cx-6.7,cx+6.7])for(const z of [cz-4.6,cz+4.6]){
+    box(steel,0x5d6969,x,5.7,z,.82,11.4,.82)
+    box(body,0xbeb89f,x,.48,z,1.78,.96,1.78)
+  }
+  box(cladding,0x8e9993,cx-2.4,3.7,cz,9.0,7.4,8)
+  for(const side of [-1,1])beam(steel,0xa69a75,[cx+side*6.5,1.7,cz+4.35],[cx-side*6.2,9.1,cz+4.35],.32)
+  box(steel,0x686f68,cx,9.38,cz,18,.75,14.6)
+  box(body,0xc18a56,cx,10.53,cz,16.3,1.67,12.1)
+  box(blueGlass,neutral,cx,12.42,cz,15.8,2.2,11.7)
+  for(const side of [-1,1]){
+    for(let n=-3;n<=3;n++)box(steel,0x56696d,cx+n*2.17,12.45,cz+side*5.92,.14,2.24,.13)
+    for(let n=-2;n<=2;n++)box(steel,0x56696d,cx+side*7.96,12.45,cz+n*2.20,.14,2.24,.13)
+  }
+  box(body,0xd1ccae,cx,13.87,cz,17,.75,12.9)
+  box(steel,0x7f8a81,cx-3.1,14.68,cz-1.5,5.8,.9,4.2)
+  beam(steel,0x97a09a,[cx+4.1,14,cz-2],[cx+4.1,20.4,cz-2],.19,.19,cylinder)
+  sign('07  FLIGHT LINE|LAUNCH CONTROL / SIDE 3',cx,10.51,cz+6.1,12.6,1.96)
+  for(const sz of [-1,1]){
+    const z=cz+sz*6.92
+    box(steel,ochre,cx,10.66,z,17.6,.085,.085)
+    box(steel,0x92968c,cx,10.18,z,17.6,.06,.06)
+    for(let n=-4;n<5;n++)box(steel,0x818b86,cx+n*2,10.12,z,.07,1.1,.07)
+  }
+  solid(cx,cz,16.5,12.2,14.2);footprint(cx,cz,16.5,12.2,'warehouse');roof(cx,cz,16.7,12.5,14.24)
+  // Ground support carts with cab glass, wheels, bumpers and a flexible power conduit.
+  function tug(x,z,scale=1) {
+    const s=scale
+    box(steel,0x4c595a,x,.59*s,z,2.32*s,.67*s,4.55*s)
+    box(body,0xc79951,x,1.04*s,z,2.38*s,.68*s,4.1*s)
+    box(blueGlass,neutral,x,1.85*s,z-.7*s,1.84*s,1.4*s,1.33*s)
+    box(body,0xd8cfac,x,2.59*s,z-.7*s,1.97*s,.17*s,1.46*s)
+    box(steel,0x657071,x,1.45*s,z+1.02*s,2.16*s,.20*s,1.64*s)
+    for(const side of [-1,1]){
+      box(lamp,neutral,x+side*.76*s,1.15*s,z+2.08*s,.38*s,.21*s,.05*s)
+      for(const wz of [-1.33,1.36]){
+        shape(cylinder,rubber,neutral,x+side*1.10*s,.5*s,z+wz*s,.96*s,.37*s,.96*s,0,0,Math.PI/2)
+        shape(cylinder,steel,0xa4a59a,x+side*1.30*s,.5*s,z+wz*s,.41*s,.06*s,.41*s,0,0,Math.PI/2)
+      }
+    }
+    solid(x,z,2.4*s,4.5*s,2.7*s);contact(x,z,3.6*s,6*s,.097)
+  }
+  tug(-19.9,-18.4);tug(22,-31);tug(-41,23,1.15)
+  box(cladding,0x9ca69b,-19.8,1.1,-24.6,2.8,1.57,3.4)
+  box(body,0xc18a4f,-19.8,1.91,-24.6,2.9,.25,3.47)
+  const hosePath=new THREE.CatmullRomCurve3([[-19.5,1,-23],[-20,.23,-21],[-21,.18,-17],[-20,.16,-14],[-16,.14,-15],[-13,.14,-18],[-11,.2,-19],[-9,1.2,-19]].map(p=>new THREE.Vector3(...p)))
+  const hose=mesh(new THREE.TubeGeometry(hosePath,40,.098,6,false),rubber,0,0,0)
+  hose.castShadow=true
+  const cone=new THREE.ConeGeometry(.38,1.07,8)
+  for(const [x,z] of [[-19,-31],[-24,-31],[21,-22],[24,-22],[-34,18],[-34,24]]){
+    shape(cone,body,0xc66e41,x,.67,z,1,1,1)
+    box(rubber,neutral,x,.1,z,.84,.18,.84)
+    pod(paint,0xd9d9c4,x,.59,z,.45,.17)
+  }
+  // Gantry across the departure avenue, visible from the pilot's normal travel direction.
+  for(const side of [-1,1]){
+    const x=side*23.5
+    box(slab,0xa9ab9b,x,1.25,64,4.8,2.5,5.7)
+    for(const off of [-1.8,1.8])box(steel,0x718785,x,12.8,64+off,1.22,25.6,.8)
+    for(let y=3;y<24;y+=4.5)beam(steel,0x9b9f8d,[x,y,62.5],[x,y+4.5,65.5],.44)
+    box(steel,ochre,x,5.37,64,1.55,1.38,4.46)
+    beam(steel,0x8c9e99,[x,19.5,64],[side*16.5,25.7,64],.81)
+    solid(x,64,3.6,5.5,26.4);footprint(x,64,3.6,5.5,'crane')
+  }
+  for(const z of [62.2,65.8]){
+    box(steel,0x9da598,0,25.4,z,49.1,.67,.63)
+    box(steel,0x738986,0,28,z,49.1,.68,.68)
+    for(let x=-23;x<23;x+=4.25)beam(steel,0x97a392,[x,25.7,z],[x+4.1,27.7,z],.28)
+  }
+  box(body,0x48626a,0,26.7,62.1,22,2.37,.38)
+  sign('SIDE 3   /   TRANSIT',0,26.7,61.84,20,2.12,false,Math.PI)
+  solid(0,64,47,4.3,28.4,25.0)
+  // Eight-sided office plates have clipped corners, shallow reveals and a sheltered podium.
+  function clippedPlate() {
+    const p=[[-.39,-.5],[.39,-.5],[.5,-.39],[.5,.39],[.39,.5],[-.39,.5],[-.5,.39],[-.5,-.39]]
+    const positions=[],normals=[],uv=[]
+    function vertex(x,y,z,n,u,v){positions.push(x,y,z);normals.push(...n);uv.push(u,v)}
+    for(let i=0;i<8;i++){
+      const a=p[i],b=p[(i+1)%8],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),n=[dz/len,0,-dx/len]
+      const c=[[a[0],-.5,a[1],0,0],[b[0],-.5,b[1],len,0],[b[0],.5,b[1],len,1],[a[0],.5,a[1],0,1]]
+      for(const q of [0,2,1,0,3,2]){const [x,y,z,u,v]=c[q];vertex(x,y,z,n,u,v)}
+      vertex(0,.5,0,[0,1,0],.5,.5);vertex(b[0],.5,b[1],[0,1,0],b[0]+.5,b[1]+.5);vertex(a[0],.5,a[1],[0,1,0],a[0]+.5,a[1]+.5)
+    }
+    const g=new THREE.BufferGeometry()
+    g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3))
+    g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3))
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
+    return g
+  }
+  const cityPlate=clippedPlate()
   function cityBuilding(x,z,w,d,h,mode=0) {
     const tint=choice([0xe0dbcc,0xc5d0cc,0xcfc9b8,0xaebcbb,0xded7c3,0xc3c4b7])
     const shell=mode===1?offices:residential
     const baseH=Math.min(6.2,h*.22)
     box(slab,pavement,x,.28,z,w+4,.57,d+4)
     box(body,0xa3aaa3,x,baseH*.5,z,w+.84,baseH,d+.84)
-    box(shell,tint,x,h*.5+baseH*.5,z,w,h-baseH,d)
-    box(body,0xd9dacf,x,h+.25,z,w+.62,.5,d+.62)
+    const plate=mode===1?cityPlate:cube
+    shape(plate,shell,tint,x,h*.5+baseH*.5,z,w,h-baseH,d)
+    shape(plate,body,0xd9dacf,x,h+.25,z,w+.62,.5,d+.62)
+    const streetFace=z+d*.5
+    const awningCol=mode===1?0x607a7d:0xa98970
+    box(blueGlass,neutral,x,baseH*.44,streetFace+.51,w*.81,baseH*.65,.17)
+    box(steel,awningCol,x,baseH*.79,streetFace+1.32,w*.89,.4,3.0)
+    for(const side of [-1,1]){
+      box(steel,0xb9bdac,x+side*w*.38,baseH*.39,streetFace+2.13,.29,baseH*.75,.29)
+      if(mode===1){
+        for(const off of [-.26,.26])box(steel,0xa6b6b3,x+side*w*.505,baseH+(h-baseH)*.5,z+off*d,.48,h-baseH,.35)
+      }else{
+        const storeys=Math.floor((h-baseH-3)/7.3)
+        for(let j=1;j<=storeys;j++){
+          const by=baseH+j*7.3
+          box(steel,0xbbc2b9,x+side*w*.27,by,streetFace+.61,w*.31,.34,1.76)
+          box(blueGlass,neutral,x+side*w*.27,by+.65,streetFace+1.45,w*.30,1.03,.10)
+        }
+      }
+    }
     let highest=h+.5
     roof(x,z,w,d,highest)
     for (const split of [0.42,.75]){
       if(h<42&&split>.6)continue
-      box(steel,mode===1?0x84989a:0xb4bab4,x,h*split,z,w+.28,.60,d+.28)
+      shape(plate,steel,mode===1?0x84989a:0xb4bab4,x,h*split,z,w+.28,.60,d+.28)
     }
     const rw=w*range(.38,.6),rd=d*range(.43,.63)
     const ph=mode===1&&h>45?range(5,16):range(1.6,4.5)
-    box(mode===1?offices:cladding,tint,x,h+ph/2+.42,z,rw,ph,rd)
-    box(steel,0x8c9692,x,h+ph+.49,z,rw+.46,.22,rd+.46)
+    if(mode===1){
+      shape(cityPlate,offices,tint,x,h+ph/2+.42,z,rw,ph,rd)
+      shape(cityPlate,steel,0x8c9692,x,h+ph+.49,z,rw+.46,.22,rd+.46)
+      for(const sx of [-1,1]){
+        shape(cityPlate,steel,0xb1b8ac,x+sx*w*.32,h+ph*.19,z,w*.13,ph*.39,d*.63)
+      }
+    }else{
+      box(cladding,tint,x,h+ph/2+.42,z,rw,ph,rd)
+      box(steel,0x8c9692,x,h+ph+.49,z,rw+.46,.22,rd+.46)
+    }
     roof(x,z,rw,rd,h+ph+.61)
     solid(x,z,rw,rd,h+ph+.61,highest)
     if(h>64)beam(steel,0xacb5ac,[x,h+ph+.4,z],[x,h+ph+7.5,z],.21,.21,cylinder)
@@ -380,12 +610,61 @@ export function createWorld(THREE, scene) {
     solid(x,z,w,d,highest)
     footprint(x,z,w,d,'building');contact(x,z,w*1.45,d*1.45)
   }
-  const treeHues=[0x718974,0x7e987b,0x93a380,0x768a6c]
+  // Crossed crown cards carry individual leaf silhouettes. Irregular branch tips remain
+  // visible between the foliage, and each tree uses only a handful of triangles per card.
+  const branchWood=new THREE.CylinderGeometry(.26,.5,1,7)
+  function crownTexture(variant){
+    const c=canvas(256)
+    const clumps=[]
+    const count=variant?18:15
+    for(let n=0;n<count;n++){
+      const a=n*2.39996, r=Math.sqrt((n+.7)/count)
+      const x=128+Math.cos(a)*r*79
+      const y=129+Math.sin(a)*r*(variant?80:68)-11*(1-r)
+      clumps.push({x,y,rx:range(24,42),ry:range(19,33)})
+    }
+    // Darker leaves at the back give way to paler leaf sprays on exposed branch tips.
+    clumps.sort((a,b)=>b.y-a.y)
+    for(const clump of clumps){
+      const {x,y,rx,ry}=clump
+      for(let n=0;n<230;n++){
+        const a=random()*Math.PI*2,r=Math.sqrt(random())
+        const dx=Math.cos(a)*rx*r,dy=Math.sin(a)*ry*r
+        const lit=(-dx/rx-dy/ry)*.16+(1-y/256)*.41+random()*.31
+        const R=Math.round(71+lit*76),G=Math.round(94+lit*76),B=Math.round(66+lit*54)
+        c.fillStyle='rgb('+R+','+G+','+B+')';c.beginPath()
+        c.ellipse(x+dx,y+dy,range(1.0,3.2),range(.85,2.6),random()*2.3,0,Math.PI*2);c.fill()
+      }
+    }
+    const mat=new THREE.MeshStandardMaterial({map:map(c),alphaTest:.4,roughness:.94,metalness:0,side:THREE.DoubleSide,emissive:0x263023,emissiveIntensity:.28})
+    mat.shadowSide=THREE.DoubleSide
+    return mat
+  }
+  const districtSeed=seed
+  const canopyCards=[crownTexture(0),crownTexture(1)]
+  seed=districtSeed
+  const leafTints=[0xdce3cf,0xf0e6c4,0xd9e3cd,0xdfebd6,0xe7e6c7]
   function tree(x,z,scale=1) {
-    pod(body,0x6a6758,x,2.5*scale,z,.63*scale,5*scale)
-    shape(leaves,foliage,choice(treeHues),x,5.7*scale,z,5.9*scale,5.8*scale,5.5*scale,0,range(-3,3))
-    shape(leaves,foliage,choice(treeHues),x+.85*scale,7.1*scale,z-.25*scale,3.75*scale,3.9*scale,3.8*scale)
-    contact(x+.67*scale,z+.6*scale,7.4*scale,6.55*scale)
+    const sx=scale*range(.90,1.13),sy=scale*range(.94,1.16),phase=range(0,Math.PI*2)
+    const nextDistrictSeed=seed
+    const leafTint=choice(leafTints), wood=choice([0x6e6659,0x817a66,0x777265])
+    const topX=x+Math.cos(phase)*.25*sx,topZ=z+Math.sin(phase)*.24*sx
+    beam(body,wood,[x,0,z],[topX,4.8*sy,topZ],.49*sx,.49*sx,branchWood)
+    for(let k=0;k<5;k++){
+      const a=phase+k*2.39996, reach=(1.12+(k%3)*.38)*sx
+      const bx=topX+Math.cos(a)*reach,bz=topZ+Math.sin(a)*reach,by=(4.65+(k%3)*.66)*sy
+      beam(body,wood,[topX,(2.5+k*.27)*sy,topZ],[bx,by,bz],(.21-k*.015)*sx,(.21-k*.015)*sx,branchWood)
+      const mat=canopyCards[k%2],w=(4.4+.48*(k%2))*sx,h=(4.0+.42*(k%3))*sy
+      shape(plane,mat,leafTint,bx,by+1.0*sy,bz,w,h,1,.12*Math.sin(a),a)
+      shape(plane,mat,leafTint,bx,by+1.26*sy,bz,w*.97,h*.96,1,-.13*Math.cos(a),a+Math.PI*.5)
+    }
+    // Shallow sloping leaf fans retain visible volume when seen from above in flight.
+    for(let k=0;k<3;k++){
+      const a=phase+k*Math.PI*2/3
+      shape(plane,canopyCards[k%2],leafTint,topX+Math.cos(a)*.71*sx,6.27*sy,topZ+Math.sin(a)*.71*sx,4.5*sx,3.2*sx,1,-.96,a)
+    }
+    contact(x+.53*sx,z+.4*sx,8.0*sx,7.4*sx)
+    seed=nextDistrictSeed
   }
   function streetLamp(x,z,dir=1) {
     beam(steel,0x758386,[x,.1,z],[x,8.65,z],.19,.19,cylinder)
@@ -462,6 +741,52 @@ export function createWorld(THREE, scene) {
       }
     }
   }
+  // The civilian avenue meets the industrial apron at a planted median and a shuttle stop.
+  for(const side of [-1,1]){
+    for(const z of [90,113,139,168,202,276,302]){
+      const x=side*17.9
+      box(body,0x92978b,x,.16,z,3.0,.35,6.1)
+      box(terrain,0x5e7462,x,.365,z,2.66,.12,5.72)
+      tree(x,z,1.13+random()*.28)
+    }
+  }
+  const canopy=0x5f7778
+  function shelter(x,z,dir=1){
+    box(slab,0xb9b6a8,x,.18,z,4.6,.38,13)
+    for(const dz of [-4.9,4.9])box(steel,canopy,x+dir*1.1,1.86,z+dz,.19,3.52,.19)
+    box(blueGlass,neutral,x+dir*1.09,1.75,z,.13,2.7,9.6)
+    shape(cube,steel,canopy,x,3.72,z,4.5,.26,12.7,0,0,dir*.06)
+    box(steel,0xc4a571,x+dir*.3,.79,z,.83,.16,6.4)
+    for(const dz of [-2.5,2.5])box(steel,canopy,x+dir*.3,.44,z+dz,.33,.66,.18)
+    contact(x,z,6.5,15)
+  }
+  shelter(18.4,151)
+  shelter(-18.4,315,-1)
+  function shuttle(x,z,col,scale=1){
+    const s=scale
+    box(rubber,neutral,x,.72*s,z,2.5*s,.67*s,8.6*s)
+    box(body,col,x,1.42*s,z,2.65*s,1.3*s,8.7*s)
+    box(blueGlass,neutral,x,2.45*s,z,2.57*s,1.34*s,8.47*s)
+    box(body,0xd1d1b6,x,3.18*s,z,2.66*s,.18*s,8.66*s)
+    for(const side of [-1,1]){
+      for(let k=-3;k<=3;k+=1.5)box(steel,col,x+side*1.31*s,2.44*s,z+k*s,.10*s,1.36*s,.11*s)
+      for(const k of [-2.87,2.87]){
+        shape(cylinder,rubber,neutral,x+side*1.28*s,.57*s,z+k*s,1.03*s,.27*s,1.03*s,0,0,Math.PI/2)
+        shape(cylinder,steel,0xb4b3a5,x+side*1.43*s,.57*s,z+k*s,.55*s,.05*s,.55*s,0,0,Math.PI/2)
+      }
+      box(lamp,neutral,x+side*.86*s,1.42*s,z+4.39*s,.51*s,.19*s,.09*s)
+    }
+    solid(x,z,2.7*s,8.75*s,3.3*s);contact(x,z,4*s,11*s)
+  }
+  shuttle(14.85,151,0x65918b);shuttle(-15.2,313,0xba9262)
+  // Administrative towers step down to paired mid-rise residential wings around the gardens.
+  for(const [x,z,w,h] of [[-64,101,26,32],[-104,154,22,47],[68,113,26,39]]){
+    if(blocks(x,z,7,1))continue
+    cityBuilding(x,z,w,22,h,0)
+    const side=x>0?1:-1
+    box(slab,0xc5c3b1,x-side*(w*.5+4),.24,z,8,.46,31)
+    for(const dz of [-9,8])tree(x-side*(w*.5+3),z+dz,1.12)
+  }
   // West utility sector: concrete hyperboloid cooling towers with separate elevated basins.
   const coolingProfile=[[0,.1],[.53,.1],[.57,.17],[.51,.28],[.43,.51],[.4,.68],[.45,.92],[.48,1.0]]
   const coolingGeo=new THREE.LatheGeometry(coolingProfile.map(p=>new THREE.Vector2(p[0],p[1])),28)
@@ -527,45 +852,124 @@ export function createWorld(THREE, scene) {
     solid(x,462+u*43,33,44,9.1)
     footprint(x,462+u*43,33,44,'garden')
   }
-  // The far-side service spines curve up the colony wall. They remain well outside playable space.
-  const habitatMat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})
-  const verts=[],hues=[]
-  function bandQuad(a,b,c,d,tint) {
+  // Curved agricultural terraces, settlements and mirror banks belong to the inner wall.
+  // Their palette already includes atmospheric perspective at a kilometre's distance.
+  const radius=920, halfLength=1800
+  const surfaceCanvas=canvas(1024)
+  surfaceCanvas.fillStyle='#a0bba2';surfaceCanvas.fillRect(0,0,1024,1024)
+  for(let row=0;row<10;row++)for(let col=0;col<9;col++){
+    const x=col*114+5,z=row*103+4,w=103,h=94
+    const fields=['#a1b598','#a6bbaa','#bec8a5','#a6bba4','#9eb0a0','#b4bd97']
+    surfaceCanvas.fillStyle=choice(fields);surfaceCanvas.fillRect(x,z,w,h)
+    if((row+2*col)%5<3){
+      for(let u=4;u<w;u+=6){
+        surfaceCanvas.fillStyle='rgba(75,107,91,.17)';surfaceCanvas.fillRect(x+u,z+1,1,h-2)
+      }
+    }else{
+      surfaceCanvas.fillStyle='#9ca9a4';surfaceCanvas.fillRect(x,z,w,h)
+      for(let dz=4;dz<h-4;dz+=15)for(let dx=3;dx<w-6;dx+=18){
+        const bw=range(6,15),bd=range(5,10)
+        surfaceCanvas.fillStyle='#839a96';surfaceCanvas.fillRect(x+dx+2,z+dz+3,bw,bd)
+        surfaceCanvas.fillStyle=choice(['#b8c2b5','#d4d6c4','#c1c9bb','#afbab2'])
+        surfaceCanvas.fillRect(x+dx,z+dz,bw,bd)
+      }
+    }
+    surfaceCanvas.fillStyle='#cdd1b7';surfaceCanvas.fillRect(x-3,z-3,110,2)
+    surfaceCanvas.fillStyle='#adbdaf';surfaceCanvas.fillRect(x+w+2,z,3,99)
+  }
+  // A connected canal and small tree belts break the regular field pattern.
+  surfaceCanvas.beginPath();surfaceCanvas.moveTo(-20,360)
+  surfaceCanvas.bezierCurveTo(240,228,195,500,453,480)
+  surfaceCanvas.bezierCurveTo(721,474,680,266,1046,360)
+  surfaceCanvas.lineWidth=27;surfaceCanvas.strokeStyle='#8eaaa6';surfaceCanvas.stroke()
+  surfaceCanvas.lineWidth=14;surfaceCanvas.strokeStyle='#9cbbc1';surfaceCanvas.stroke()
+  for(let n=0;n<2800;n++){
+    const x=random()*1024,y=random()*1024
+    surfaceCanvas.fillStyle=choice(['rgba(104,134,106,.32)','rgba(128,151,113,.36)'])
+    surfaceCanvas.fillRect(x,y,range(1,3),range(2,4))
+  }
+  const sceneryMat=new THREE.MeshBasicMaterial({map:map(surfaceCanvas,true),side:THREE.DoubleSide,fog:false,toneMapped:false})
+  const frameworkMat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false,toneMapped:false})
+  const framework=[],colors=[],land=[],uvs=[]
+  function point(a,z,r=radius){
+    const t=Math.min(a,Math.PI*2-a),sign=a<Math.PI?1:-1
+    const shoulder=t<1.10&&r>radius*.8?sign*660*Math.pow(1-t/1.10,1.35):0
+    return [Math.sin(a)*r+shoulder,radius-Math.cos(a)*r,z]
+  }
+  function panel(points,tint){
     const col=new THREE.Color(tint)
-    for(const pt of [a,b,d,b,c,d]){verts.push(...pt);hues.push(col.r,col.g,col.b)}
+    for(const i of [0,1,3,1,2,3]){framework.push(...points[i]);colors.push(col.r,col.g,col.b)}
   }
-  const R=880,YC=880
-  function arcPoint(theta,z,r=R) {return [r*Math.sin(theta),YC-r*Math.cos(theta),z]}
-  for(const z of [-1460,-980,-535,505,985,1460]) {
-    for(let n=0;n<74;n++) {
-      const a=.66+n*(Math.PI*2-1.32)/74,b=.66+(n+1)*(Math.PI*2-1.32)/74
-      const w=13
-      bandQuad(arcPoint(a,z-w),arcPoint(b,z-w),arcPoint(b,z+w),arcPoint(a,z+w),0xabc0bd)
-      bandQuad(arcPoint(a,z-w,R-6),arcPoint(b,z-w,R-6),arcPoint(b,z-w),arcPoint(a,z-w),0x839c9e)
-      bandQuad(arcPoint(a,z+w),arcPoint(b,z+w),arcPoint(b,z+w,R+5),arcPoint(a,z+w,R+5),0xcbd5c9)
+  function rib(a,b,z0,z1,r,tint){panel([point(a,z0,r),point(b,z0,r),point(b,z1,r),point(a,z1,r)],tint)}
+  function makeLivingTerrace(a,b) {
+    const subdivisions=Math.ceil((b-a)/.042)
+    for(let n=0;n<subdivisions;n++){
+      const t=a+(b-a)*n/subdivisions,u=a+(b-a)*(n+1)/subdivisions
+      const points=[point(t,-halfLength),point(u,-halfLength),point(u,halfLength),point(t,halfLength)]
+      const coords=[[t*radius/400,0],[u*radius/400,0],[u*radius/400,9],[t*radius/400,9]]
+      for(const i of [0,1,3,1,2,3]){land.push(...points[i]);uvs.push(...coords[i])}
+    }
+    // A continuous rail and shaded retaining wall make the outer curve read at ground level.
+    for(const t of [a,b]){
+      rib(t-.004,t+.004,-halfLength,halfLength,radius-1,0xcad2bb)
+      panel([point(t,-halfLength),point(t,-halfLength,radius-7),point(t,halfLength,radius-7),point(t,halfLength)],0x899e99)
     }
   }
-  // Broad living strips rise toward either horizon; the central skylight remains open.
-  const strata=[.79,.995,1.19,1.45,4.84,5.09,5.29,5.49]
-  for(const start of strata){
-    const width=.075
-    for(let n=0;n<5;n++)for(let p=-8;p<8;p++){
-      const a=start+n*width/5,b=start+(n+1)*width/5
-      const z0=p*155,z1=z0+155
-      const tint=choice([0x9fada0,0xacbbaa,0xaab6aa,0xb9c5b8,0x96aead])
-      bandQuad(arcPoint(a,z0,R+8),arcPoint(b,z0,R+8),arcPoint(b,z1,R+8),arcPoint(a,z1,R+8),tint)
+  for(const [a,b] of [[.008,1.04],[1.08,1.31],[2.65,3.43],[4.91,5.13],[5.21,Math.PI*2-.008]])makeLivingTerrace(a,b)
+  // In the transparent strips the long pale reflector vanes are separated by open sky.
+  for(const angle of [1.44,2.46,3.72,4.71]){
+    for(const d of [-.035,.035]){
+      rib(angle+d-.009,angle+d+.009,-halfLength,halfLength,radius+4,0xd9ded2)
+      rib(angle+d+.009,angle+d+.014,-halfLength,halfLength,radius+4,0xa7bdc0)
     }
   }
-  // High axial members are narrower than the habitat ribs.
-  for(const a of [2.36,3.88]){
-    for(const offset of [-.009,.009]) {
-      bandQuad(arcPoint(a+offset-.0018,-1580),arcPoint(a+offset+.0018,-1580),arcPoint(a+offset+.0018,1580),arcPoint(a+offset-.0018,1580),0xc4cbbd)
+  for(const z of [-1700,-1210,-710,-180,390,960,1530]){
+    for(let i=0;i<100;i++){
+      const a=.04+i*(Math.PI*2-.08)/100,b=.04+(i+1)*(Math.PI*2-.08)/100
+      rib(a,b,z-5,z+5,radius-16,0x9fadb0)
+      rib(a,b,z-6,z-4,radius-18,0xd1d5c5)
+      panel([point(a,z+5,radius-16),point(b,z+5,radius-16),point(b,z+9,radius),point(a,z+9,radius)],0x8b9e9e)
     }
   }
-  const habitatGeo=new THREE.BufferGeometry()
-  habitatGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3))
-  habitatGeo.setAttribute('color',new THREE.Float32BufferAttribute(hues,3))
-  mesh(habitatGeo,habitatMat,0,0,0)
+  // In axial views, spokes and the far hub establish that the colony is enclosed.
+  for(const z of [-1760,1760]){
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,b=a+.006
+      panel([point(a,z,115),point(a,z,radius-5),point(b,z,radius-5),point(b,z,115)],0xb8c7c7)
+    }
+    for(let i=0;i<76;i++){
+      const a=i*Math.PI*2/76,b=(i+1)*Math.PI*2/76
+      panel([point(a,z,86),point(a,z,119),point(b,z,119),point(b,z,86)],0xb2c1c0)
+    }
+  }
+  const livingGeo=new THREE.BufferGeometry()
+  livingGeo.setAttribute('position',new THREE.Float32BufferAttribute(land,3))
+  livingGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2))
+  mesh(livingGeo,sceneryMat,0,0,0)
+  const frameGeo=new THREE.BufferGeometry()
+  frameGeo.setAttribute('position',new THREE.Float32BufferAttribute(framework,3))
+  frameGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+  mesh(frameGeo,frameworkMat,0,0,0)
+  // Daylight from the axial mirrors fades to suspended moisture at the horizon.
+  const skyCanvas=canvas(1024,384)
+  const skyData=skyCanvas.createImageData(1024,384),airNoise=noiseField(32)
+  for(let y=0;y<384;y++){
+    const altitude=Math.cos(Math.PI*y/383),a=Math.max(0,altitude)
+    const grad=Math.pow(a,.54)
+    for(let x=0;x<1024;x++){
+      const n=(airNoise(x/32,y/20)*.54+airNoise(x/16,y/10)*.29+airNoise(x/8,y/5)*.17)
+      const cloud=Math.min(1,Math.max(0,(n-.47)*3.8))*Math.min(1,a*6)*(.55+.45*(1-a))
+      const t=x/1024*Math.PI*2,glow=Math.pow(Math.max(0,Math.cos(t-.9)),8)*Math.exp(-a*3)
+      const rgb=[195-100*grad+19*glow,216-57*grad+9*glow,226-13*grad]
+      const k=4*(y*1024+x)
+      for(let j=0;j<3;j++)skyData.data[k+j]=rgb[j]*(1-cloud*.49)+[233,236,227][j]*cloud*.49
+      skyData.data[k+3]=255
+    }
+  }
+  skyCanvas.putImageData(skyData,0,0)
+  const skyMap=map(skyCanvas)
+  skyMap.mapping=THREE.EquirectangularReflectionMapping
+  scene.background=skyMap
   // Distant districts continue around the habitable strip, providing a skyline in every direction.
   for(let n=0;n<135;n++){
     const angle=n*2.39996, r=range(745,880), x=Math.cos(angle)*r,z=Math.sin(angle)*r
@@ -575,13 +979,14 @@ export function createWorld(THREE, scene) {
     if(n%4===0)box(steel,0xb1b6a8,x,h+2.3,z,w*.6,4.6,d*.72)
   }
   // Limit each repeated material/geometry pair to one draw, irrespective of the number of districts.
-  for(const {geo,mat,matrices,colors} of batches.values()) {
+  for(const {geo,mat,casts,matrices,colors} of batches.values()) {
     const instances=new THREE.InstancedMesh(geo,mat,matrices.length)
     for(let i=0;i<matrices.length;i++){
       instances.setMatrixAt(i,matrices[i])
       instances.setColorAt(i,colors[i])
     }
     instances.instanceMatrix.needsUpdate=true;instances.instanceColor.needsUpdate=true
+    instances.castShadow=casts
     instances.receiveShadow=mat!==contactMaterial
     if(mat===contactMaterial)instances.renderOrder=1
     root.add(instances)

@@ -56,7 +56,9 @@ export function createPilot(THREE, model) {
   let steering = 0;
   let flight = 0;
   let aim = 0;
-  let slash = 0;
+  let acceleration = 0;
+  let bank = 0;
+  let lastSpeed = 0;
 
   function update(dt, state = {}) {
     dt = clamp(dt, 0, 0.1);
@@ -65,14 +67,15 @@ export function createPilot(THREE, model) {
     flight = approach(flight, state.airborne ? 1 : 0, 6, dt);
     const aimTarget = clamp(Math.max(Number(state.aim) || 0, Number(state.firing) || 0), 0, 1);
     aim = approach(aim, aimTarget, aimTarget > aim ? 24 : 7, dt);
-    const cutTarget = clamp(Number(state.saber) || 0, 0, 1);
-    slash = approach(slash, cutTarget, cutTarget > slash ? 27 : 8, dt);
     speed = approach(speed, targetSpeed, targetSpeed > speed ? 5 : 6.5, dt);
     boost = approach(boost, state.boosting ? 1 : 0, 4.5, dt);
     squat = approach(squat, state.crouch ? 1 : 0, 4.5, dt);
     steering = approach(steering, clamp(state.turn || 0, -1, 1), 6, dt);
+    acceleration = approach(acceleration, clamp((speed-lastSpeed)/Math.max(dt,.001),-1,1),6,dt);
+    lastSpeed = speed;
+    bank = approach(bank,clamp(state.lateral || 0,-1,1),4,dt);
     if (speed < 0.001) speed = 0;
-    phase = (phase + 1 + (state.reverse ? -dt : dt) * Math.min(1, speed * 4) * (0.56 + speed * 0.21 + boost * 0.45) * (1 - 0.26 * squat)) % 1;
+    phase = (phase + 1 + (state.reverse ? -dt : dt) * Math.min(1, speed * 4) * (0.55 + speed * 0.53 + boost * 0.49) * (1 - 0.26 * squat)) % 1;
 
     const gait = speed * (1 - squat * 0.28) * (1 - flight);
     const cycle = Math.cos(phase * TAU);
@@ -85,7 +88,7 @@ export function createPilot(THREE, model) {
       - 0.016 * contact * gait + 0.00085 * settle
     );
     hip.position.set(
-      hipStart.x + legLength * 0.020 * Math.sin(phase * TAU) * gait,
+      hipStart.x + legLength * (0.032 - 0.010 * boost) * Math.sin(phase * TAU) * gait,
       hipStart.y + hipDrop,
       hipStart.z - legLength * 0.055 * squat
     );
@@ -99,13 +102,16 @@ export function createPilot(THREE, model) {
       -chest.rotation.z * 0.52, 'YXZ');
 
     const cruise = flight * speed;
-    chest.rotation.x += 0.17 * cruise + 0.05 * flight;
-    chest.rotation.y += 0.075 * aim - 0.18 * slash;
+    chest.rotation.x += 0.32 * cruise * (state.forward ?? 1) + 0.05 * flight + acceleration*.09;
+    chest.rotation.z += bank * flight * .21 - steering * .04 * gait;
+    chest.rotation.y += 0.075 * aim;
     head.rotation.x -= 0.13 * cruise + 0.035 * flight;
-    head.rotation.y += -0.065 * aim + 0.10 * slash;
+    head.rotation.y += -0.065 * aim;
     const blend = (a,b,t) => a + (b-a)*t;
 
     for (const limb of limbs) {
+      // Return to the walking articulation after a weapon IK layer releases.
+      for (const joint of [limb.thigh,limb.shin,limb.boot,limb.elbow,limb.hand]) joint.quaternion.identity();
       const { upper, lower, length, ankleZ, ankleDepth, thighPitch, shinPitch } = limb.dimensions;
       const t = (phase + limb.offset) % 1;
       const support = 0.60 - boost * 0.10;
@@ -144,9 +150,9 @@ export function createPilot(THREE, model) {
         const trail = clamp(state.forward ?? speed, -1, 1);
         const climb = clamp(state.vertical || 0,-1,1);
         limb.thigh.rotation.x = blend(limb.thigh.rotation.x,
-          -0.16 + 0.39 * speed * trail - 0.08 * climb + limb.sign * .065, flight);
+          -0.16 + 0.56 * speed * trail - 0.08 * climb + limb.sign * .065, flight);
         limb.shin.rotation.x = blend(limb.shin.rotation.x,
-          .35 + .39 * speed + limb.sign * .07 + .07 * Math.sin(elapsed*1.7 + limb.offset*TAU), flight);
+          .28 + .54 * speed + limb.sign * .07 + .07 * Math.sin(elapsed*1.7 + limb.offset*TAU), flight);
         limb.boot.rotation.x = blend(limb.boot.rotation.x,.03 + .16*speed + .04*climb,flight);
         limb.shoulder.rotation.z += limb.sign*(.075 + .07*speed)*flight;
       }
@@ -156,13 +162,11 @@ export function createPilot(THREE, model) {
         limb.shoulder.rotation.x = blend(limb.shoulder.rotation.x,-.48 - chest.rotation.x,aim);
         limb.elbow.rotation.x = blend(limb.elbow.rotation.x,-.35,aim);
         limb.hand.rotation.x = blend(limb.hand.rotation.x,-.075,aim);
-        limb.shoulder.rotation.y += .10*aim - .89*slash;
-        limb.shoulder.rotation.x -= .66*slash;
-        limb.elbow.rotation.x -= .40*slash;
+        limb.shoulder.rotation.y += .10*aim;
       } else {
         // Bring the shield up as the weapon arm extends.
-        limb.elbow.rotation.x -= .22*aim + .32*slash;
-        limb.shoulder.rotation.z += .12*aim + .10*slash;
+        limb.elbow.rotation.x -= .22*aim;
+        limb.shoulder.rotation.z += .12*aim;
       }
     }
   }

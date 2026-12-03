@@ -12,7 +12,13 @@ export function bindInputs(canvas, handler) {
     if(document.querySelector('dialog[open]')){if(e.code==='KeyM' && !e.repeat) handler.command(e.code);return;}
     if(e.code==='Enter' && e.target.closest('button'))return;
     e.preventDefault();
-    if(!e.repeat){handler.command(e.code);keyboard.add(e.code);}
+    if(!e.repeat){
+      handler.command(e.code);keyboard.add(e.code);
+      if(handler.canPlay()){
+        if(e.code==='KeyK')saberQueued=true;
+        if(e.code==='KeyJ')shotQueued=true;
+      }
+    }
   });
   document.addEventListener('keyup',e=>keyboard.delete(e.code));
   window.addEventListener('blur',clear);

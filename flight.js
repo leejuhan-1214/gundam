@@ -116,11 +116,13 @@ export function createLaunch(THREE, actor, suit) {
     if (t === 1) actor.position.set(0, deckHeight, 0);
     actor.updateWorldMatrix(true,true);
 
-    // The high front-quarter opening reads the horizontal body clearly, then
+    // The front-quarter opening frames the prone suit against the colony, then
     // arcs down to an eye-level three-quarter view as the pilot stands up.
     const eased = t*t*(3-2*t);
-    eye.set(mix(19,15,eased),mix(23.5,12.5,eased),mix(17,30,eased));
-    focus.set(0,mix(4.5,10.3,eased),mix(-3.3,.2,eased));
+    focus.set(0,mix(5,10.3,eased),mix(-5,.2,eased));
+    const azimuth=mix(-2.12,Math.atan2(15,29.8),eased);
+    const radius=mix(28.6,Math.hypot(15,29.8),eased);
+    eye.set(Math.sin(azimuth)*radius,mix(16.8,12.5,eased),focus.z+Math.cos(azimuth)*radius);
     return cue;
   }
   function clear() {

@@ -1,3 +1,104 @@
+// Red Zaku by wintrez, CC BY 4.0. Game adaptation includes field paint, mobile optics and articulated hard-surface parts.
+let zakuArt;
+let loading;
+
+export function preloadZaku(THREE, loader) {
+  if (loading) return loading;
+  loading = loader.loadAsync(new URL('./assets/zaku.glb', import.meta.url).href).then(async gltf => {
+    const variants = gltf.parser.json.materials;
+    const green = await gltf.parser.getDependency('material', variants.findIndex(m => m.name === 'ArmorGreen'));
+    let cable;
+    gltf.scene.traverse(node => {
+      if (!node.isMesh) return;
+      node.castShadow = true;
+      node.receiveShadow = true;
+      if (node.material.name === 'Hose') cable = node.material;
+    });
+    if (!green || !cable || !gltf.scene.getObjectByName('MonoEyeScanner')) throw new Error('Incomplete MS-06 optics or paint');
+    const greenCable = cable.clone();
+    greenCable.color.setRGB(.23,.31,.18);
+    zakuArt = {scene:gltf.scene,green,greenCable,
+      nozzle:new THREE.ConeGeometry(.31,1.55,16,1,true),
+      flame:new THREE.MeshBasicMaterial({color:0x89d1ff,transparent:true,opacity:.56,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false})};
+    return true;
+  }).catch(err => {
+    console.warn('MS-06 field model unavailable.',err);
+    loading=undefined;
+    return false;
+  });
+  return loading;
+}
+
+function createDetailedZaku(T, red) {
+  const scene=zakuArt.scene.clone(true), group=new T.Group();
+  group.name=red?'MS-06S Zaku II Commander':'MS-06F Zaku II';
+  group.add(scene);
+  if (!red) scene.scale.setScalar(1.085);
+  const joint={};
+  for (const name of ['Hip','Chest','Head','MonoEyeScanner','CommanderFin','LArm','RArm','LForearm','RForearm','LHand','RHand','LThigh','RThigh','LShin','RShin','LFoot','RFoot','Gun','Muzzle']) joint[name]=scene.getObjectByName(name);
+  joint.CommanderFin.visible=red;
+  if(!red) scene.traverse(node=>{
+    if (!node.isMesh) return;
+    if(node.material.name==='ArmorRed') node.material=zakuArt.green;
+    if(node.material.name==='Hose') node.material=zakuArt.greenCable;
+  });
+  const jets=[];
+  for (const side of [-1,1]) {
+    const socket=new T.Group();
+    socket.name='BackpackExhaust';socket.userData.combatFx=true;
+    socket.position.set(side*.58,.95,-2.73);socket.rotation.x=.34;joint.Chest.add(socket);
+    const plume=new T.Mesh(zakuArt.nozzle,zakuArt.flame);
+    plume.position.y=-.77;plume.rotation.z=Math.PI;plume.renderOrder=3;plume.userData.combatFx=true;
+    socket.add(plume);jets.push(socket);socket.visible=false;
+  }
+  const hipY=joint.Hip.position.y;
+  const clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x));
+  let t=0,phase=0,pace=0,air=0,boost=0,aim=.65;
+  function update(dt,s={}) {
+    const step=clamp(dt||0,0,.12), ease=1-Math.exp(-step*8);
+    t+=step;pace+=(clamp(Math.abs(s.speed||0)/6)-pace)*ease;
+    air+=(clamp(Number(s.airborne)||0)-air)*ease;
+    boost+=(clamp(Number(s.boost)||0)-boost)*ease;
+    const targetAim=typeof s.aim==='object'?1:s.aim===undefined ? .65 : Number(s.aim);
+    aim+=(clamp(targetAim)-aim)*ease;
+    phase+=step*(1.8+3.8*pace);
+    const gait=pace*(1-air),walk=Math.sin(phase),lift=Math.cos(phase);
+    const hit=clamp(Number(s.hit)||0),land=clamp(Number(s.land)||0);
+    const strafe=clamp(Number(s.strafe)||0,-1,1),turn=clamp(Number(s.turn)||0,-1,1);
+    const vertical=clamp(Number(s.vertical)||0,-1,1);
+    joint.Hip.position.y=hipY-.10*gait*(1-Math.abs(lift))-.26*land;
+    joint.Hip.rotation.z=.034*gait*walk-.06*strafe*(air+gait);
+    joint.Chest.rotation.x=.075*gait+.16*boost+.06*vertical*air+.1*land-.12*hit;
+    joint.Chest.rotation.y=-walk*.064*gait+turn*.095;
+    let yaw=typeof s.aim==='object'?clamp(s.aim.yaw||0,-.8,.8):0;
+    const pitch=typeof s.aim==='object'?clamp(s.aim.pitch||0,-.65,.65):0;
+    joint.Head.rotation.y=yaw*.48+turn*.25+Math.sin(t*.66)*(.095-.045*aim);
+    joint.Head.rotation.x=-.09*boost-.04*vertical*air-.11*pitch;
+    // The original camera sits on a rounded rail inside the helmet, slightly to starboard at rest.
+    joint.MonoEyeScanner.rotation.y=-.19+yaw*.42+turn*.15+Math.sin(t*(aim>.6?1.20:.72))*(.13+.13*(1-aim));
+    for (const [side,k] of [['L',1],['R',-1]]) {
+      const thigh=joint[side+'Thigh'],shin=joint[side+'Shin'],foot=joint[side+'Foot'];
+      thigh.rotation.x=-walk*k*.36*gait-(.21+k*.12)*air-.17*land;
+      thigh.rotation.z=strafe*.05*(gait+air);
+      shin.rotation.x=(.04+.52*Math.max(0,-lift*k))*gait+(.47+k*.12)*air+.34*land;
+      foot.rotation.x=-(thigh.rotation.x+shin.rotation.x)*(.80-.35*air);
+    }
+    joint.LArm.rotation.x=walk*.24*gait-.09*boost-.07*air;
+    joint.LForearm.rotation.x=-.10-.22*Math.max(0,-walk)*gait-.3*air;
+    joint.RArm.rotation.x=.17*(1-aim)-.09*aim-.14*walk*gait+hit*.11-.06*air;
+    joint.RForearm.rotation.x=.15*(1-aim)-.04*aim+.07*hit;
+    joint.Gun.rotation.x=-(joint.RArm.rotation.x+joint.RForearm.rotation.x+joint.Chest.rotation.x)*aim-.65*pitch;
+    joint.Gun.rotation.y=-joint.Chest.rotation.y*aim;
+    for (let i=0;i<jets.length;i++){
+      const power=clamp(boost+.25*air);
+      jets[i].visible=power>.06;
+      jets[i].scale.set(.55+.5*power,(.32+power*1.2)*(1+.09*Math.sin(t*48+i*2)),.55+.5*power);
+    }
+  }
+  update(0);
+  return {group,muzzle:joint.Muzzle,update};
+}
+
 // Original MS-06 exterior and rigid animation rig. Geometry is shared between units of each color.
 export function createUnits(T) {
   const cache = new Map();
@@ -195,6 +296,7 @@ export function createUnits(T) {
     return {bones,jointOrder};
   }
   function createZaku(variant='green') {
+    if (zakuArt) return createDetailedZaku(T,variant==='commander'||variant==='red');
     const red=variant==='commander'||variant==='red', key=red?'red':'green';
     if(!cache.has(key)) cache.set(key,design(red));
     const {bones,jointOrder}=cache.get(key), group=new T.Group(), joints={};
