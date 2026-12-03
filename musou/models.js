@@ -1,28 +1,23 @@
 import * as THREE from 'three';
-import {loadRxArmor} from './rx-armor.js';
-import {loadSupportArmor} from './support-armor.js';
-import {loadZeonArmor} from './zeon-armor.js';
-import {buildRosterGeometry} from './roster-armor.js';
+import {buildFederation, federationGear} from './design-federation.js';
+import {buildArtillery, artilleryGear} from './design-artillery.js';
+import {buildSpecialists, specialistsGear} from './design-specialists.js';
+import {buildSazabi, sazabiGear} from './design-sazabi.js';
+import {buildZeon} from './design-zeon.js';
 
-const makers = new Map();
-let prepared;
+const models = new Map(), gear = new Map();
 
-export function prepareMusouModels() {
-  prepared ??= Promise.all([loadRxArmor(THREE), loadSupportArmor(THREE), loadZeonArmor(THREE)]).then(([rx, support, zeon]) => {
-    makers.set('gundam', rx);
-    for (const id of ['guncannon', 'guntank']) makers.set(id, support);
-    for (const id of ['zaku', 'captain', 'commander', 'char']) makers.set(id, zeon);
-    for (const id of ['ball', 'gm', 'deltaplus', 'f91', 'x1kai', 'sazabi']) {
-      makers.set(id, def => buildRosterGeometry(THREE, def, id));
-    }
-  });
-  return prepared;
+function family(ids, build, equipment) {
+  for (const id of ids) {
+    models.set(id, def => build(THREE, def, id));
+    if (equipment) gear.set(id, part => equipment(THREE, id, part));
+  }
 }
+family(['gundam','gm'], buildFederation, federationGear);
+family(['guncannon','guntank','ball'], buildArtillery, artilleryGear);
+family(['deltaplus','f91','x1kai'], buildSpecialists, specialistsGear);
+family(['sazabi'], buildSazabi, sazabiGear);
+family(['zaku','captain','commander','denim','gene','char'], buildZeon);
 
-export function armorProvider(def) {
-  return makers.get(def.armorId);
-}
-
-export function equipmentProvider(id) {
-  return makers.get(id)?.equipment;
-}
+export function armorProvider(def) { return models.get(def.armorId); }
+export function equipmentProvider(id) { return gear.get(id); }

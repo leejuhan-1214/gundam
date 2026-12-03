@@ -1,23 +1,14 @@
-Gundam Musou: Side 7
+건담무쌍 사이드 7 · 기체 디자인
 
-Game, original stage, roster, combat, audio, effects, animation and network play by Jonathan Tan.
-Original game: https://jonathanjtan.github.io/dwg/
-Original source and full credits: https://github.com/jonathanjtan/dwg
-This edition loads the published game's browser modules and fits replacement armor to its animated rigs.
+이 버전의 기체 외장과 선택 화면의 기체 그림은 게임용으로 새로 제작했습니다.
+손발과 무장의 위치는 전투 동작에 맞췄으며, 선택 화면의 그림은 실제 3D 기체를 렌더링했습니다.
 
-Gundam RX-78 by Davix
-https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad
+원본 게임 · 조너선 탄 (Jonathan Tan)
+전장, 전투 규칙, 애니메이션, 음악, 효과음, 적 인공지능, 협동 플레이
+https://jonathanjtan.github.io/dwg/
+https://github.com/jonathanjtan/dwg
 
-Red Zaku by wintrez
-https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863
+등장인물 초상화와 원본 자료의 개별 출처
+https://github.com/jonathanjtan/dwg#credits
 
-The two models above are used under CC BY 4.0.
-https://creativecommons.org/licenses/by/4.0/
-Adaptations include segmentation, reduced geometry, socket and rig alignment, paint variations and optical sensors.
-
-RX-77-2 hand components use the 1/144 Gundam Hand by Shawn Rains (Spiderpiggie), adapted under CC BY 4.0.
-https://www.thingiverse.com/thing:4859271
-https://creativecommons.org/licenses/by/4.0/
-See ../assets/rx77-hands-CREDIT.txt for the original hand attribution and modifications.
-
-Mobile Suit Gundam and its characters and designs belong to Sotsu and Sunrise.
+기동전사 건담의 기체 명칭, 등장인물과 원작 디자인의 권리는 소츠와 선라이즈에 있습니다.

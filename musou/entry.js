@@ -1,3 +1,5 @@
+import {installKorean} from './korean.js';
+
 // The import map is registered against this deployment, before the native UI
 // gets its original asset base. All game, UI and co-op modules use the same pin.
 const reference = new URL('.', document.getElementById('native-style').href);
@@ -33,7 +35,9 @@ async function mountInterface() {
   base.href = reference.href;
   document.head.append(base);
   document.title = page.title;
-  document.body.replaceChildren(document.importNode(app, true));
+  const mounted = document.importNode(app, true);
+  document.body.replaceChildren(mounted);
+  installKorean(mounted);
 }
 
 function bridgeAssetOrigin() {
@@ -63,8 +67,6 @@ function bridgeAssetOrigin() {
 async function start() {
   await mountInterface();
   bridgeAssetOrigin();
-  const { prepareMusouModels } = await import('./models.js');
-  await prepareMusouModels();
   await import('dwg-original/src/main.js');
 }
 
@@ -74,11 +76,11 @@ start().catch(error => {
   panel.id = 'boot-message';
   panel.setAttribute('role', 'alert');
   const message = document.createElement('p');
-  message.textContent = 'Side 7 could not be loaded.';
+  message.textContent = '사이드 7을 불러오지 못했습니다.';
   const retry = document.createElement('button');
   retry.type = 'button';
-  retry.textContent = 'Try again';
+  retry.textContent = '다시 시도';
   retry.addEventListener('click', () => location.reload());
-  panel.append(message, retry, externalLink('Play the original game', originalGame));
+  panel.append(message, retry, externalLink('원작 게임 열기', originalGame));
   document.body.replaceChildren(panel);
 });

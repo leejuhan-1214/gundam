@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0a0e16">
-  <title>Gundam Musou: Side 7</title>
+  <title>건담무쌍 · 사이드 7</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,6 +18,20 @@
     #boot-message { min-height:100dvh; display:grid; place-content:center; justify-items:center; gap:15px; padding:20px; box-sizing:border-box; font:600 18px Rajdhani,system-ui,sans-serif; text-align:center; }
     #boot-message p { margin:0; } #boot-message a { color:#b5daee; }
     #boot-message button { padding:.45em 1.2em; cursor:pointer; font:inherit; }
+    :lang(ko) #app { --hangul: "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif; font-family:Rajdhani,var(--hangul); word-break:keep-all; overflow-wrap:break-word; }
+    #app :is(.logo,.mission-name,button.big,.panel-title,.sel-title,.sc-unit,.cutin-en,.logo-jp,.pilot-jp,.nc-jp,.nc-en,.sc-jp,.tjp,.sd-role,.lobby-unit) { font-family: "Russo One",var(--hangul); }
+    #app .logo { font-weight:900; line-height:1; letter-spacing:-.065em; }
+    #app :is(.sel-title,.logo-sub,.mission-tag,.panel-title,.cutin-en,.coop-btn,.sd-equip span,#dr-name) { letter-spacing:.07em; }
+    #app button.big { letter-spacing:.1em; font-weight:800; }
+    #app #title .title-inner { box-sizing:border-box; max-height:100%; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:12px 8px 16px 0; }
+    #app #title .credit { display:block; position:static; margin-top:14px; text-align:left; font-size:11px; line-height:1.55; }
+    #app .controls,#app .combo-guide { line-height:1.45; }
+    #app .sc-unit { letter-spacing:0; line-height:1.2; }
+    #app .sc-jp,#app .bname .jp,#app .tjp,#app .nc-jp,#app .sel-jp { display:none; }
+    #app .tc-btn b { letter-spacing:0; }
+    #app .sd-moves { column-gap:8px; }
+    @media(max-height:650px) { #app #title .logo{font-size:clamp(36px,8.5vh,55px)} #app #title .mission { margin:12px 0; } }
+    @media(pointer:coarse) { #app #title .credit { max-width:95%; font-size:10px; } }
   </style>
   <script type="importmap">
 {
@@ -25,36 +39,43 @@
     "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
     "dwg-original/": "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/rig.js": "./musou/rig.js?v=654b1fdab2",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/voxel.js": "./musou/gear.js?v=08af9f92d2",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/gundam.js": "./musou/definitions.js?v=9afbc115d7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/guncannon.js": "./musou/definitions.js?v=9afbc115d7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/guntank.js": "./musou/definitions.js?v=9afbc115d7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/zaku.js": "./musou/definitions.js?v=9afbc115d7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/gm.js": "./musou/definitions.js?v=9afbc115d7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/ball.js": "./musou/definitions.js?v=9afbc115d7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/deltaplus.js": "./musou/definitions.js?v=9afbc115d7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/f91.js": "./musou/definitions.js?v=9afbc115d7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/x1kai.js": "./musou/definitions.js?v=9afbc115d7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/sazabi.js": "./musou/definitions.js?v=9afbc115d7",
-    "./musou/definitions.js": "./musou/definitions.js?v=9afbc115d7",
-    "./musou/entry.js": "./musou/entry.js?v=a959c33101",
-    "./musou/gear.js": "./musou/gear.js?v=08af9f92d2",
-    "./musou/models.js": "./musou/models.js?v=380fe381cc",
-    "./musou/rig.js": "./musou/rig.js?v=654b1fdab2",
-    "./musou/roster-armor.js": "./musou/roster-armor.js?v=819fe092f0",
-    "./musou/roster-surface.js": "./musou/roster-surface.js?v=c6d44a4fb8",
-    "./musou/rx-armor.js": "./musou/rx-armor.js?v=45c5594e03",
-    "./musou/support-armor.js": "./musou/support-armor.js?v=73a78059c9",
-    "./musou/zeon-armor.js": "./musou/zeon-armor.js?v=0dba97e7ed",
-    "./vendor/meshopt_simplifier.mjs": "./vendor/meshopt_simplifier.mjs?v=c3098ee4cb"
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/rig.js": "./musou/rig.js?v=a2071641270d",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/voxel.js": "./musou/gear.js?v=9995ec0e2d47",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/gundam.js": "./musou/definitions.js?v=9afbc115d711",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/guncannon.js": "./musou/definitions.js?v=9afbc115d711",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/guntank.js": "./musou/definitions.js?v=9afbc115d711",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/zaku.js": "./musou/definitions.js?v=9afbc115d711",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/gm.js": "./musou/definitions.js?v=9afbc115d711",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/ball.js": "./musou/definitions.js?v=9afbc115d711",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/deltaplus.js": "./musou/definitions.js?v=9afbc115d711",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/f91.js": "./musou/definitions.js?v=9afbc115d711",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/x1kai.js": "./musou/definitions.js?v=9afbc115d711",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/sazabi.js": "./musou/definitions.js?v=9afbc115d711",
+    "./musou/definitions.js": "./musou/definitions.js?v=9afbc115d711",
+    "./musou/entry.js": "./musou/entry.js?v=27b7e6de700b",
+    "./musou/gear.js": "./musou/gear.js?v=9995ec0e2d47",
+    "./musou/models.js": "./musou/models.js?v=f5c031ffff73",
+    "./musou/rig.js": "./musou/rig.js?v=a2071641270d",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/game/commander.js": "./musou/officers.js?v=213bccc3886b",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/ui/units.js": "./musou/insignia.js?v=b5e9c33f53e4",
+    "./musou/design-artillery.js": "./musou/design-artillery.js?v=12dfacd61430",
+    "./musou/design-federation-gear.js": "./musou/design-federation-gear.js?v=6bdfa092a5e9",
+    "./musou/design-federation.js": "./musou/design-federation.js?v=a8521a3f21b4",
+    "./musou/design-kit.js": "./musou/design-kit.js?v=befd3b8c7912",
+    "./musou/design-sazabi.js": "./musou/design-sazabi.js?v=95a0a2962d58",
+    "./musou/design-specialists.js": "./musou/design-specialists.js?v=1a5f99a382c8",
+    "./musou/design-zeon.js": "./musou/design-zeon.js?v=609ceff117d5",
+    "./musou/insignia.js": "./musou/insignia.js?v=b5e9c33f53e4",
+    "./musou/korean-field.js": "./musou/korean-field.js?v=d174f1139a08",
+    "./musou/korean.js": "./musou/korean.js?v=44743cc912e0",
+    "./musou/officers.js": "./musou/officers.js?v=213bccc3886b"
   }
 }
   </script>
-  <script type="module" src="./musou/entry.js?v=a959c33101"></script>
+  <script type="module" src="./musou/entry.js?v=27b7e6de700b"></script>
 </head>
 <body>
-  <div id="boot-message" role="status"><div class="spinner"></div><p>Preparing Side 7…</p></div>
-  <noscript>This game requires JavaScript.</noscript>
+  <div id="boot-message" role="status"><div class="spinner"></div><p>사이드 7 출격 준비 중…</p></div>
+  <noscript>이 게임을 플레이하려면 자바스크립트를 켜 주세요.</noscript>
 </body>
 </html>
