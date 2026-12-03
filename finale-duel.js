@@ -322,7 +322,7 @@ export function createFinaleDuel(T, mainScene) {
       clash.set((beat===1?.06:-.025)+Math.sin(total*8)*.02,beat===1?1.033:beat===2?1.51:1.33,.19+.055*Math.sin(total*5));
       signal.visible=!hit&&isOpen;
       signal.position.copy(clash);signal.scale.setScalar(.028+window*.048);
-      state.window=window;state.cue=hit?outcome:isOpen?'지금 · J 또는 클릭':secondChance?'다시, 칼날의 섬광을 기다려라':'상대의 칼끝을 보라';
+      state.window=window;state.cue=hit?outcome:isOpen?'빈틈':secondChance?'상대가 자세를 잡는다':'대치';
       state.progress=.10+(beat+Math.min(.92,age/Math.max(1,closing+.4)))*.19;
       if(beat===0){cameraEye.set(-.32,1.34,3.18-.22*pulse);sight.set(-.005,1.16,0);camera.fov=39}
       else if(beat===1){cameraEye.set(1.71,1.55,2.29-.10*pulse);sight.set(-.17,1.23,.03);camera.fov=42}

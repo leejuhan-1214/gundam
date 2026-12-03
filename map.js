@@ -6,7 +6,7 @@ const arteries = [-470,-245,0,245,470];
 const clamp = (n, a, b) => Math.max(a, Math.min(b,n));
 
 /** A world-metre coordinate converts to north-up display space; +Z lies south. */
-function viewport(canvas, actor, bound, expanded) {
+function viewport(canvas, bound) {
   const bounds = canvas.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return null;
   const w = bounds.width, h = bounds.height;
@@ -16,22 +16,15 @@ function viewport(canvas, actor, bound, expanded) {
     canvas.width = backingW;
     canvas.height = backingH;
   }
-  const pad = expanded ? (w < 450 ? 12 : 24) : 0;
-  const scale = (Math.min(w,h)-2*pad) / (expanded ? 2*bound : 290);
-  const cx = expanded ? 0 : actor.x;
-  const cz = expanded ? 0 : actor.z;
-  return {w,h,dpr,scale,cx,cz,
-    x: value => w/2+(value-cx)*scale,
-    y: value => h/2+(value-cz)*scale,
-    worldX: px => (px-w/2)/scale+cx,
-    worldZ: py => (py-h/2)/scale+cz
-  };
+  const pad=w<450?12:24,scale=(Math.min(w,h)-2*pad)/(2*bound);
+  return {w,h,dpr,scale,x:value=>w/2+value*scale,y:value=>h/2+value*scale,
+    worldX:px=>(px-w/2)/scale,worldZ:py=>(py-h/2)/scale};
 }
 
 function makeChart(world) {
   const extent = world.bounds;
   const sheet = document.createElement('canvas');
-  sheet.width = sheet.height = 1536;
+  sheet.width = sheet.height = 1024;
   const c = sheet.getContext('2d');
   const scale = sheet.width/(extent*2);
   c.setTransform(scale,0,0,scale,sheet.width/2,sheet.height/2);
@@ -87,16 +80,16 @@ function diamond(c,x,y,r) {
   c.beginPath(); c.moveTo(x,y-r); c.lineTo(x+r,y); c.lineTo(x,y+r); c.lineTo(x-r,y); c.closePath();
 }
 
-export function createMaps(world, minimapCanvas, largeCanvas) {
+export function createMaps(world, largeCanvas) {
   let chart=makeChart(world),extent=world.bounds;
-  const info=document.getElementById('map-nav-info'), distance=document.getElementById('waypoint-distance');
+  const info=document.getElementById('map-nav-info');
   const clear=document.getElementById('clear-waypoint');
-  let waypoint=null,keyboardMarker=null,arrived=false,lastDraw=-Infinity,lastState=null,lastFrame=null;
+  let waypoint=null,keyboardMarker=null,arrived=false,lastState=null,lastFrame=null;
   function clearWaypoint() {
-    waypoint=null;arrived=false;keyboardMarker=null;lastDraw=-Infinity;
+    waypoint=null;arrived=false;keyboardMarker=null;
     if(clear)clear.disabled=true;
     if(info)info.textContent='지도를 눌러 목적지를 지정하세요.';
-    if(distance)distance.hidden=true;
+    if(lastState&&largeCanvas.closest('dialog')?.open)update(lastState);
   }
   function setWaypoint(x,z) {
     // Ground destinations remain reachable even when the operator taps a rooftop.
@@ -115,9 +108,9 @@ export function createMaps(world, minimapCanvas, largeCanvas) {
       if(!nearest)return;
       ({x,z}=nearest);
     }
-    waypoint={x,z};keyboardMarker=null;arrived=false;lastDraw=-Infinity;
+    waypoint={x,z};keyboardMarker=null;arrived=false;
     if(clear)clear.disabled=false;
-    if(lastState)update({...lastState,expanded:true},true);
+    if(lastState)update(lastState);
   }
   function pointer(e) {
     if(!lastFrame || e.button!==0) return;
@@ -142,15 +135,15 @@ export function createMaps(world, minimapCanvas, largeCanvas) {
     const dz=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
     keyboardMarker.x=clamp(keyboardMarker.x+step*dx,-extent+4,extent-4);
     keyboardMarker.z=clamp(keyboardMarker.z+step*dz,-extent+4,extent-4);
-    update({...lastState,expanded:true},true);
+    update(lastState);
   });
   clear?.addEventListener('click',clearWaypoint);
   clearWaypoint();
 
-  function render(canvas,actor,yaw,blips,expanded) {
-    const view=viewport(canvas,actor,extent,expanded);
+  function render(canvas,actor,yaw,blips) {
+    const view=viewport(canvas,extent);
     if(!view)return;
-    if(expanded)lastFrame=view;
+    lastFrame=view;
     const {w,h,scale,dpr}=view,c=canvas.getContext('2d');
     c.setTransform(dpr,0,0,dpr,0,0);
     c.fillStyle=ink.outside;c.fillRect(0,0,w,h);
@@ -158,72 +151,57 @@ export function createMaps(world, minimapCanvas, largeCanvas) {
     c.save();
     c.beginPath();c.rect(0,0,w,h);c.clip();
     c.drawImage(chart,left,top,size,size);
-    if(expanded) {
-      c.strokeStyle='#66818a';c.lineWidth=.7;c.strokeRect(left,top,size,size);
-      c.font=(w<480?'10px':'12px')+' system-ui, sans-serif';
-      for(const zone of world.zones) {
-        const x=view.x(zone.x),y=view.y(zone.z);
-        c.strokeStyle='#aabec1';c.lineWidth=.9;diamond(c,x,y,3);c.stroke();
-        fitLabel(c,zone.name,x,y+16,w);
-      }
-    } else {
-      c.beginPath();c.strokeStyle='rgba(152,199,198,.21)';c.lineWidth=.7;
-      c.arc(w*.5,h*.5,Math.min(w,h)*.29,0,Math.PI*2);c.stroke();
+    c.strokeStyle='#66818a';c.lineWidth=.7;c.strokeRect(left,top,size,size);
+    c.font=(w<480?'10px':'12px')+' system-ui, sans-serif';
+    for(const zone of world.zones){
+      const x=view.x(zone.x),y=view.y(zone.z);
+      c.strokeStyle='#aabec1';c.lineWidth=.9;diamond(c,x,y,3);c.stroke();fitLabel(c,zone.name,x,y+16,w);
+    }
+    if(lastState.supply){
+      const x=view.x(0),y=view.y(0);
+      c.strokeStyle='#86cfac';c.lineWidth=2;c.beginPath();c.moveTo(x-5,y);c.lineTo(x+5,y);
+      c.moveTo(x,y-5);c.lineTo(x,y+5);c.stroke();fitLabel(c,'출격 보급 지점',x,y-10,w);
     }
     const px=view.x(actor.x),py=view.y(actor.z);
     if(lastState?.objective){
-      const p=lastState.objective,dx=view.x(p.x)-px,dy=view.y(p.z)-py;
-      const clip=expanded?1:Math.min(1,(w/2-8)/Math.max(.01,Math.abs(dx)),(h/2-8)/Math.max(.01,Math.abs(dy)));
-      c.strokeStyle='#ffcf72';c.lineWidth=2;diamond(c,px+dx*clip,py+dy*clip,expanded?8:5);c.stroke();
+      const p=lastState.objective;
+      c.strokeStyle='#ffcf72';c.lineWidth=2;diamond(c,view.x(p.x),view.y(p.z),8);c.stroke();
     }
-    if(waypoint) {
-      let wx=view.x(waypoint.x), wy=view.y(waypoint.z);
-      if(!expanded) {
-        // Clip distant destinations to the edge without changing their bearing.
-        const dx=wx-px,dy=wy-py;
-        const factor=Math.min(1,(w/2-6)/Math.max(.001,Math.abs(dx)),(h/2-6)/Math.max(.001,Math.abs(dy)));
-        wx=px+dx*factor;wy=py+dy*factor;
-      }
+    if(waypoint){
+      const wx=view.x(waypoint.x),wy=view.y(waypoint.z);
       c.strokeStyle=ink.waypoint;c.lineWidth=1.2;c.setLineDash([4,4]);
       c.beginPath();c.moveTo(px,py);c.lineTo(wx,wy);c.stroke();c.setLineDash([]);
-      c.lineWidth=1.8;diamond(c,wx,wy,expanded?6:4.4);c.fillStyle=ink.outside;c.fill();c.stroke();
+      c.lineWidth=1.8;diamond(c,wx,wy,6);c.fillStyle=ink.outside;c.fill();c.stroke();
     }
     for(const b of blips || []) {
       const xx=view.x(b.x),yy=view.y(b.z);
       if(xx < -8 || xx>w+8 || yy < -8 || yy>h+8)continue;
-      const radius=b.commander?(expanded?4.4:3.3):(expanded?3.1:2.6);
+      const radius=b.commander?4.4:3.1;
       c.fillStyle=ink.enemy;c.strokeStyle='#371c26';c.lineWidth=1.2;
       diamond(c,xx,yy,radius);c.fill();c.stroke();
       if(b.locked){c.strokeStyle=ink.enemy;c.strokeRect(xx-radius-2,yy-radius-2,(radius+2)*2,(radius+2)*2);}
     }
-    if(expanded && keyboardMarker){
+    if(keyboardMarker){
       c.strokeStyle=ink.waypoint;c.setLineDash([2,3]);c.lineWidth=1.2;
       c.strokeRect(view.x(keyboardMarker.x)-7,view.y(keyboardMarker.z)-7,14,14);c.setLineDash([]);
     }
     c.save();c.translate(px,py);c.rotate(Math.PI-yaw);
-    const r=expanded?8:6;
+    const r=8;
     c.fillStyle=ink.player;c.strokeStyle='#142729';c.lineWidth=1.4;
     c.beginPath();c.moveTo(0,-r);c.lineTo(r*.72,r*.7);c.lineTo(0,r*.35);c.lineTo(-r*.72,r*.7);c.closePath();c.fill();c.stroke();c.restore();
     c.restore();
   }
 
-  function update(state,force=false) {
-    const previousExpanded=lastState?.expanded;
+  function update(state){
     lastState=state;
-    // Use wall time so resizing, reallocating buffers and text never run at simulation speed.
-    const now=performance.now();
-    if(!force && previousExpanded===state.expanded && now-lastDraw<75)return;
-    lastDraw=now;
     const pos=state.actor.position;
-    render(minimapCanvas,pos,state.yaw,state.blips,false);
-    if(state.expanded)render(largeCanvas,pos,state.yaw,state.blips,true);
+    render(largeCanvas,pos,state.yaw,state.blips);
     if(waypoint) {
       const m=Math.round(Math.hypot(waypoint.x-pos.x,waypoint.z-pos.z));
       arrived=m<(arrived?15:9);
       const mark=arrived?'목적지 도착':'목적지 '+m.toLocaleString('ko-KR')+' m';
-      if(distance){distance.hidden=false;distance.textContent=mark;}
       if(info)info.textContent=mark+'　·　X '+Math.round(waypoint.x)+'　Z '+Math.round(waypoint.z);
     }
   }
-  return {update,clearWaypoint,refresh(){chart=makeChart(world);extent=world.bounds;clearWaypoint();},getWaypoint:()=>waypoint && {...waypoint}};
+  return {update,clearWaypoint,refresh(){chart=makeChart(world);extent=world.bounds;clearWaypoint();}};
 }

@@ -20,7 +20,7 @@ export function createAllies(T,scene,world,onShot) {
         const root=group(T,formation,id==='guntank'?'RX-75 Guntank':'RX-77-2 Guncannon');
         u=buildArtillerySuit(T,root,id);
         u.flashes=u.muzzles.map(socket=>{
-          const f=new T.Mesh(flashGeo,flashMaterial);socket.add(f);f.position.z=1.18;f.visible=false;return f;
+          const f=new T.Mesh(flashGeo,flashMaterial);socket.add(f);f.userData.combatFx=true;f.position.z=1.18;f.visible=false;return f;
         });
         cache.set(id,u);
       }

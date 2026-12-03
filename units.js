@@ -5,20 +5,22 @@ import { createSpaceEnemy } from './space-enemies.js';
 
 // Red Zaku by wintrez, CC BY 4.0. Game adaptation includes field paint, mobile optics and articulated hard-surface parts.
 let zakuArt;
-let loading;
-const campaignModels = new Map();
+const assetJobs=new Map();
+const campaignModels=new Map();
+let createEarlyZeon;
+const earlyKinds=new Set(['zaku-i','gogg','acguy']);
+const paintedKinds=new Set(['gyan','gelgoog','char-gelgoog','zgok','char-zgok']);
+const alias={green:'zaku',red:'char-zaku',commander:'char-zaku','zaku-ii':'zaku',zaku2:'zaku'};
 
-export function preloadZaku(THREE, loader) {
-  if (loading) return loading;
-  const otherSuits = ['dom','gouf'].map(async kind => {
-    try {
-      const result = await loader.loadAsync(new URL('./assets/'+kind+'.glb',import.meta.url).href);
-      attachFieldEquipment(THREE,result.scene,kind);
-      applyZeonMarkings(THREE,result.scene,kind);
-      campaignModels.set(kind,result.scene);
-    } catch (error) { console.warn('Mobile suit mesh unavailable: '+kind,error); }
-  });
-  const primary = loader.loadAsync(new URL('./assets/zaku.glb', import.meta.url).href).then(async gltf => {
+async function loadFieldModel(THREE,loader,key) {
+  if(key==='surface'){await loadSurfaceBake();return;}
+  if(key==='early'){({createEarlyZeon}=await import('./early-zeon-suits.js'));return;}
+  const gltf=await loader.loadAsync(new URL('./assets/'+key+'.glb',import.meta.url).href);
+  if(key!=='zaku'){
+    attachFieldEquipment(THREE,gltf.scene,key);
+    applyZeonMarkings(THREE,gltf.scene,key);
+    campaignModels.set(key,gltf.scene);return;
+  }
     const variants = gltf.parser.json.materials;
     const green = await gltf.parser.getDependency('material', variants.findIndex(m => m.name === 'ArmorGreen'));
     let cable;
@@ -36,14 +38,27 @@ export function preloadZaku(THREE, loader) {
     zakuArt = {scene:gltf.scene,green,greenCable,
       nozzle:new THREE.ConeGeometry(.31,1.55,16,1,true),
       flame:new THREE.MeshBasicMaterial({color:0x89d1ff,transparent:true,opacity:.56,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false})};
-    return true;
-  }).catch(err => {
-    console.warn('MS-06 field model unavailable.',err);
-    loading=undefined;
-    return false;
-  });
-  loading=Promise.all([primary,loadSurfaceBake(),...otherSuits]).then(([ready])=>{if(!ready)loading=undefined;return ready;});
-  return loading;
+}
+
+// An episode requests just the rigs used by its roster. Variants share one asset job.
+export function preloadZaku(THREE,loader,kinds){
+  const keys=new Set();
+  for(const value of kinds??['zaku','dom','gouf','gyan','zaku-i']){
+    const name=typeof value==='string'?value:value?.kind,kind=alias[name]||name;
+    if(kind==='zaku'||kind==='char-zaku')keys.add('zaku');
+    else if(kind==='dom'||kind==='rick-dom')keys.add('dom');
+    else if(kind==='gouf')keys.add('gouf');
+    else if(paintedKinds.has(kind))keys.add('surface');
+    else if(earlyKinds.has(kind))keys.add('early');
+  }
+  const jobs=[];
+  for(const key of keys){
+    if(!assetJobs.has(key))assetJobs.set(key,loadFieldModel(THREE,loader,key).then(()=>true).catch(error=>{
+      assetJobs.delete(key);console.warn('Mobile suit asset unavailable: '+key,error);return false;
+    }));
+    jobs.push(assetJobs.get(key));
+  }
+  return Promise.all(jobs).then(results=>results.every(Boolean));
 }
 
 function createDetailedZaku(T, red) {
@@ -291,9 +306,8 @@ export function createUnits(T) {
     return {group,muzzle,meleeSocket:joints.LHand,update:enemyMotion(joints,red?'char-zaku':'zaku')};
 
   }
-  const heights={'zaku':17.5,'char-zaku':17.5,gouf:18.2,dom:18.6,'rick-dom':18.6,zgok:16.8,'char-zgok':16.8,gelgoog:19.2,'char-gelgoog':19.2,gyan:19.9,elmeth:20,zeong:17.3,'big-zam':59.6,'brau-bro':40.2,adzam:25,grabro:26,bigro:24,zakrello:14};
+  const heights={'zaku-i':17.5,gogg:18.3,acguy:19.2,'zaku':17.5,'char-zaku':17.5,gouf:18.2,dom:18.6,'rick-dom':18.6,zgok:16.8,'char-zgok':16.8,gelgoog:19.2,'char-gelgoog':19.2,gyan:19.9,elmeth:20,zeong:17.3,'big-zam':59.6,'brau-bro':40.2,adzam:25,grabro:26,bigro:24,zakrello:14};
   const spaceKinds=new Set(['elmeth','zeong','big-zam','brau-bro','adzam','grabro','bigro','zakrello']);
-  const alias={green:'zaku',red:'char-zaku',commander:'char-zaku','zaku-ii':'zaku','zaku2':'zaku'};
   function namedRig(group) {
     const names=['Hip','Chest','Head','MonoEyeScanner','LArm','RArm','LForearm','RForearm','LHand','RHand','LThigh','RThigh','LShin','RShin','LFoot','RFoot','Gun','Muzzle','MeleeSocket'];
     return Object.fromEntries(names.map(name=>[name,group.getObjectByName(name)]));
@@ -338,7 +352,10 @@ export function createUnits(T) {
     const kind=alias[key]||key;
     if(!Object.hasOwn(heights,kind))throw new Error('Unknown mobile suit: '+kind);
     let unit;
-    if(spaceKinds.has(kind))unit=createSpaceEnemy(T,kind,spec);
+    if(earlyKinds.has(kind)){
+      if(!createEarlyZeon)throw new Error('Call preloadZaku before creating '+kind);
+      unit=createEarlyZeon(T,kind,spec);
+    }else if(spaceKinds.has(kind))unit=createSpaceEnemy(T,kind,spec);
     else if(kind==='zaku'||kind==='char-zaku')unit=createZaku(kind==='zaku'?'green':'commander');
     else if(['gouf','dom','rick-dom'].includes(kind)){
       const source=campaignModels.get(kind==='rick-dom'?'dom':kind);

@@ -35,7 +35,7 @@ const profiles={
   zgok:{name:'MSM-07 Z’Gok',armor:0x394d67,plate:0x9caebf,torso:0x333e61,trim:0xc4d2ca},
   'char-zgok':{name:'MSM-07S Z’Gok Commander',armor:0x964451,plate:0xd97c72,torso:0x454451,trim:0xf1b5a1},
 };
-function geometryTools(T) {
+export function geometryTools(T) {
   const ball=new T.SphereGeometry(1,22,14), box=new T.BoxGeometry(1,1,1), pole=new T.CylinderGeometry(1,1,1,24);
   const cone=new T.ConeGeometry(1,1,24);
   const coat=pressedArmorPaint(T);

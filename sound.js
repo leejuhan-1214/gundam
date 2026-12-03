@@ -1,6 +1,6 @@
 // Original synthesized transients for cockpit feedback; audio starts on pilot interaction.
 export function createSound() {
-  let ctx,bus,noise,muted=false;
+  let ctx,bus,noise,muted=false,timeScale=1;
   function wake(){
     if(muted)return;
     try {
@@ -15,6 +15,8 @@ export function createSound() {
   }
   function voice(wave,start,end,length,volume,delay=0){
     if(muted||ctx?.state!=='running')return;
+    const pitch=Math.sqrt(timeScale);
+    start*=pitch;end*=pitch;length/=pitch;delay/=pitch;
     const t=ctx.currentTime+delay,g=ctx.createGain();
     const osc=wave==='noise'?ctx.createBufferSource():ctx.createOscillator();
     const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.Q.value=.65;
@@ -27,6 +29,7 @@ export function createSound() {
   }
   function play(event,step=1){
     switch(event){
+      case 'empty':voice('triangle',156,73,.065,.16);break;
       case 'startup':voice('sine',74,306,.9,.25);voice('triangle',436,692,.24,.09,.56);break;
       case 'contact':voice('noise',480,90,.32,.38);voice('sine',94,37,.35,.4);break;
       case 'draw':voice('sawtooth',93,456,.28,.10);break;
@@ -37,5 +40,5 @@ export function createSound() {
       case 'opening':voice('sine',615,615,.09,.18);voice('sine',905,905,.13,.16,.10);break;
     }
   }
-  return {wake,play,toggle(){muted=!muted;if(bus)bus.gain.value=muted?0:.32;if(!muted)wake();return muted;}};
+  return {wake,play,setTimeScale(value){timeScale=value;},toggle(){muted=!muted;if(bus)bus.gain.value=muted?0:.32;if(!muted)wake();return muted;}};
 }

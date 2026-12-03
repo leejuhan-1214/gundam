@@ -1,5 +1,6 @@
-// One of the two beam sabers in the original backpack mesh is detachable.
-// The other remains part of the armor. Both keep the original paint and UVs.
+import {createWeaponReserve} from './weapon-reserve.js';
+
+// Both original backpack handles keep their authored geometry, paint and UVs.
 const gripInHand = [.2312, -.6165, .9120];
 const rackPoint = [-2.04, 16.56, -1.386];
 const rackAxis = [-.274, .962, 0];
@@ -13,13 +14,13 @@ const smooth = t => t*t*(3-2*t);
 function interval(t,a,b) { return clamp((t-a)/(b-a),0,1); }
 
 // This range is the pair of Saber handles, pCylinder27 in Davix's source mesh.
-// Selecting by the side as well preserves the left-hand handle in the backpack.
-function releaseRackGeometry(THREE, armor, rackQ) {
+// Selecting one side at a time leaves the rest of the skinned armor intact.
+function releaseRackGeometry(THREE, armor, rackQ, center, side) {
   const source=armor.geometry, index=source.index.array, p=source.getAttribute('position');
   const body=[], handle=[], remap=new Map(), vertices=[];
   for (let n=0;n<index.length;n+=3) {
     const i=index[n];
-    if (i>=8036 && i<8806 && p.getX(i)<0) {
+    if (i>=8036 && i<8806 && p.getX(i)*side>0) {
       for (let j=n;j<n+3;j++) {
         const old=index[j];
         if (!remap.has(old)) {remap.set(old,vertices.length);vertices.push(old);}
@@ -27,12 +28,12 @@ function releaseRackGeometry(THREE, armor, rackQ) {
       }
     } else body.push(i,index[n+1],index[n+2]);
   }
-  if (!handle.length) throw new Error('RX-78 right backpack hilt mesh is missing');
+  if (!handle.length) throw new Error('RX-78 backpack hilt mesh is missing');
   const retained=new THREE.BufferGeometry();
   for (const [name,attr] of Object.entries(source.attributes)) retained.setAttribute(name,attr);
   retained.setIndex(body); retained.boundingBox=source.boundingBox; retained.boundingSphere=source.boundingSphere;
   armor.geometry=retained;
-  const handPiece=new THREE.BufferGeometry(),center=new THREE.Vector3(...rackPoint);
+  const handPiece=new THREE.BufferGeometry();
   const inverse=rackQ.clone().invert(), v=new THREE.Vector3();
   for (const name of ['position','normal','uv','tangent']) {
     const attr=source.getAttribute(name); if (!attr) continue;
@@ -126,18 +127,27 @@ function chainSolver(THREE,upper,lower,tip){
   };
 }
 
-export function createSaber(THREE,actor,suit){
+export function createSaber(THREE,actor,suit,reserve=createWeaponReserve()){
   const joint=name=>suit.getObjectByName(name);
   const hip=joint('Hip'),chest=joint('Chest'),head=joint('Head'),hand=joint('RightHand'),rifle=joint('BeamRifle');
   let armor; suit.traverse(o=>{if(o.isSkinnedMesh && !armor)armor=o;});
   const up=new THREE.Vector3(0,1,0);
-  const qRack=new THREE.Quaternion().setFromUnitVectors(up,new THREE.Vector3(...rackAxis).normalize());
-  const rack=new THREE.Group();rack.name='RightSaberRack';
   const bind=armor.skeleton.boneInverses[armor.skeleton.bones.indexOf(chest)].clone().invert();
-  rack.position.set(...rackPoint).sub(new THREE.Vector3().setFromMatrixPosition(bind));
-  rack.quaternion.copy(qRack);chest.add(rack);
-  const hilt=new THREE.Mesh(releaseRackGeometry(THREE,armor,qRack),armor.material);
-  hilt.name='DetachableBeamSaber';hilt.castShadow=hilt.receiveShadow=true;rack.add(hilt);
+  const docks=[-1,1].map((side,index)=>{
+    const center=new THREE.Vector3(Math.abs(rackPoint[0])*side,rackPoint[1],rackPoint[2]);
+    const tilt=new THREE.Vector3(Math.abs(rackAxis[0])*side,rackAxis[1],0).normalize();
+    const dockQ=new THREE.Quaternion().setFromUnitVectors(up,tilt);
+    // Roll the grip about its own cylinder so the right wrist reaches the far
+    // socket from the outside of the head. The mesh's bind shape is preserved.
+    if(index===1)dockQ.multiply(new THREE.Quaternion().setFromAxisAngle(up,1.60));
+    const rack=new THREE.Group();rack.name=index?'LeftSaberRack':'RightSaberRack';
+    rack.position.copy(center).sub(new THREE.Vector3().setFromMatrixPosition(bind));
+    rack.quaternion.copy(dockQ);chest.add(rack);
+    const hilt=new THREE.Mesh(releaseRackGeometry(THREE,armor,dockQ,center,side),armor.material);
+    hilt.name=index?'DetachableReserveSaber':'DetachableBeamSaber';hilt.castShadow=hilt.receiveShadow=true;rack.add(hilt);
+    return {rack,hilt};
+  });
+  let slot=0,rack=docks[0].rack,hilt=docks[0].hilt;
   const plasma=buildPlasma(THREE);hilt.add(plasma);
   const ribbon=createRibbon(THREE,actor);
   const originalRiflePos=rifle.position.clone(),originalRifleRot=rifle.quaternion.clone();
@@ -150,7 +160,7 @@ export function createSaber(THREE,actor,suit){
     return {solve:chainSolver(THREE,joint(s+'UpperLeg'),joint(s+'LowerLeg'),foot),
       foot,at:new THREE.Vector3(),rot:new THREE.Quaternion(),sign:i?-1:1};
   });
-  const state={equipped:false,active:false,stage:'idle',striking:false,attackId:0,combo:0,chainOpen:false,quality:'normal',
+  const state={equipped:false,active:false,stage:'idle',striking:false,attackId:0,combo:0,chainOpen:false,quality:'normal',hiltIndex:0,exchanging:false,
     hilt:new THREE.Vector3(),tip:new THREE.Vector3(),previousHilt:new THREE.Vector3(),previousTip:new THREE.Vector3()};
   const point=new THREE.Vector3(),p0=new THREE.Vector3(),p1=new THREE.Vector3(),dir=new THREE.Vector3();
   const rackAt=new THREE.Vector3(),axis=new THREE.Vector3(),naturalGrip=new THREE.Vector3();
@@ -167,6 +177,8 @@ export function createSaber(THREE,actor,suit){
   // blade, followed by torso yaw, forward lean, lateral shift and lunge weight.
   const poses={
     natural:[null,null,0,0,0,0], holster:[null,null,-.10,-.035,.06,0],
+    cross:[[-.65,18.15,1.46],[.35,.88,.32],-.34,-.07,.15,0],
+    clearLeft:[[.45,17.32,2.60],[.23,.86,.44],-.28,-.045,.12,0],
     around:[[-4.78,15.12,-.31],[-.38,.91,.1],-.17,.01,.14,0],
     rack:[null,null,-.22,.03,.18,0], pull:[null,null,-.28,-.02,.24,0],
     guard:[[-2.65,12.93,3.74],[.20,.53,.82],-.13,.035,.08,.27],
@@ -182,6 +194,7 @@ export function createSaber(THREE,actor,suit){
     pointFull:[[-2.25,13.02,5.81],[.09,-.025,.995],.29,.28,-.43,1.22]
   };
   const transfer={times:[0,.24,.43,.64,.83,1.16], keys:['natural','holster','around','rack','pull','guard']};
+  const crossTransfer={times:[0,.24,.43,.64,.83,.99,1.16],keys:['natural','holster','cross','rack','pull','clearLeft','guard']};
   const attacks=[
     {times:[0,.17,.31,.45,.83],keys:['bridge','high','downCenter','lowInside','guard'],window:[.31,.49,.70],cancel:.62},
     {times:[0,.14,.255,.40,.74],keys:['bridge','lowWind','upCenter','highOutside','guard'],window:[.27,.435,.64],cancel:.55},
@@ -189,20 +202,36 @@ export function createSaber(THREE,actor,suit){
   ];
   const maxDraw=transfer.times.at(-1);
   let mode='rifle', drawTime=0, attackTime=0, clock=0, held=false, stowed=false;
-  let openingQueued=false, nextQuality=null;
+  let openingQueued=false,nextQuality=null,pendingSlot=null,pendingAttack=false;
+  function selectHilt(index){
+    slot=index;({rack,hilt}=docks[index]);hilt.add(plasma);plasma.visible=false;
+    reserve.state.activeHilt=state.hiltIndex=index;
+  }
   const body=[0,0,0,0], bridgeBody=[0,0,0,0];
 
   function equip(wantSaber){
     const desired=Boolean(wantSaber);
+    if(!desired){pendingSlot=null;pendingAttack=false;state.exchanging=false;}
+    else if(pendingSlot!==null)return;
+    if(mode==='rifle'&&desired){
+      const available=reserve.chooseHilt(slot);
+      if(available<0){state.equipped=true;state.stage='charging';return;}
+      selectHilt(available);state.equipped=false;
+    }
     if(state.equipped===desired)return;
     state.equipped=desired;
+    if(mode==='rifle'&&!desired)state.stage='idle';
     if(!desired){openingQueued=false;nextQuality=null;state.chainOpen=false;}
     if(mode==='rifle'&&desired || mode==='guard'&&!desired)mode='transfer';
     if(mode==='transfer') {
       state.active=true;state.stage=desired?'draw':'sheath';
     }
   }
+  function exchange(next,queueAttack){
+    equip(false);pendingSlot=next;pendingAttack=queueAttack;state.exchanging=true;
+  }
   function beginStrike(count,quality) {
+    if(!reserve.spendStrike(slot))return false;
     actor.updateWorldMatrix(true,true);
     hilt.getWorldPosition(bridgePosition);actor.worldToLocal(bridgePosition);
     actor.getWorldQuaternion(actorQ);
@@ -210,15 +239,19 @@ export function createSaber(THREE,actor,suit){
     for(let i=0;i<4;i++)bridgeBody[i]=body[i];
     mode='attack';attackTime=0;state.combo=count;state.attackId++;
     state.stage='windup';state.quality=quality;state.chainOpen=false;state.striking=false;
-    nextQuality=null;ribbon.clear();
+    nextQuality=null;ribbon.clear();return true;
   }
   function start(){
-    if(!state.equipped)return false;
+    if(!state.equipped||pendingSlot!==null)return false;
+    if(mode==='guard'&&!reserve.canStrike(slot)){
+      const next=reserve.chooseHilt(slot);exchange(next,next>=0);return next>=0;
+    }
+    if(!reserve.canStrike(slot))return false;
     if(mode==='transfer') {
       if(openingQueued)return false;
       openingQueued=true;return true;
     }
-    if(mode==='guard'){beginStrike(1,'normal');return true;}
+    if(mode==='guard')return beginStrike(1,'normal');
     if(mode!=='attack'||!state.chainOpen||nextQuality)return false;
     const window=attacks[state.combo-1].window;
     const delta=Math.abs(attackTime-window[1]);
@@ -236,7 +269,7 @@ export function createSaber(THREE,actor,suit){
     if(held)rackHilt();
     if(stowed)returnRifle();
     plasma.visible=false;ribbon.clear();
-    mode='rifle';drawTime=attackTime=0;openingQueued=false;nextQuality=null;
+    mode='rifle';drawTime=attackTime=0;openingQueued=false;nextQuality=null;pendingSlot=null;pendingAttack=false;state.exchanging=false;
     Object.assign(state,{equipped:false,active:false,stage:'idle',striking:false,combo:0,chainOpen:false,quality:'normal'});
   }
 
@@ -267,9 +300,15 @@ export function createSaber(THREE,actor,suit){
   }
 
   function update(dt){
-    if(mode==='rifle')return state;
-    const step=clamp(dt,0,.1);clock+=step;
-    let track=transfer,t=drawTime,k=0,keyA='guard',keyB='guard',u=0;
+    const step=clamp(dt,0,.1);
+    reserve.updateCells(step,held?slot:-1,plasma.visible?plasma.scale.y:0);
+    if(mode==='rifle'){
+      if(state.equipped&&reserve.chooseHilt(slot)>=0)equip(true);
+      if(mode==='rifle')return state;
+    }
+    if(mode==='guard'&&reserve.state.cells[slot]===0)exchange(reserve.chooseHilt(slot),false);
+    clock+=step;
+    let track=slot===0?transfer:crossTransfer,t=drawTime,k=0,keyA='guard',keyB='guard',u=0;
     if(mode==='transfer'){
       drawTime=clamp(drawTime+(state.equipped?step:-step),0,maxDraw);t=drawTime;
       state.stage=state.equipped?'draw':'sheath';
@@ -278,7 +317,7 @@ export function createSaber(THREE,actor,suit){
       attackTime=Math.min(track.times.at(-1),attackTime+step);t=attackTime;
       state.striking=t>=track.times[1] && t<=track.times[3];
       state.stage=state.striking?'strike':t<track.times[1]?'windup':'follow';
-      state.chainOpen=Boolean(state.equipped&&!nextQuality&&track.window && t>=track.window[0]&&t<=track.window[2]);
+      state.chainOpen=Boolean(state.equipped&&reserve.canStrike(slot)&&!nextQuality&&track.window && t>=track.window[0]&&t<=track.window[2]);
     }
     if(mode!=='guard'){
       while(k<track.times.length-2&&t>=track.times[k+1])k++;
@@ -324,20 +363,25 @@ export function createSaber(THREE,actor,suit){
       if(held && drawTime<.64)rackHilt();
       if(stowed && drawTime<.24)returnRifle();
     }
-    const extension=mode==='transfer'?smooth(interval(drawTime,.79,1.06)):1;
+    const charged=reserve.state.cells[slot]>0||mode==='attack';
+    const extension=charged?(mode==='transfer'?smooth(interval(drawTime,.79,1.06)):1):0;
     plasma.visible=extension>.001;plasma.scale.y=Math.max(.001,extension);
     state.previousHilt.copy(state.hilt);state.previousTip.copy(state.tip);
     state.hilt.set(0,emitterHeight,0);hilt.localToWorld(state.hilt);
     state.tip.set(0,emitterHeight+extension*bladeLength,0);hilt.localToWorld(state.tip);
     ribbon.update(clock,state.striking,state.hilt,state.tip);
     if(mode==='attack' && nextQuality && t>=track.cancel){
-      const quality=nextQuality;beginStrike(state.combo+1,quality);
+      const quality=nextQuality;nextQuality=null;beginStrike(state.combo+1,quality);
     }else if(mode==='attack' && t>=track.times.at(-1) || mode==='transfer' && drawTime===maxDraw){
       mode=state.equipped?'guard':'transfer';state.stage=state.equipped?'guard':'sheath';
       state.combo=0;state.chainOpen=false;state.striking=false;state.quality='normal';
       if(openingQueued&&state.equipped){openingQueued=false;beginStrike(1,'normal');}
     }else if(mode==='transfer' && drawTime===0 && !state.equipped){
-      reset();
+      const next=pendingSlot,queued=pendingAttack;reset();
+      if(next!==null){
+        if(next>=0)selectHilt(next);
+        equip(true);openingQueued=queued&&mode==='transfer';
+      }
     }
     return state;
   }

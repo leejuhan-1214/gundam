@@ -1,13 +1,13 @@
-const controls=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyF','KeyB','Space','KeyC','KeyQ','KeyE','KeyH','KeyJ','KeyK','KeyV','KeyM','Escape','Digit1','Digit2','Digit3','Enter']);
+const controls=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyF','KeyB','Space','KeyC','KeyX','KeyR','KeyQ','KeyE','KeyH','KeyJ','KeyK','KeyV','KeyM','Escape','Digit1','Digit2','Digit3','Enter']);
 export function bindInputs(canvas,handler) {
   const keyboard=new Set(),touch=new Map(),fingers=new Map();
-  let attackDown=false,attackQueued=false,pinch=0;
-  let lockWanted=false,lockPending=false,hadLock=false,freeCursor=false;
+  let attackDown=false,attackQueued=false,interactQueued=false,pinch=0;
+  let lockWanted=false,lockPending=false,hadLock=false,freeCursor=false,attemptedCapture=false;
   const locked=()=>document.pointerLockElement===canvas;
   function center(){freeCursor=false;handler.aim(0,0);}
   function capture(){
     if(!handler.canCapture()||!window.matchMedia('(pointer:fine)').matches||!canvas.requestPointerLock)return;
-    lockWanted=true;
+    lockWanted=true;attemptedCapture=true;
     if(locked()||lockPending)return;
     lockPending=true;
     try{
@@ -16,7 +16,7 @@ export function bindInputs(canvas,handler) {
     }catch{lockPending=false;}
   }
   function releaseMouse(){
-    lockWanted=false;center();
+    lockWanted=false;attemptedCapture=false;center();
     if(locked())document.exitPointerLock();
   }
   document.addEventListener('pointerlockerror',()=>{lockPending=false;});
@@ -31,15 +31,17 @@ export function bindInputs(canvas,handler) {
     if(escaped)handler.pause();
   });
   document.addEventListener('mousemove',e=>{
-    if(locked()&&handler.canPlay())handler.turn(e.movementX,e.movementY);
+    if(locked()&&handler.canPlay()){handler.look();handler.turn(e.movementX,e.movementY);}
   });
-  const down=(...keys)=>keys.some(k=>keyboard.has(k)||[...touch.values()].includes(k));
+  const down=(...keys)=>keys.some(k=>keyboard.has(k)||touch.size>0&&Array.from(touch.values()).includes(k));
   function clear(){
-    keyboard.clear();touch.clear();fingers.clear();attackDown=false;attackQueued=false;pinch=0;
+    keyboard.clear();touch.clear();fingers.clear();attackDown=false;attackQueued=false;interactQueued=false;pinch=0;
     document.querySelectorAll('[data-key].pressed').forEach(el=>el.classList.remove('pressed'));
   }
   function command(code){
+    handler.gesture();
     if(code==='KeyJ'&&handler.canPlay())attackQueued=true;
+    if(code==='KeyR'&&handler.canPlay())interactQueued=true;
     handler.command(code);
   }
   document.addEventListener('keydown',e=>{
@@ -69,10 +71,9 @@ export function bindInputs(canvas,handler) {
   }
   const separation=()=>{const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y);};
   canvas.addEventListener('pointerdown',e=>{
-    if(!handler.canPlay()){
-      if(locked()&&e.button===0)handler.skip();
-      return;
-    }
+    handler.gesture();
+    if(e.pointerType==='mouse'&&!attemptedCapture&&(e.button===0||e.button===2))capture();
+    if(!handler.canPlay())return;
     if(e.pointerType!=='touch'){
       if(e.button!==0&&e.button!==2)return;
       e.preventDefault();canvas.focus({preventScroll:true});if(!locked())aimMouse(e);
@@ -84,6 +85,7 @@ export function bindInputs(canvas,handler) {
   });
   canvas.addEventListener('pointermove',e=>{
     if(!handler.canPlay())return;
+    handler.look();
     if(e.pointerType!=='touch'){if(!locked())aimMouse(e);return;}
     const f=fingers.get(e.pointerId);if(!f)return;
     const dx=e.clientX-f.x,dy=e.clientY-f.y;f.x=e.clientX;f.y=e.clientY;f.travel+=Math.abs(dx)+Math.abs(dy);
@@ -101,10 +103,10 @@ export function bindInputs(canvas,handler) {
   canvas.addEventListener('wheel',e=>{if(handler.canPlay()){e.preventDefault();handler.zoom(Math.exp(Math.max(-160,Math.min(160,e.deltaY))*.0015));}},{passive:false});
   canvas.addEventListener('pointerleave',()=>{if(!locked()&&!attackDown)center();});
   return {clear,capture,releaseMouse,get captured(){return locked();},get freeCursor(){return freeCursor&&!locked();},read(){
-    const edge=attackQueued;attackQueued=false;
+    const edge=attackQueued,interactPressed=interactQueued;attackQueued=interactQueued=false;
     return {forward:Number(down('KeyW','ArrowUp'))-Number(down('KeyS','ArrowDown')),
       right:Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft')),yaw:Number(down('KeyQ'))-Number(down('KeyE')),
-      boost:down('KeyF','ShiftLeft','ShiftRight'),brake:down('KeyB'),lift:down('Space'),lower:down('KeyC'),
+      boost:down('KeyF','ShiftLeft','ShiftRight'),brake:down('KeyB'),lift:down('Space'),lower:down('KeyX'),interactPressed,interactHeld:down('KeyR'),
       fire:edge||attackDown||down('KeyJ'),attackPressed:edge};
   }};
 }

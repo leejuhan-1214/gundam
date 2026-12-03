@@ -1,6 +1,7 @@
 // All craft face local +Z. Mission rings stay at campaign coordinates independently of each airframe.
 import {createWhiteBase} from './white-base.js';
 import {createAirframes} from './support-airframes.js';
+import {createStoryProps} from './story-props.js';
 
 function rescueParty(T){
   const root=new T.Group();
@@ -34,33 +35,42 @@ function rescueParty(T){
 }
 
 export function createSupportCraft(T) {
-  const {fighter,medea,shuttle}=createAirframes(T);
+  const airframes=createAirframes(T);
+  const fighter=airframes.fighter,story=createStoryProps(T,airframes);
   const carrier=createWhiteBase(T);
-  const models={'white-base':carrier.ship,shuttle,medea,survivors:rescueParty(T)};
+  const models=new Map([['white-base',carrier.ship]]);
   const marker=new T.Group();marker.name='Mission objective';
   const ring=new T.Mesh(new T.RingGeometry(5.6,5.9,56),new T.MeshBasicMaterial({color:0xf2c77c,transparent:true,opacity:.8,side:T.DoubleSide,depthWrite:false}));
   ring.rotation.x=-Math.PI/2;
   ring.raycast=()=>{};
-  marker.add(ring);
-  for(const model of Object.values(models)){model.visible=false;marker.add(model);}
+  ring.userData.combatFx=true;marker.add(ring,story.root);
+  carrier.ship.visible=false;marker.add(carrier.ship);
   function setObjective(stage,world){
     marker.visible=Boolean(stage?.point);
-    for(const model of Object.values(models))model.visible=false;
-    if(!marker.visible)return;
+    for(const model of models.values())model.visible=false;
+    if(!marker.visible){story.set(null,world);return;}
     const p=stage.point,ground=world.navigationSurfaceAt?.(p.x,p.z)??world.heightAt(p.x,p.z);
     marker.position.set(p.x,ground+.24,p.z);
-    const chosen=models[stage.landmark];
+    marker.updateWorldMatrix(true,false);story.set(stage,world);
+    const key=stage.landmark;if(!key||key===stage.action?.prop)return;
+    if(!models.has(key)){
+      const model=key==='survivors'?rescueParty(T):key==='medea'?airframes.medea:key==='shuttle'?airframes.shuttle:null;
+      if(!model)return;models.set(key,model);marker.add(model);
+    }
+    const chosen=models.get(key);
     if(!chosen)return;
     chosen.visible=true;
-    if(chosen===carrier.ship){carrier.place(world,p,ground);return;}
-    if(chosen===models.survivors){chosen.position.set(0,world.isSpace?1:0,0);return;}
+    if(chosen===carrier.ship){carrier.place(world,p,ground);carrier.ready.catch(err=>console.warn('White Base asset unavailable.',err));return;}
+    if(key==='survivors'){chosen.position.set(0,world.isSpace?1:0,0);return;}
     // Park beside the rendezvous so pilots can approach on foot or in a mobile suit.
     const yaw=Math.atan2(-p.x,-p.z||.001)+.57;
-    const clearance=chosen===medea?24:11;
+    const clearance=key==='medea'?24:11;
     const dx=-clearance*Math.sin(yaw),dz=-clearance*Math.cos(yaw);
     const parking=world.navigationSurfaceAt?.(p.x+dx,p.z+dz)??world.heightAt(p.x+dx,p.z+dz);
     chosen.position.set(dx,world.isSpace?2:parking-ground,dz);
     chosen.rotation.y=yaw;
   }
-  return {fighter,marker,setObjective,ready:carrier.ready};
+  return {fighter,marker,setObjective,storyTarget:story.root,traceStoryRay:story.trace,
+    hitStoryRay:story.hitRay,hitStoryBlade:story.hitBlade,canInteractStory:story.canInteract,pushStory:story.push,
+    get ready(){return carrier.ready;}};
 }

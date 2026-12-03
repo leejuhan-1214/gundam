@@ -1,44 +1,49 @@
-#launch-panel{max-width:min(44vw,540px);bottom:clamp(28px,9vh,100px)}
-#launch-title{font-size:clamp(38px,5.1vw,78px);max-width:9em;word-break:keep-all}
-#briefing{max-width:34em;margin:0 0 17px;color:#edf2f0;font-size:14px;line-height:1.65;word-break:keep-all;text-shadow:0 1px 4px #10202a}
-#launch-panel .loadout{margin-bottom:7px}.loadout label{min-width:4em}.loadout select{max-width:100%;min-width:155px}
-#launch{margin-top:6px}
-#stage[data-phase=play] #scene{cursor:none}
-.mission-objective{top:clamp(79px,11vh,112px);left:var(--inset);max-width:min(430px,52%);align-items:flex-start;flex-direction:column;color:#fff;text-shadow:0 1px 4px #020a10,0 0 8px #071019;font-size:14px;font-weight:650;word-break:keep-all;pointer-events:none}.mission-objective strong{font:600 12px var(--mono);color:#ffdc8f;margin-top:3px}
-.target{top:clamp(136px,18vh,177px)}
-.weapon-row{margin-top:8px;display:flex;justify-content:space-between;gap:7px;color:#f8d293;font-size:12px}.weapon-row strong{font-size:11px;color:#a9e7d7}
-#radio{position:absolute;z-index:4;left:50%;bottom:clamp(18px,3vh,34px);transform:translateX(-50%);width:min(480px,44%);min-height:82px;display:flex;align-items:center;gap:13px;padding:7px 15px 7px 7px;color:#f0f6f4;background:linear-gradient(105deg,#101f2af5,#13232eef);border:1px solid #81a0a78a;border-left:3px solid #8de6d8;box-shadow:0 5px 22px #070d1b44;pointer-events:none}
-.radio-face{align-self:stretch;flex:0 0 69px;height:72px;background:repeating-linear-gradient(0deg,#63858b1a 0px 1px,transparent 1px 4px),linear-gradient(160deg,#40545a,#1c3441);border:1px solid #81999c80;overflow:hidden}
-.radio-face img{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom}
-#speaker{font-size:13px;letter-spacing:.02em;color:#93e2d4}#dialogue{margin:4px 0 0;font-size:14px;line-height:1.5;word-break:keep-all}
-#cockpit-frame{position:absolute;z-index:1;inset:0;display:none;pointer-events:none;border-top:9px solid #1e2b35;box-shadow:inset 0 -7px #17262f,inset 0 0 24px #09111f80}
+#cockpit-frame{position:absolute;inset:0;z-index:1;pointer-events:none;display:none}
 #stage[data-phase=play][data-camera=cockpit] #cockpit-frame{display:block}
-#cockpit-frame i{position:absolute;bottom:0;width:17%;height:30%;background:linear-gradient(128deg,#43515b,#17242c 43%,#0d1922 80%);clip-path:polygon(0 0,8% 0,50% 77%,100% 96%,100% 100%,0 100%)}#cockpit-frame i+i{right:0;transform:scaleX(-1)}
-#cockpit-frame b{position:absolute;left:28%;width:44%;height:9px;bottom:0;background:#4c6269;clip-path:polygon(0 100%,5% 0,95% 0,100% 100%)}
-#duel-cue{left:50%;top:62%;transform:translateX(-50%);flex-direction:column;align-items:center;min-width:150px;background:#112029ed;border:1px solid #e9bc70;padding:5px 12px 8px;color:#ffe0a1;pointer-events:none}
-#duel-cue strong{font-size:13px}#duel-cue i{height:3px;background:currentColor;align-self:flex-start;width:var(--timer,100%);margin-top:4px}
-#duel-cue[data-kind=opening]{color:#a8f5dc;border-color:#8ddac8}#mission-marker{position:absolute;color:#ffdb83;z-index:2;display:grid;justify-items:center;transform:translate(-50%,-50%);font:bold 12px var(--mono);text-shadow:0 1px 5px #071119;pointer-events:none}#mission-marker span{font-size:25px;line-height:1.1}#mission-marker small{background:#102330b8;padding:2px 4px}
-.combat-news{max-width:55%}#battle-note{white-space:normal;text-align:center}
-@media(max-width:760px){#radio{width:46%;gap:7px;padding:5px;min-height:64px}.radio-face{flex-basis:48px;height:55px}#dialogue{font-size:12px}#speaker{font-size:11px}.mission-objective{font-size:12px}}
-@media(max-width:540px){#launch-panel{max-width:90%;bottom:5vh}#briefing{font-size:12px;line-height:1.45;max-width:29em;margin-bottom:8px}#launch-panel h1{max-width:12em;font-size:clamp(31px,8vw,43px);margin:6px 0}#radio{left:12px;right:12px;bottom:157px;transform:none;width:auto;min-height:56px}.radio-face{height:46px;flex-basis:44px}.mission-objective{top:65px;left:12px;max-width:72%}.target{top:112px}.combat-news{top:145px}.weapon-row{margin-top:4px;font-size:10px}}
-@media(max-height:550px){#launch-panel{bottom:9px}#briefing{font-size:11px;margin-bottom:3px;line-height:1.3}#launch-panel h1{font-size:28px;margin:3px 0}#launch-panel .loadout{margin-bottom:2px}#radio{min-height:46px;bottom:8px;width:37%;left:50%;right:auto;transform:translateX(-50%)}.radio-face{height:41px;flex-basis:40px}#dialogue{font-size:11px}}
-#episode-report{position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);width:min(740px,90%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);background:#11212cf5;border:1px solid #99a9ad88;border-top:3px solid #f3bd68;box-shadow:0 14px 70px #091321c9}
-#episode-frame{width:100%;height:100%;min-height:206px;object-fit:cover;object-position:center}
-.report-copy{padding:clamp(14px,3vw,30px);align-self:center}
-.report-copy h2{margin:8px 0;font-size:clamp(22px,2.8vw,37px);line-height:1.15;letter-spacing:-.045em;word-break:keep-all}
-.report-copy p{font-size:14px;line-height:1.65;color:#dbe3e4;word-break:keep-all}
-.report-actions{display:flex;gap:7px;align-items:center}
-.report-actions #next-sortie{background:#f5c573;color:#13212b;border:0;min-width:105px;height:36px;justify-content:center}
-@media(max-width:580px){#episode-report{width:min(89%,390px);grid-template-columns:1fr}#episode-frame{height:clamp(100px,27vh,200px);min-height:0}.report-copy{padding:17px}}
-#stage[data-phase=report] .vignette{background:linear-gradient(140deg,#0b16255c,#091522c4)}
-@media(max-width:540px) and (min-height:551px) and (pointer:coarse){
-  #radio{bottom:clamp(218px,29%,252px)}
-  #duel-cue{top:49%}
+#cockpit-frame i{position:absolute;bottom:0;height:21%;width:12%;background:linear-gradient(120deg,#3a4952,#18222b 36%,#0d171f 85%);clip-path:polygon(0 0,5% 0,52% 79%,100% 96%,100% 100%,0 100%)}
+#cockpit-frame i+i{right:0;transform:scaleX(-1)}
+#cockpit-frame b{position:absolute;left:35%;width:30%;height:4px;bottom:0;background:#40545a;clip-path:polygon(0 100%,5% 10%,95% 10%,100% 100%)}
+#objective-toast{left:max(var(--edge),env(safe-area-inset-left));top:max(var(--edge),env(safe-area-inset-top));max-width:min(54vw,395px);flex-direction:column;align-items:flex-start;gap:3px;color:#f5f7ed;text-shadow:0 1px 5px #06151ded;font-size:clamp(12px,1vw,15px);font-weight:640;word-break:keep-all}
+#objective-progress{font:500 11px var(--mono);color:#f4dcac}
+#objective-progress:empty{display:none}
+#mission-marker{position:absolute;z-index:2;display:grid;justify-items:center;transform:translate(-50%,-50%);color:#f6d092;text-shadow:0 1px 4px #0c181f;line-height:1.1;pointer-events:none}
+#mission-marker span{font-size:19px}
+#mission-marker small{font:550 9px var(--mono)}
+.combat-news{left:50%;top:14%;transform:translateX(-50%);max-width:55%;justify-content:center}
+#battle-note:not(:empty){padding:4px 9px;background:#142027aa;border-radius:4px;color:#f3d7a5;font-size:11px;text-align:center;word-break:keep-all;text-shadow:0 1px 2px #07131b}
+#duel-cue{left:50%;top:61%;max-width:70%;transform:translateX(-50%);flex-direction:column;align-items:center;gap:3px;color:var(--gold);text-shadow:0 1px 4px #06131c}
+#duel-cue strong{font-size:13px;text-align:center}
+#duel-cue i{display:block;width:var(--timer,100%);height:2px;align-self:flex-start;background:currentColor}
+#duel-cue[data-kind=opening]{color:#b8ebd9}
+#radio{position:absolute;z-index:3;left:50%;bottom:max(5.5vh,25px);transform:translateX(-50%);display:flex;align-items:center;gap:11px;width:max-content;max-width:min(46vw,560px);padding:7px 13px 7px 7px;border-radius:5px;border-left:2px solid #aaccbf;background:linear-gradient(100deg,#142027ef,#111b24cf);box-shadow:0 3px 18px #05101735;color:#f2f3e9;pointer-events:none}
+.radio-face{width:42px;height:45px;flex:none;overflow:hidden;background:#34434d;border-radius:2px}
+.radio-face img{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom}
+#speaker{display:block;margin-bottom:2px;color:#b7d8cd;font-size:10px;font-weight:680}
+#dialogue{font-size:clamp(12px,1vw,15px);line-height:1.5;word-break:keep-all}
+#stage[data-phase=launch] #radio{max-width:min(76vw,640px);bottom:max(7.5vh,30px)}
+#episode-report,#defeat-panel{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);background:#19242bef;border:1px solid #86999868;border-radius:9px;box-shadow:0 20px 60px #07101860}
+#episode-report{width:min(690px,calc(100% - 34px));max-height:87dvh;overflow:auto;display:grid;grid-template-columns:1fr 1.1fr}
+#episode-frame{width:100%;height:100%;min-height:220px;object-fit:cover}
+.report-copy{padding:clamp(16px,3vw,30px);align-self:center}
+.report-copy h2,#defeat-title{margin:0 0 10px;line-height:1.18;font-size:clamp(22px,3.2vw,36px);letter-spacing:-.065em}
+.report-copy p{font-size:13px;color:#d8e0de;line-height:1.6;word-break:keep-all}
+.report-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.report-actions button{padding:6px 12px}
+#defeat-panel{display:none;width:min(320px,84vw);padding:24px;text-align:center}
+#stage[data-phase=down] #defeat-panel{display:block}
+#defeat-title{margin-bottom:16px}
+#stage[data-foot-duel=true] :is(.flight-deck,.weapon-readout,#time-status,.reticle,#lock-on,#cockpit-frame,.dpad,.touch-bank button:not(.fire)){display:none!important}
+#stage[data-foot-duel=true] .touch-controls{justify-content:flex-end}
+#stage[data-foot-duel=true] .touch-bank{display:flex}
+#stage[data-foot-duel=true] #duel-cue{top:auto;bottom:26%}
+@media(max-width:620px){
+ #radio{width:max-content;max-width:calc(100% - 34px);bottom:clamp(65px,12vh,100px);gap:8px}
+ #stage[data-phase=launch] #radio{max-width:calc(100% - 36px)}
+ .radio-face{width:36px;height:39px}
+ #episode-report{width:min(410px,calc(100% - 30px));grid-template-columns:1fr}
+ #episode-frame{height:clamp(105px,25vh,170px);min-height:0}
 }
-.tools #sound{padding-inline:4px}.audio-icon{display:block;width:17px;height:15px;position:relative}.audio-icon:before{content:"";position:absolute;inset:1px 5px 1px 0;background:currentColor;clip-path:polygon(0 33%,34% 33%,82% 0,82% 100%,34% 67%,0 67%)}.audio-icon:after{content:"";position:absolute;top:2px;right:0;width:7px;height:10px;border-right:1.5px solid currentColor;border-radius:50%}#sound[aria-pressed=true] .audio-icon:after{border-radius:0;border-right:2px solid #f3b466;transform:rotate(40deg);height:14px}
-@media(min-width:761px) and (min-height:550px){#stage[data-camera=cockpit] #radio{bottom:clamp(91px,15%,135px)}}
-#stage[data-foot-duel=true] :is(.flight-deck,.minimap,.reticle,.target,.heading,#lock-on,#view,#cockpit-frame,.dpad,.touch-bank button:not(.fire)){display:none!important}
-#stage[data-foot-duel=true] #duel-cue{top:auto;bottom:23%;white-space:normal;max-width:80%;min-width:min(260px,76%);text-align:center;background:#142330ee}
-#pause-dialog{width:min(340px,90vw)}
-.pause-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:18px}
-.pause-actions .primary{min-width:138px;height:38px}
+@media(pointer:coarse) and (min-height:521px){
+ #stage[data-phase=play] #radio{bottom:calc(max(10px,env(safe-area-inset-bottom)) + var(--touch) + var(--touch) + var(--touch) + 61px);max-width:min(520px,calc(100% - 28px))}
+}
+@media(max-height:520px){#radio{bottom:8px;max-width:47%;gap:7px;padding:4px 8px 4px 4px}.radio-face{width:29px;height:34px}#speaker{font-size:9px}#dialogue{font-size:11px}.report-copy{padding:13px}.report-copy h2{font-size:21px}}

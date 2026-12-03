@@ -435,7 +435,7 @@ function buildField(T,stage,id){
   const zones=[{name:z[1],x:0,z:0},{name:z[2],x:-166,z:176},{name:z[3],x:142,z:352}];
   return {group:root,blocks,heightAt,landingAt,zones,bounds,mapFootprints}
 }
-export function createTheater(THREE,scene){
+export function createTheater(THREE,scene,initialTheater='side7'){
   let current=null,background=null,id=null;
   const lights=scene.children.filter(o=>o.isLight).map(o=>[o,o.intensity]);
   const api={
@@ -480,5 +480,5 @@ export function createTheater(THREE,scene){
     navigationSurfaceAt:(x,z)=>id==='ocean'?Math.max(0,current.heightAt(x,z)):current.heightAt(x,z),
     heightAt:(...a)=>current.heightAt(...a),landingAt:(...a)=>current.landingAt(...a),blocks:(...a)=>current.blocks(...a)
   };
-  return api.setTheater('side7')
+  return api.setTheater(initialTheater)
 }

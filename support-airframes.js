@@ -214,5 +214,6 @@ export function createAirframes(T){
     box([0,4.53,-1.25],[.77,.07,.15],alloy);rod([0,1.5,4.48],[0,.47,4.63],.125,alloy);box([0,.14,4.62],[.83,.28,1.00],gray);
     return finish('Federation rescue shuttle');
   }
-  return {fighter:fighter(),medea:medea(),shuttle:shuttle()};
+  const planes={};
+  return {get fighter(){return planes.fighter??=fighter();},get medea(){return planes.medea??=medea();},get shuttle(){return planes.shuttle??=shuttle();}};
 }

@@ -5,22 +5,27 @@ const SAVE_KEY = 'gundam.side3.tv1979.campaign.v1';
 const chapterById = new Map(CHAPTERS.map(chapter => [chapter.id, chapter]));
 const bounded = (v, max) => Math.min(max, Math.max(0, v));
 const chapterKey = id => chapterById.has(Number(id)) ? Number(id) : null;
-const blankSave = () => ({version:2, chapterId:1, stageIndex:0, chapterComplete:false, completedIds:[], hasProgress:false});
+const blankSave = () => ({version:3, chapterId:1, stageIndex:0, chapterComplete:false, completedIds:[], hasProgress:false});
 
 function restore(store) {
   try {
     const record = JSON.parse(store?.getItem(SAVE_KEY) || 'null');
-    if (!record || ![1,2].includes(record.version) || !chapterKey(record.chapterId)) return blankSave();
-    const id = chapterKey(record.chapterId);
-    const end = chapterById.get(id).stages.length - 1;
-    const prior=Math.trunc(Number(record.stageIndex)||0);
-    // In the first save format both Core Fighter legs followed the Zeong engagement directly.
-    const index=prior+(record.version===1 && id===43 && prior>=1?1:0);
-    return {
-      version:2, chapterId:id, stageIndex:bounded(index,end),
-      chapterComplete:record.chapterComplete === true, hasProgress:true,
-      completedIds:[...new Set((Array.isArray(record.completedIds) ? record.completedIds : []).map(chapterKey).filter(Boolean))].sort((a,b)=>a-b)
-    };
+    if (!record || ![1,2,3].includes(record.version) || !chapterKey(record.chapterId)) return blankSave();
+    const id=chapterKey(record.chapterId),chapter=chapterById.get(id);
+    let index=Math.max(0,Math.trunc(Number(record.stageIndex)||0));
+    let complete=record.chapterComplete===true;
+    if(record.version===1 && id===43 && index>=1)index++;
+    if(record.version<3){
+      const oldSlot=chapter.legacy[bounded(index,chapter.legacy.length-1)];
+      // A zero means the pilot had already passed every event retained in the new cut.
+      if(oldSlot===0){complete=true;index=chapter.stages.length-1;}
+      else index=oldSlot-1;
+    }
+    if(complete)index=chapter.stages.length-1;
+    const ids=new Set((Array.isArray(record.completedIds)?record.completedIds:[]).map(chapterKey).filter(Boolean));
+    if(complete)ids.add(id);
+    return {version:3,chapterId:id,stageIndex:bounded(index,chapter.stages.length-1),chapterComplete:complete,
+      hasProgress:true,completedIds:[...ids].sort((a,b)=>a-b)};
   } catch {
     return blankSave();
   }
@@ -32,8 +37,7 @@ export function createCampaign({onStage, onComplete, storage}={}) {
   }
   let save = restore(storage);
   let chapter = chapterById.get(save.chapterId), index = save.stageIndex;
-  let active = false, completed = false, elapsed = 0, distance = null;
-  let kills = 0, highEnough = true;
+  let active=false,completed=false,distance=null,kills=0,altitudeOK=true;
   const stage = () => chapter.stages[index];
   const getSave = () => ({...save, completedIds:[...save.completedIds],
     completed:save.chapterComplete, index:save.stageIndex, allComplete:save.completedIds.length === CHAPTERS.length});
@@ -56,13 +60,14 @@ export function createCampaign({onStage, onComplete, storage}={}) {
       progress=bounded(kills/count,1);
       remaining=Math.max(0,count-kills);
       progressText='교전 종료 '+Math.min(count,kills)+' / '+count;
-    } else if (s.duration && distance!==null && distance<=s.radius && highEnough) {
-      remaining=Math.max(0,s.duration-elapsed);
-      progress=bounded(elapsed/s.duration,1);
-      progressText=(s.type==='rescue'?'현장 확보 ':'구역 유지 ')+Math.ceil(remaining)+'초';
     } else {
-      const alt=s.minAltitude && !highEnough?' · 고도 '+s.minAltitude+' m 이상':'';
-      progressText=distance===null?'항법 표식으로 이동':Math.max(0,Math.round(distance))+' m'+alt;
+      const height = !altitudeOK?(s.minAltitude?' · 고도 '+s.minAltitude+' m 이상':' · 고도 '+s.maxAltitude+' m 이하'):'';
+      const metres=distance===null?'항법 표식으로 이동':Math.round(distance)+' m';
+      if(s.action){
+        const hint={fire:'표적을 조준해 사격',saber:'빔 사벨로 표적 타격',interact:'표적 조준 · R 상호작용',boost:'스러스터 가동'}[s.action.input];
+        const near=distance!==null && distance<=s.radius;
+        progressText=s.action.input==='fire'||s.action.input==='saber'?hint+height:(near&&altitudeOK?hint:metres+height+' · '+hint);
+      }else progressText=metres+height;
     }
     return {chapter,stage:s,index,stageIndex:index,stageCount:chapter.stages.length,
       active,completed,finished:completed && chapter.id===CHAPTERS.length,allComplete:save.completedIds.length===CHAPTERS.length,
@@ -70,7 +75,7 @@ export function createCampaign({onStage, onComplete, storage}={}) {
       stageNumber:index+1,chapterId:chapter.id,ending:chapter.ending};
   }
   function beginStage(resumed=false,chapterChanged=false) {
-    active=true;completed=false;elapsed=0;distance=null;kills=0;highEnough=true;
+    active=true;completed=false;distance=null;kills=0;altitudeOK=!stage().minAltitude&&!stage().maxAltitude;
     persist();
     onStage?.({...getState(),resumed,chapterChanged});
     return getState();
@@ -107,13 +112,22 @@ export function createCampaign({onStage, onComplete, storage}={}) {
       const pos=frame.position;
       if(!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return getState();
       distance=Math.hypot(pos.x-s.point.x,pos.z-s.point.z);
-      highEnough=!s.minAltitude || Number(frame.altitude ?? pos.y ?? 0)>=s.minAltitude;
-      const inside=distance<=s.radius && highEnough;
-      if(s.duration) {
-        // Stop progress on exit: the pilot must keep the evacuation/hold zone continuously safe.
-        elapsed=inside?Math.min(s.duration,elapsed+Math.min(.25,dt)):0;
-        done=elapsed>=s.duration;
-      }else done=inside;
+      const alt=Number(frame.altitude??pos.y??0);
+      altitudeOK=(!s.minAltitude||alt>=s.minAltitude)&&(!s.maxAltitude||alt<=s.maxAltitude);
+      const inside=distance<=s.radius && altitudeOK;
+      if(!s.action)done=inside;
+      else switch(s.action.input){
+        case 'interact': done=inside&&frame.interactPressed===true;break;
+        case 'boost': done=inside&&frame.boosting===true;break;
+        case 'fire':
+        case 'saber': {
+          // The game records the actual projectile/blade collision on this stage's mesh.
+          const hit=frame.storyHit;
+          const weaponOK=s.action.input==='saber'?hit?.weapon==='saber':hit?.weapon==='rifle'||hit?.weapon==='vulcan';
+          done=altitudeOK&&hit?.stageId===s.id&&weaponOK;
+          break;
+        }
+      }
     }
     if(!done) return getState();
     if(index+1<chapter.stages.length){index++;return beginStage();}

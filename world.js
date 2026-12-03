@@ -99,23 +99,34 @@ export function createWorld(THREE, scene, colonyNumber=3) {
   function noiseField(n) {
     const values=new Float32Array(n*n)
     for(let i=0;i<values.length;i++)values[i]=random()
-    return (x,y)=>{
-      x=(x%n+n)%n;y=(y%n+n)%n
-      const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j
-      const a=u*u*(3-2*u),b=v*v*(3-2*v)
-      const left=values[j*n+i]*(1-b)+values[((j+1)%n)*n+i]*b
-      const right=values[j*n+(i+1)%n]*(1-b)+values[((j+1)%n)*n+(i+1)%n]*b
-      return left*(1-a)+right*a
+    // Cache horizontal interpolation coordinates, and interpolate the two lattice rows once per scanline.
+    // The arithmetic order and number of seeded samples match the original point sampler exactly.
+    return (width,xScale,yScale=xScale)=>{
+      const left=new Uint16Array(width),right=new Uint16Array(width),blend=new Float64Array(width)
+      const scan=new Float64Array(width),nodes=new Float64Array(n)
+      for(let x=0;x<width;x++){
+        const col=(x/xScale%n+n)%n,i=Math.floor(col),u=col-i
+        left[x]=i;right[x]=(i+1)%n;blend[x]=u*u*(3-2*u)
+      }
+      return y=>{
+        const row=(y/yScale%n+n)%n,j=Math.floor(row),v=row-j,w=v*v*(3-2*v)
+        const low=j*n,high=((j+1)%n)*n
+        for(let i=0;i<n;i++)nodes[i]=values[low+i]*(1-w)+values[high+i]*w
+        for(let x=0;x<width;x++)scan[x]=nodes[left[x]]*(1-blend[x])+nodes[right[x]]*blend[x]
+        return scan
+      }
     }
   }
   function groundTile(asphalt) {
     const size=512,c=canvas(size),pixels=c.createImageData(size,size),field=noiseField(32)
-    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-      const i=(y*size+x)*4
-      const broad=field(x/64,y/64), mottling=field(x/16,y/16)
-      const base=asphalt?88:182
-      const v=base+(broad-.5)*(asphalt?20:28)+(mottling-.5)*13+(random()-.5)*(asphalt?26:16)
-      pixels.data[i]=v;pixels.data[i+1]=v+(asphalt?5:1);pixels.data[i+2]=v+(asphalt?7:-1);pixels.data[i+3]=255
+    const broadRow=field(size,64),mottleRow=field(size,16),base=asphalt?88:182
+    for(let y=0;y<size;y++){
+      const broad=broadRow(y),mottle=mottleRow(y)
+      for(let x=0;x<size;x++){
+        const i=(y*size+x)*4
+        const v=base+(broad[x]-.5)*(asphalt?20:28)+(mottle[x]-.5)*13+(random()-.5)*(asphalt?26:16)
+        pixels.data[i]=v;pixels.data[i+1]=v+(asphalt?5:1);pixels.data[i+2]=v+(asphalt?7:-1);pixels.data[i+3]=255
+      }
     }
     c.putImageData(pixels,0,0)
     if(!asphalt) {
@@ -292,10 +303,13 @@ export function createWorld(THREE, scene, colonyNumber=3) {
   // Bolt-on service panels, traverse rails and removable machinery covers on the actual carrier deck.
   const deckCanvas=canvas(900,1500),plateNoise=noiseField(48)
   const deckPixels=deckCanvas.createImageData(900,1500)
-  for(let y=0;y<1500;y++)for(let x=0;x<900;x++){
-    const i=(y*900+x)*4
-    const faded=plateNoise(x/85,y/85)*16+plateNoise(x/12,y/12)*9+(random()-.5)*9
-    deckPixels.data[i]=113+faded;deckPixels.data[i+1]=112+faded;deckPixels.data[i+2]=99+faded;deckPixels.data[i+3]=255
+  const broadPlateRow=plateNoise(900,85),finePlateRow=plateNoise(900,12)
+  for(let y=0;y<1500;y++){
+    const broad=broadPlateRow(y),fine=finePlateRow(y)
+    for(let x=0;x<900;x++){
+      const i=(y*900+x)*4,faded=broad[x]*16+fine[x]*9+(random()-.5)*9
+      deckPixels.data[i]=113+faded;deckPixels.data[i+1]=112+faded;deckPixels.data[i+2]=99+faded;deckPixels.data[i+3]=255
+    }
   }
   deckCanvas.putImageData(deckPixels,0,0)
   function deckPlate(x,y,w,h,grille=false) {
@@ -953,16 +967,19 @@ export function createWorld(THREE, scene, colonyNumber=3) {
   // Daylight from the axial mirrors fades to suspended moisture at the horizon.
   const skyCanvas=canvas(1024,384)
   const skyData=skyCanvas.createImageData(1024,384),airNoise=noiseField(32)
+  const cloudBroad=airNoise(1024,32,20),cloudMedium=airNoise(1024,16,10),cloudFine=airNoise(1024,8,5)
+  const sunColumn=new Float64Array(1024)
+  for(let x=0;x<1024;x++)sunColumn[x]=Math.pow(Math.max(0,Math.cos(x/1024*Math.PI*2-.9)),8)
   for(let y=0;y<384;y++){
-    const altitude=Math.cos(Math.PI*y/383),a=Math.max(0,altitude)
-    const grad=Math.pow(a,.54)
+    const a=Math.max(0,Math.cos(Math.PI*y/383)),grad=Math.pow(a,.54),attenuation=Math.exp(-a*3)
+    const broad=cloudBroad(y),medium=cloudMedium(y),fine=cloudFine(y)
     for(let x=0;x<1024;x++){
-      const n=(airNoise(x/32,y/20)*.54+airNoise(x/16,y/10)*.29+airNoise(x/8,y/5)*.17)
+      const n=broad[x]*.54+medium[x]*.29+fine[x]*.17
       const cloud=Math.min(1,Math.max(0,(n-.47)*3.8))*Math.min(1,a*6)*(.55+.45*(1-a))
-      const t=x/1024*Math.PI*2,glow=Math.pow(Math.max(0,Math.cos(t-.9)),8)*Math.exp(-a*3)
-      const rgb=[195-100*grad+19*glow,216-57*grad+9*glow,226-13*grad]
-      const k=4*(y*1024+x)
-      for(let j=0;j<3;j++)skyData.data[k+j]=rgb[j]*(1-cloud*.49)+[233,236,227][j]*cloud*.49
+      const glow=sunColumn[x]*attenuation,opacity=cloud*.49,k=4*(y*1024+x)
+      skyData.data[k]=(195-100*grad+19*glow)*(1-opacity)+233*cloud*.49
+      skyData.data[k+1]=(216-57*grad+9*glow)*(1-opacity)+236*cloud*.49
+      skyData.data[k+2]=(226-13*grad)*(1-opacity)+227*cloud*.49
       skyData.data[k+3]=255
     }
   }

@@ -3,17 +3,24 @@
 const CELL = 40;
 const LEAF_SIZE = 16;
 
+// Inclusive slab tests retain face/edge grazing hits and handle axis-aligned rays.
 function entryDistance(ray, box, far) {
-  let lo = 0, hi = far;
-  for (const axis of ['x', 'y', 'z']) {
-    const o = ray.origin[axis], d = ray.direction[axis];
-    if (!d) {
-      if (o < box.min[axis] || o > box.max[axis]) return Infinity;
-      continue;
-    }
-    const a = (box.min[axis] - o) / d, b = (box.max[axis] - o) / d;
-    lo = Math.max(lo, Math.min(a,b)); hi = Math.min(hi, Math.max(a,b));
-    if (lo > hi) return Infinity;
+  const o=ray.origin,d=ray.direction,min=box.min,max=box.max;
+  let lo=0,hi=far;
+  if(d.x===0){if(o.x<min.x||o.x>max.x)return Infinity;}
+  else{
+    const a=(min.x-o.x)/d.x,b=(max.x-o.x)/d.x;
+    lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));if(lo>hi)return Infinity;
+  }
+  if(d.y===0){if(o.y<min.y||o.y>max.y)return Infinity;}
+  else{
+    const a=(min.y-o.y)/d.y,b=(max.y-o.y)/d.y;
+    lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));if(lo>hi)return Infinity;
+  }
+  if(d.z===0){if(o.z<min.z||o.z>max.z)return Infinity;}
+  else{
+    const a=(min.z-o.z)/d.z,b=(max.z-o.z)/d.z;
+    lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));if(lo>hi)return Infinity;
   }
   return lo;
 }
@@ -53,8 +60,9 @@ export function createShotGeometry(T, world) {
         a.fromBufferAttribute(pos,indices?indices[n]:n);
         b.fromBufferAttribute(pos,indices?indices[n+1]:n+1);
         c.fromBufferAttribute(pos,indices?indices[n+2]:n+2);
-        bounds.set([Math.min(a.x,b.x,c.x), Math.min(a.y,b.y,c.y), Math.min(a.z,b.z,c.z),
-          Math.max(a.x,b.x,c.x), Math.max(a.y,b.y,c.y), Math.max(a.z,b.z,c.z)],i*6);
+        const k=i*6;
+        bounds[k]=Math.min(a.x,b.x,c.x);bounds[k+1]=Math.min(a.y,b.y,c.y);bounds[k+2]=Math.min(a.z,b.z,c.z);
+        bounds[k+3]=Math.max(a.x,b.x,c.x);bounds[k+4]=Math.max(a.y,b.y,c.y);bounds[k+5]=Math.max(a.z,b.z,c.z);
       }
       function build(first,last) {
         const region=box(), low=region.min, high=region.max;
@@ -120,10 +128,19 @@ export function createShotGeometry(T, world) {
       }
     }
     function visit(n) {
-      if(entryDistance(localRay,n.region,best)===Infinity)return;
-      if(n.left){visit(n.left);visit(n.right);}else leaf(n.first,n.last);
+      if(!n.left){leaf(n.first,n.last);return;}
+      const left=entryDistance(localRay,n.left.region,best),right=entryDistance(localRay,n.right.region,best);
+      // Traversing the near node first often avoids an entire rear plate or the back of a hull.
+      if(left<=right){
+        if(left!==Infinity)visit(n.left);
+        if(right!==Infinity&&right<=best)visit(n.right);
+      }else{
+        if(right!==Infinity)visit(n.right);
+        if(left!==Infinity&&left<=best)visit(n.left);
+      }
     }
-    if(tree)visit(tree);else leaf(0,order.length);
+    if(tree){if(entryDistance(localRay,tree.region,best)!==Infinity)visit(tree);}
+    else leaf(0,order.length);
     return found?best:Infinity;
   }
 

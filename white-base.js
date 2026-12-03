@@ -4,16 +4,21 @@ import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 export function createWhiteBase(T) {
   const ship=new T.Group();
   ship.name='SCV-70 White Base';
-  const ready=new GLTFLoader().loadAsync(new URL('./assets/white-base.glb',import.meta.url).href).then(asset=>{
+  let ready;
+  function load(){
+    if(ready)return ready;
+    ready=new GLTFLoader().loadAsync(new URL('./assets/white-base.glb',import.meta.url).href).then(asset=>{
     asset.scene.traverse(part=>{
       if(!part.isMesh)return;
       part.castShadow=true;
       part.receiveShadow=true;
-      part.material.map.anisotropy=4;
+      if(part.material.map)part.material.map.anisotropy=4;
     });
     ship.add(asset.scene);
     return ship;
-  });
+    }).catch(error=>{ready=null;throw error;});
+    return ready;
+  }
 
   // Hull-local reference points. The closest boarding point is in front of the open starboard bay.
   // The broad aft wings sit well above the keel and can safely overhang a low rooftop.
@@ -47,5 +52,5 @@ export function createWhiteBase(T) {
     ship.position.set(best.dx,best.dy,best.dz);
     ship.rotation.y=best.yaw;
   }
-  return {ship,ready,place};
+  return {ship,place,get ready(){return load();}};
 }
