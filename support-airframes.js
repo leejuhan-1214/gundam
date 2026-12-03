@@ -101,10 +101,15 @@ export function createAirframes(T){
       rod([s*.48,.76,.72],[s*.43,.84,1.19],.030,white);rod([s*.43,.84,1.19],[s*.32,.47,2.1],.027,white);
       rod([s*.48,.62,1.43],[s*.40,.82,1.35],.026,alloy);
       hull(s*1.18,[[-4.07,-.04,.70,.67],[-3.76,-.03,.76,.74],[-1.65,-.04,.78,.73],[-.91,-.03,.68,.72],[-.55,-.12,.52,.52]],square,red,red);
-      hull(s*1.2,[[-3.55,.01,.745,.69],[-3.42,.02,.77,.71],[-1.51,.035,.78,.75],[-1.36,.02,.75,.71]],square,white,0xb5bcb8);
-      for(const zz of [-3.19,-2.73,-2.21,-1.72]){
-        box([s*1.2,.775,zz],[1.02,.012,.019],alloy);box([s*1.984,.01,zz],[.012,1.00,.019],0x919b99);
+      // Individual white folding covers sit over each engine block; their cutbacks
+      // expose narrow recesses in the dark carrier instead of lines painted on a box.
+      hull(s*1.2,[[-3.56,.04,.70,.67],[-1.28,.04,.75,.70]],square,dark,alloy,1);
+      for(let panel=0;panel<3;panel++){
+        const z=-3.56+panel*.735;
+        hull(s*1.2,[[z,.045,.75,.72],[z+.10,.07,.79,.77],[z+.57,.07,.79,.77],[z+.686,.045,.76,.72]],square,white,0xb3c4c5);
+        box([s*1.989,.21,z+.34],[.018,.16,.36],0xc8d2cf);
       }
+      hull(s*1.2,[[-1.36,.03,.78,.71],[-1.14,.11,.81,.79],[-.86,.19,.75,.72],[-.54,.10,.55,.56]],square,redLight,red);
       const X=s*1.18;box([X,-.05,-.53],[.89,.73,.065],black,[-.20,0,0]);
       for(let i=-2;i<=2;i++)box([X+i*.145,-.05,-.47],[.035,.61,.039],alloy,[-.20,0,-s*.10],1);
       turbine(X,-.04,-4.135,.49,-1,true);
@@ -148,6 +153,15 @@ export function createAirframes(T){
     for(const s of [-1,1]){
       transportWing(s);
       plate([[s*11.7,-2.66],[s*26.3,-3.82],[s*28.35,-4.86],[s*11.1,-5.02]],9.438,.028,sun,yellow);
+      // The trailing flaps hang below the convex lifting surface. Their separate
+      // faces and pivot fairings read at distance, particularly from below.
+      for(const [inner,outer,edge] of [[12.2,18.6,-5.34],[19.0,25.6,-5.65]]){
+        const flap=[[s*inner,9.14,edge+.38],[s*outer,9.12,edge+.34],
+          [s*(outer-.44),8.66,edge-1.54],[s*(inner+.10),8.62,edge-1.70]];
+        surface(flap,yellow);
+        surface([flap[3],flap[2],[flap[2][0],8.43,flap[2][2]],[flap[3][0],8.41,flap[3][2]]],ochre);
+        hull(s*(inner+.81),[[edge-1.69,8.52,.10,.08],[edge-.36,8.67,.22,.22],[edge+.95,8.78,.11,.10]],octagon,ochre);
+      }
       for(const xp of [12.5,17.5,22.6,27.3])rod([s*xp,9.46,-4.8],[s*(xp+.64),9.46,-3.42],.034,ochre);
       rod([s*10.9,9.455,-2.65],[s*25.7,9.455,-3.79],.042,ochre);
       // Twin tail and the large ventral endplates are an identifying feature of the TV transport.
@@ -203,6 +217,15 @@ export function createAirframes(T){
       turbine(s*1.07,2.40,-7.34,.79,-1,true);
       for(const z of [.64,-.62,-1.88,-3.14]){
         box([s*2.277,2.97,z],[.058,.59,.70],gray,[0,0,s*.047]);box([s*2.314,2.98,z],[.055,.42,.52],cyan,[0,0,s*.047],2);
+      }
+      // Service airlock on the widest section. The pressure collar, hatch and
+      // four locking dogs remain visible in profile below the cabin windows.
+      const hatch=[s*2.32,2.59,-2.53];
+      part(cylinder,gray,hatch,[.63,.16,.63],[0,0,Math.PI/2],1);
+      part(cylinder,chalk,[s*2.42,hatch[1],hatch[2]],[.52,.08,.52],[0,0,Math.PI/2]);
+      part(ring,rescue,[s*2.465,hatch[1],hatch[2]],[.48,.48,.48],[0,Math.PI/2,0]);
+      for(const a of [-.785,.785,2.356,3.927]){
+        box([s*2.48,hatch[1]+.51*Math.cos(a),hatch[2]+.51*Math.sin(a)],[.10,.19,.10],alloy,[a,0,0],1);
       }
       box([s*2.15,2.43,.5],[.08,.13,6.16],rescue);
       for(const z of [-4.96,2.03]){

@@ -7,5 +7,5 @@ The source mesh was obtained from the Allen Institute for AI's Objaverse v1 dist
 https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-100/91fa594e224d44d193cb17463581a34c.glb
 
 This game adaptation adds a Federation livery, original texture atlas, hull markings,
-bridge glazing, turret details, and an opened starboard bow with a fitted hangar.
+wraparound bridge glazing, turret details, and an opened starboard bow with a fitted hangar and launch deck.
 The exterior was rescaled and optimized. The original author does not endorse this adaptation.

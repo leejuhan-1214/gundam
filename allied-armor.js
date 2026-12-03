@@ -61,6 +61,22 @@ function foundry(T){
     const geo=new T.ExtrudeGeometry(s,{depth,bevelEnabled:bevel>0,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2,curveSegments:5});
     add(g,geo,c,[x,y,z],[1,1,1],rot,glow);
   }
+  // Turn a section along the cannon's +Z axis. The return surface is part
+  // of the bore, so the rifled opening has a real inside wall at an oblique angle.
+  function turning(g,c,x,y,profile,segments=32){
+    const path=profile.map(([z,r])=>new T.Vector2(r,z));
+    const geo=new T.LatheGeometry(path,segments);
+    add(g,geo,c,[x,y,0],[1,1,1],[HALF,0,0]);
+  }
+  function skin(g,c,rows,glazed=false){
+    const vs=[],index=[],cols=rows[0].length;
+    for(const row of rows)for(const xyz of row)vs.push(...xyz);
+    for(let j=0;j<rows.length-1;j++)for(let i=0;i<cols-1;i++){
+      const a=j*cols+i,b=a+1;index.push(a,b,a+cols,b,b+cols,a+cols);
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vs,3));
+    geo.setIndex(index);geo.computeVertexNormals();add(g,geo,c,[0,0,0],[1,1,1],undefined,glazed);
+  }
   function sculpt(list,glazed=false){
     const pos=[],nor=[],rgb=[],idx=[];
     for(const [geo,c,m]of list){
@@ -82,7 +98,7 @@ function foundry(T){
     trays.clear();
   }
   function instanceGeometry(g){const geo=sculpt(trays.get(g)[0]);trays.delete(g);return geo;}
-  return {box,tube,bar,loft,ell,plate,finish,instanceGeometry,mat};
+  return {box,tube,bar,loft,ell,plate,turning,skin,finish,instanceGeometry,mat};
 }
 
 function radiator(w,g,s,tank){
@@ -160,18 +176,64 @@ function upperHull(T,w,unit){
   }
 }
 
+function federationArmor(w,u){
+  const {chest,waist,tank}=u,{plate,loft,box,bar,tube}=w;
+  const main=tank?C.indigo:C.vermilion,edge=tank?C.blue:C.scarlet,shadow=tank?C.deepBlue:C.redShadow;
+  // The core block nests between two separately cast pectoral shoulders.
+  for(const side of [-1,1]){
+    const points=[[-.86,-.20],[-.67,.23],[-.28,.56],[.48,.67],[.82,.40],[.81,.16],[.55,.02],[-.52,-.15]];
+    plate(chest,main,side*1.30,3.15,.98,points.map(([x,y])=>[side*x,y]),.19,.074,[-.39,side*.16,-side*.055]);
+    plate(chest,edge,side*1.31,3.15,1.125,points.map(([x,y])=>[side*x*.90,y*.82+.045]),.079,.052,[-.39,side*.16,-side*.055]);
+    const rear=[[-.36,-.97],[.36,-.97],[.51,-.70],[.48,.83],[.36,1.16],[-.34,1.16],[-.50,.84],[-.48,-.66]];
+    plate(chest,shadow,side*1.13,2.55,-1.81,rear,.50,.09,[0,Math.PI,0]);
+    plate(chest,main,side*1.13,2.57,-2.25,rear.map(([x,y])=>[x*.82,y*.84]),.12,.065,[0,Math.PI,0]);
+    for(let j=0;j<4;j++)box(chest,C.charcoal,side*1.13,2.48+j*.137,-2.485,.55,.058,.095,-.13);
+    bar(chest,C.steel,[side*1.42,1.44,-2.17],[side*1.42,1.00,-2.17],.052);
+    bar(chest,C.sageShade,[side*1.42,1.00,-2.17],[side*1.18,.94,-2.17],.050);
+    if(tank){
+      // Raised diaphragm and keyed access disk on either side of the rotating RX-75 waist.
+      for(let j=0;j<8;j++){
+        const a=j*TAU/8;tube(waist,C.scarlet,side*2.22,-.11+Math.sin(a)*.475,.29+Math.cos(a)*.475,.044,.045,0,HALF,undefined,9);
+      }
+    }
+  }
+  if(!tank){
+    loft(chest,shadow,0,4.03,-.045,[[-.33,.96,.78],[-.19,1.15,.90],[.10,1.03,.80],[.17,.82,.65]],3.55);
+    for(const side of [-1,1]){
+      plate(chest,edge,side*.57,3.90,.724,[[-.31,-.11],[.25,-.12],[.37,.23],[.10,.35],[-.31,.24]],.16,.034,[-.23,side*.31,0]);
+    }
+  }
+}
+
 function heads(w,{head:g,tank}){
   const {loft,plate,tube,box,bar}=w;
   loft(g,C.steel,0,-.15,0,[[-.38,.53,.48],[-.22,.66,.59],[.14,.66,.58]]);
   if(tank){
     // The RX-75 has a low, raked, uninterrupted canopy. Its painted red aerials project from the ear pods.
-    loft(g,C.sageShade,0,.28,0,[[-.43,.75,.62],[-.30,1.03,.88],[.44,1.10,.97],[.67,.94,.86]],3.8);
-    loft(g,C.ivory,0,.49,0,[[-.52,.80,.71],[-.35,1.06,.93],[.30,1.10,.98],[.68,.94,.84,-.07],[.89,.69,.61,-.15]],3.8);
-    const wind=[[-.93,-.26],[.93,-.26],[.97,-.17],[.79,.34],[.54,.45],[-.55,.45],[-.81,.32],[-.97,-.15]];
-    plate(g,C.charcoal,0,.93,.80,wind,.12,.060,[-.53,0,0]);
-    plate(g,C.canopy,0,.94,.94,wind.map(([x,y])=>[x*.936,y*.89]),.045,.052,[-.53,0,0],true);
-    plate(g,C.sageLight,0,.39,.87,[[-1.00,.20],[1.00,.20],[.88,-.37],[.67,-.48],[-.68,-.48],[-.89,-.34]],.22,.068,[-.08,0,0]);
-    for(const y of [.24,.405])box(g,C.charcoal,0,y,1.188,1.22,.074,.03,-.08);
+    loft(g,C.sageShade,0,.17,-.02,[[-.34,.76,.60],[-.22,1.03,.88],[.37,1.11,.97],[.49,1.04,.89]],3.6);
+    loft(g,C.ivory,0,.28,-.04,[[-.42,.81,.72],[-.26,1.06,.91],[.18,1.10,.98],[.31,1.06,.96],[.39,.98,.86]],3.55);
+    // The RX-75 cockpit is a wraparound observation canopy. The forward bank,
+    // side panes and rear coaming follow one section, leaving the canopy higher at the brow.
+    const lower=[[-.99,.52,.03],[-1.04,.54,.45],[-.81,.57,.91],[-.45,.57,1.04],[.45,.57,1.04],[.81,.57,.91],[1.04,.54,.45],[.99,.52,.03]];
+    const upper=[[-.74,1.11,-.37],[-.83,1.22,.03],[-.68,1.31,.38],[-.38,1.365,.55],[.38,1.365,.55],[.68,1.31,.38],[.83,1.22,.03],[.74,1.11,-.37]];
+    const dark=lower.map(([x,y,z])=>[x*.97,y+.045,z*.97]);
+    w.skin(g,C.charcoal,[lower,dark]);
+    const interpolate=(t,row=lower)=>row.map((a,i)=>a.map((x,d)=>x*(1-t)+upper[i][d]*t));
+    const panes=[.036,.33,.73,.97].map(t=>interpolate(t));
+    w.skin(g,0x338c8b,panes,true);
+    for(let n=0;n<lower.length-1;n++){
+      bar(g,C.sageShade,lower[n],lower[n+1],.055);
+      bar(g,C.ivory,upper[n],upper[n+1],.061);
+    }
+    for(const n of [0,1,6,7])bar(g,n===0||n===7?C.ivory:C.sageShade,lower[n],upper[n],n===0||n===7?.079:.041);
+    // Reflections follow the side facets only, leaving the single broad front viewport clear.
+    for(const n of [1,5]){
+      const a=interpolate(.80),b=interpolate(.84);
+      w.skin(g,0x65b8ab,[[a[n],a[n+1]],[b[n],b[n+1]]],true);
+    }
+    loft(g,C.ivory,0,.99,-.27,[[-.37,.89,.58],[.04,.84,.57],[.29,.71,.47],[.39,.51,.34]],3.1);
+    plate(g,C.sageLight,0,.32,.87,[[-1.00,.20],[1.00,.20],[.88,-.37],[.67,-.48],[-.68,-.48],[-.89,-.34]],.22,.062,[-.08,0,0]);
+    for(const y of [.22,.378])plate(g,C.charcoal,0,y,1.17,[[-.68,-.045],[.68,-.045],[.72,.025],[.64,.042],[-.66,.042]],.035,.009);
     for(const s of [-1,1]){
       tube(g,C.redShadow,s*.98,.73,-.12,.49,.29,0,HALF);tube(g,C.scarlet,s*1.12,.74,-.12,.40,.115,0,HALF);
       bar(g,C.redShadow,[s*1.02,.99,-.15],[s*1.09,1.75,-.36],.094,.026);
@@ -185,8 +247,18 @@ function heads(w,{head:g,tank}){
     plate(g,C.charcoal,0,.63,.78,[[-1,.38],[.99,.38],[.92,-.09],[.70,-.36],[-.68,-.36],[-.93,-.10]],.20,.060,[-.13,0,0]);
     const lens=[[-.83,.285],[.83,.285],[.80,-.06],[.63,-.255],[-.62,-.255],[-.81,-.045]];
     plate(g,C.visor,0,.64,1.00,lens,.062,.039,[-.13,0,0],true);
-    plate(g,C.scarlet,0,1.04,.91,[[-1.0,-.12],[-.76,.06],[-.20,.18],[.15,.16],[.82,.06],[.98,-.11],[.36,-.028],[-.30,-.03]],.14,.030);
-    plate(g,C.vermilion,0,1.16,1.007,[[-.21,-.12],[-.16,.16],[.16,.50],[.20,.49],[.17,-.09],[.01,-.23]],.13,.034);
+    // Continuous T-shaped visor: the lens bends towards the temples under
+    // a forward-projecting red crest. These curves read in silhouette from the side.
+    for(const side of [-1,1]){
+      const segment=[
+        [[side*.57,.40,1.078],[side*.82,.53,.979],[side*.99,.62,.65]],
+        [[side*.57,.84,1.080],[side*.86,.88,.971],[side*.99,.83,.66]]
+      ];
+      w.skin(g,0x397f7f,side>0?segment:segment.map(row=>row.slice().reverse()),true);
+    }
+    plate(g,C.scarlet,0,1.04,.91,[[-1.0,-.12],[-.76,.06],[-.20,.18],[.15,.16],[.82,.06],[.98,-.11],[.36,-.028],[-.30,-.03]],.16,.030);
+    plate(g,C.redShadow,-.135,1.105,.87,[[-.72,-.087],[-.52,.139],[-.24,.42],[.105,.54],[.45,.36],[.71,.119],[.68,-.047],[.015,-.066]],.22,.031,[0,HALF,0]);
+    plate(g,C.scarlet,-.105,1.121,.87,[[-.69,-.078],[-.46,.17],[-.21,.38],[.09,.47],[.41,.29],[.67,.10],[.51,-.013],[.02,-.05]],.171,.023,[0,HALF,0]);
     loft(g,C.ivory,0,.12,.90,[[-.49,.50,.20,.06],[-.35,.57,.31,.09],[.14,.53,.26,.11],[.31,.28,.13,.08]],4);
     plate(g,C.white,0,.03,1.215,[[-.37,-.30],[.37,-.30],[.43,.045],[.17,.30],[-.17,.30],[-.43,.045]],.071,.024,[-.09,0,0]);
     for(const s of [-1,1]){
@@ -196,12 +268,16 @@ function heads(w,{head:g,tank}){
       tube(g,C.yellow,s*.83,1.30,.37,.13,.18,0,HALF);
       bar(g,C.grey,[s*.78,1.17,-.32],[s*.90,2.16,-.49],.052,.017);
     }
-    box(g,C.redShadow,0,1.13,-.90,.65,.19,.06);
+    plate(g,C.sageShade,0,1.15,-.931,[[-.36,-.147],[.36,-.147],[.32,.14],[-.32,.14]],.052,.024,[0,Math.PI,0]);
+    plate(g,C.visor,0,1.16,-.995,[[-.248,-.069],[.248,-.069],[.223,.07],[-.223,.07]],.016,.011,[0,Math.PI,0],true);
+    for(const side of [-1,1])for(const y of [.0,.16,.32]){
+      plate(g,C.charcoal,side*.79,.12+y,.81,[[-.13,-.016],[.13,-.016],[.13,.026],[-.13,.025]],.045,.009,[0,side*.49,-side*.09]);
+    }
   }
 }
 
 function cannonsAndArms(T,w,u){
-  const {chest,tank}=u,{tube,plate,box,loft,ell,bar}=w;
+  const {chest,tank}=u,{tube,plate,box,loft,ell,bar,turning}=w;
   for(const [i,s] of [-1,1].entries()){
     const pivot=joint(T,chest,'Cannon elevation '+i,s*(tank?2.03:1.66),3.63,-.75);
     pivot.rotation.x=tank?-.92:-.84;u.mount.push(pivot);
@@ -215,19 +291,28 @@ function cannonsAndArms(T,w,u){
     if(tank){
       tube(gun,edge,0,.13,3.37,.435,.16,HALF,0,.46);
       tube(gun,main,0,.13,4.61,.31,2.46,HALF,0,.413);
-      tube(gun,main,0,.13,8.82,.197,6.06,HALF,0,.30);
-      tube(gun,C.steel,0,.13,length-.04,.215,.14,HALF,0,.217);
+      turning(gun,main,0,.13,[[5.76,.306],[6.28,.30],[8.9,.235],[length-.55,.213]]);
+      turning(gun,C.steel,0,.13,[[length-.60,.213],[length-.43,.225],[length-.32,.225],[length-.24,.215]]);
     }else{
       for(let j=0;j<8;j++){
         const a=j*TAU/8;box(gun,shade,.57*Math.cos(a),.13+.57*Math.sin(a),1.87,.071,.074,.52,0,0,a);
       }
       for(const z of [2.81,3.03,3.24])tube(gun,shade,0,.13,z,.488,.091,HALF);
-      tube(gun,main,0,.13,4.54,.387,2.60,HALF,0,.44);
-      tube(gun,edge,0,.13,5.76,.406,.20,HALF,0,.414);
+      turning(gun,main,0,.13,[[3.20,.444],[3.50,.440],[length-.66,.389],[length-.34,.389]]);
+      turning(gun,edge,0,.13,[[length-.61,.392],[length-.53,.413],[length-.41,.413],[length-.35,.400]]);
+      for(const side of [-1,1])box(gun,edge,side*.48,.21,1.39,.095,.119,1.10);
     }
     // Recessed bore, retaining rim and dark interior share the cylinder centerline.
-    tube(gun,edge,0,.13,length+.025,tank?.208:.395,.085,HALF);
-    tube(gun,C.black,0,.13,length+.071,tank?.151:.306,.027,HALF);
+    const outer=tank?.216:.400, inner=tank?.150:.304;
+    turning(gun,main,0,.13,[[length-.39,outer],[length+.043,outer],[length+.084,outer*.955],[length+.097,inner*1.09],[length+.088,inner]]);
+    turning(gun,shade,0,.13,[[length+.089,inner],[length-.29,inner*.98],[length-.465,inner*.84]]);
+    turning(gun,C.black,0,.13,[[length-.465,inner*.84],[length-.54,inner*.78],[length-.55,0]]);
+    for(const side of [-1,1]){
+      // Recoil guides travel with the gun; the trunnion bearing stays on the elevation yoke.
+      bar(pivot,C.charcoal,[side*.321,-.50,-1.04],[side*.321,-.48,.19],tank?.13:.115);
+      bar(gun,C.metal,[side*.321,-.48,-.03],[side*.321,-.40,1.12],tank?.078:.064);
+      plate(gun,shade,side*.46,-.18,.08,[[-.73,-.26],[.34,-.37],[.66,-.12],[.57,.20],[-.52,.22]],.10,.026,[0,side*HALF,0]);
+    }
     u.muzzles.push(joint(T,gun,'Bore '+i,0,.13,length+.106));
     const at=joint(T,chest,'Shoulder '+i,s*(tank?3.10:2.86),2.85,.02);u.shoulder.push(at);
     ell(at,C.charcoal,0,-.30,0,.78,.78,.77);
@@ -302,6 +387,13 @@ function tankLower(T,w,{body}){
     loft(body,C.deepBlue,s*1.31,3.47,1.42,[[-.22,.43,.85],[.05,.51,.74,-.14],[.24,.35,.48,-.35]],3.5);
     for(let i=0;i<4;i++)box(body,C.blue,s*1.32,3.735,.92+i*.13,.51,.044,.062,.20);
     for(let i=0;i<5;i++)box(body,C.deepBlue,s*1.32,3.64,-2.27-i*.18,.76,.091,.09,-.20);
+  }
+  for(const side of [-1,1]){
+    // Independent sprocket housings surround the rear maintenance grille.
+    plate(body,C.deepBlue,side*1.26,2.33,-3.69,[[-.76,-.48],[.78,-.48],[.89,-.10],[.54,.57],[-.52,.57],[-.86,.09]],.30,.053,[0,Math.PI,0]);
+    for(let j=0;j<5;j++)box(body,C.steel,side*1.26,2.02+j*.14,-4.01,.96,.059,.100,-.25);
+    for(const off of [-.24,.24])bar(body,C.sageShade,[side*1.99+off,1.96,4.07],[side*1.99+off,1.62,4.26],.052);
+    bar(body,C.sageShade,[side*1.99-.24,1.62,4.26],[side*1.99+.24,1.62,4.26],.052);
   }
   tube(body,C.black,0,3.87,-.16,1.79,.30);
   tube(body,C.steel,0,4.02,-.16,1.71,.15);
@@ -391,7 +483,7 @@ function cannonLegs(T,w,u){
     const ankle=joint(T,knee,'Ankle '+i,0,-3.56,.04);u.foot.push(ankle);
     tube(hip,C.charcoal,0,-.04,0,.64,1.30,0,HALF);
     loft(hip,C.redShadow,0,-1.59,0,[[-1.73,.59,.66],[-1.45,.83,.91],[-.41,.91,1.02],[.69,.89,.96],[1.26,.67,.73]],2.70);
-    loft(hip,C.scarlet,0,-1.71,.16,[[-1.43,.58,.67],[-1.19,.76,.86],[-.35,.84,.96],[.67,.80,.94],[1.27,.57,.62]],2.82);
+    loft(hip,C.scarlet,0,-1.71,.16,[[-1.43,.61,.67],[-1.19,.82,.89],[-.35,.92,1.01],[.67,.86,.97],[1.27,.59,.63]],2.82);
     loft(hip,C.vermilion,s*.52,-1.81,.08,[[-1.32,.29,.67],[-1.12,.40,.79],[.58,.37,.78],[1.05,.26,.57]],3,[0,0,-s*.04]);
     box(hip,C.redShadow,0,-2.20,1.091,.047,.86,.025,-.085);
     tube(knee,C.charcoal,0,.0,0,.69,1.57,0,HALF);
@@ -400,6 +492,11 @@ function cannonLegs(T,w,u){
     const shield=[[-.69,.32],[-.52,.81],[-.15,1.04],[.23,.96],[.61,.53],[.70,-.10],[.50,-.60],[.09,-.87],[-.29,-.73],[-.65,-.23]];
     plate(knee,C.redShadow,0,-.02,.60,shield,.40,.095);
     loft(knee,C.scarlet,0,-.025,.83,[[-.79,.16,.16],[-.60,.40,.35],[-.08,.60,.40],[.35,.54,.41],[.72,.31,.33],[.88,.12,.19]],2.40);
+    // The patella is a broad divided shield with a central fold, over a separate knee hinge.
+    for(const half of [-1,1]){
+      const branch=[[0,.85],[.34,.63],[.60,.23],[.58,-.26],[.27,-.67],[.06,-.74]];
+      plate(knee,half===-1?C.scarlet:C.vermilion,0,-.025,1.15,branch.map(([x,y])=>[half*x,y]),.095,.045,[.08,half*.29,0]);
+    }
     // The shin shells flare around the ankle actuator and form a continuous front ridge below the kneecap.
     loft(knee,C.redShadow,0,-1.95,-.04,[[-1.63,.81,.84],[-1.42,1.00,1.08],[-.35,1.05,1.24,-.12],[.57,.95,1.05,-.08],[1.31,.63,.69]],2.85);
     loft(knee,C.vermilion,0,-1.95,.22,[[-1.45,.78,.81,.03],[-1.28,.97,1.01],[-.49,.99,1.055,-.01],[.60,.85,.91,-.03],[1.15,.59,.65]],3.05);
@@ -415,6 +512,11 @@ function cannonLegs(T,w,u){
     const toe=[[-.89,-.11],[.86,-.11],[.81,.12],[.64,.25],[-.62,.25],[-.83,.13]];
     plate(ankle,C.sageShade,0,-.75,2.17,toe,.054,.019,[-.42,0,0]);
     for(const z of [-.59,-.11,.38,.86,1.34])box(ankle,C.grey,s*1.016,-1.00,z,.053,.097,.22);
+    // The sole has two recessed heel blocks and a front toe bumper on its visible leading edge.
+    for(const side of [-1,1]){
+      plate(ankle,C.sageShade,side*.53,-.42,1.01,[[-.38,-.22],[.35,-.22],[.44,.15],[.32,.40],[-.21,.41],[-.41,.10]],.11,.032,[-.52,side*.16,side*.026]);
+      box(ankle,C.charcoal,side*.63,-1.04,-.90,.49,.159,.48);
+    }
     if(i===1)numberMark(w,knee,'108',.39,-1.91,1.357,.080);
   }
 }
@@ -426,7 +528,7 @@ export function buildArtillerySuit(T,root,id){
   const chest=joint(T,waist,'Upper hull',0,tank?1.16:1.00,0);
   const head=joint(T,chest,'Head',0,tank?4.21:4.47,.11);
   const u={root,body,waist,chest,head,tank,shoulder:[],elbow:[],thigh:[],shin:[],foot:[],mount:[],slide:[],muzzles:[],treads:null};
-  upperHull(T,w,u);heads(w,u);cannonsAndArms(T,w,u);
+  upperHull(T,w,u);federationArmor(w,u);heads(w,u);cannonsAndArms(T,w,u);
   if(tank){u.treads=tankLower(T,w,u);u.treads(0);}
   else cannonLegs(T,w,u);
   w.finish();return u;

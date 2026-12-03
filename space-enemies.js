@@ -1,5 +1,6 @@
 import { pressedArmorPaint } from './zeon-coating.js';
 // Original Mobile Suit Gundam mobile armor meshes. Local +Z is forward and +Y is up.
+// Silhouette and color reference: https://gundam-official.com/series/mobile-suit-gundam/mecha
 const assetCache = new WeakMap();
 const tau = 2 * Math.PI;
 
@@ -23,7 +24,7 @@ function buildKit(T) {
   ];
   surfaces.push(pressedArmorPaint(T));
   const graphite = 0x313640, rubber = 0x171e28, metal = 0x767b83, light = 0xafd4ed;
-  const green = 0x698866, gShade = 0x4b6951, mint = 0x87a07a;
+  const green = 0x228f81, gShade = 0x176d69, mint = 0x46aa97;
   const navy = 0x334568, darkBlue = 0x293851, blue = 0x526b92, pale = 0x8898b5;
   const red = 0xa44548, pink = 0xc37983, ochre = 0xc79741;
 
@@ -155,7 +156,7 @@ function buildKit(T) {
       const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(v,3));ge.setAttribute('uv',new T.Float32BufferAttribute(uv,2));ge.userData.armorUV=slots;ge.setIndex(idx);ge.computeVertexNormals();add(chest,ge,c);
     }
     crown(-1.56,1.56,graphite,-.12,false);
-    const bands=[[-1.56,-.845,gShade],[-.838,-.270,green],[-.265,.265,0x718f6d],[.270,.838,green],[.845,1.56,gShade]];
+    const bands=[[-1.56,-.845,gShade],[-.838,-.270,green],[-.265,.265,0x309c89],[.270,.838,green],[.845,1.56,gShade]];
     for(const [a,b,c] of bands)crown(a,b,c,.02,true);
     // Crosswise access doors follow the pressure hull. The scalloped door just abaft
     // each gun opens onto a bank of flush dark bit-launch shutters.
@@ -190,7 +191,21 @@ function buildKit(T) {
     marking(10.27,10.75,t=>.035+.19*Math.sin(Math.PI*t),0xe6bb4e);
     marking(10.48,10.68,t=>.018+.092*Math.sin(Math.PI*t),0xffdf89);
     for(const s of [-1,1]){
+      // The wing root is a broad chine. Two distinct trailing tips hook up away
+      // from the hull, while the foil below stays nearly horizontal.
       const wing=group(s>0?'Port tailplane':'Starboard tailplane',hip);
+      plate(wing,green,[[s*5.26,4.16,6.25],[s*8.88,4.48,1.25],[s*12.46,5.22,-3.32],
+        [s*15.0,5.72,-4.90],[s*12.91,4.40,-5.06],[s*9.19,3.87,-6.36],[s*6.45,3.74,-5.62]],.39);
+      plate(wing,0x369e8e,[[s*7.56,4.82,-.82],[s*10.14,6.20,-3.31],[s*12.27,8.50,-6.17],
+        [s*14.45,9.23,-7.92],[s*12.48,7.19,-6.41],[s*10.67,4.81,-3.83],[s*8.30,4.20,-1.37]],.30,[s*.76,.52,0]);
+      // Forward induction openings occupy the lower face rather than the top deck.
+      const inlet=group('Housing forward intake',hip,[s*3.40,3.26,6.62]);
+      inlet.rotation.x=.20;orb(inlet,0x245958,[0,0,0],[2.08,1.47,.42]);
+      orb(inlet,0x4d5863,[0,0,.31],[1.80,1.22,.23]);
+      for(let i=-3;i<=3;i++){
+        const span=1.65*Math.sqrt(1-(i/4.1)**2),y=i*.28;
+        girder(inlet,0x83858e,[-span,y-.065,.52],[span,y+.065,.52],.041,.057);
+      }
       plate(wing,green,[[s*3.3,4.2,-5],[s*10.8,4.45,-9.1],[s*13.5,5.2,-10.4],[s*8.2,4.7,-3.4],[s*5.9,4.4,-1.0]],.36);
       plate(wing,mint,[[s*7.1,5.2,-7.7],[s*8.2,8.1,-9.6],[s*9.7,9.2,-10.5],[s*9.,6.5,-7.9],[s*8.0,4.9,-4.9]],.32,[s*.6,.3,0]);
       orb(hip,gShade,[s*4.0,3.05,-1.2],[3.55,2.25,7.9]);
@@ -304,6 +319,15 @@ function buildKit(T) {
       tube(head,red,[s*.86,1.20,-.08],[s*2.94,2.63,-.61],.13,0,.018);
       tube(head,red,[s*1.39,1.54,-.17],[s*1.54,3.44,-.51],.081,0,.009);
     }
+    // A recessed meridian runs over the helmet into the horizontal mono-eye
+    // rail, leaving the forehead silhouette split into two cheek shells.
+    const crest=[[-.095,1.47,1.045],[-.113,1.74,.97],[-.12,2.03,.73],[-.11,2.20,.36],
+      [-.10,2.26,-.07],[-.08,2.14,-.53],[.08,2.14,-.53],[.10,2.26,-.07],
+      [.11,2.20,.36],[.12,2.03,.73],[.113,1.74,.97],[.095,1.47,1.045]];
+    plate(head,0x20202e,crest,.025,[0,.76,.53]);
+    plate(head,pale,[[-.28,.84,.99],[-.32,.19,1.00],[-.16,-.08,1.07],[.16,-.08,1.07],
+      [.32,.19,1.00],[.28,.84,.99],[0,1.04,1.09]],.19,[0,0,1]);
+    for(let j=0;j<3;j++)girder(head,0x343745,[-.14,.22+j*.108,1.176],[.14,.22+j*.108,1.176],.027,.023);
     // Helmet camera traverses from side to side below a raised brow and central mask.
     for(const sign of [-1,1]){
       trace(head,pale,[[sign*.16,1.49,1.01],[sign*.59,1.53,.88],[sign*.97,1.45,.47]],.045);
@@ -318,9 +342,20 @@ function buildKit(T) {
       const pauldron=shell([[-1.36,.04,.04,.08],[-1.2,.25,.27,.06],[-.69,.74,.78],[-.18,.96,1.15],[.36,1.08,1.20],[.85,.97,.99],[1.12,.69,.72]],2.25,0,tau,42);
       add(mantle,pauldron,navy,[s*.56,.32,0],[1,1,1],[0,0,rr+s*.65]);
       plate(mantle,blue,[[s*.04,-.06,1.01],[s*.33,-1.2,.83],[s*1.36,.85,.72],[s*1.90,1.76,.06],[s*.73,.81,.95]],.18,[0,0,1]);
+      // The shoulder shell folds to a pointed outer peak. The layered bellows
+      // below it belong to the independent, wire-guided arm.
+      plate(mantle,0x44466a,[[s*.12,-.09,1.0],[s*.53,-1.03,.63],[s*1.33,.23,.73],
+        [s*2.36,1.64,.15],[s*1.27,.89,-.90],[s*.33,.80,-.91]],.30,[s*.40,.62,.27]);
+      plate(mantle,0x67698a,[[s*.42,-.47,1.03],[s*.68,-.66,.84],[s*1.43,.40,.73],
+        [s*2.24,1.53,.17],[s*1.65,.89,.63]],.075,[s*.6,.24,.54]);
       const arm=group('Arm'+side,shoulder,[s*.34,-.17,0]);
+      for(let j=0;j<5;j++){
+        const f=j/4,xx=s*(.20+f*.21),yy=-.56-f*1.22;
+        add(arm,shell([[-.15,.52,.53],[-.10,.63,.64],[.045,.64,.65],[.11,.53,.55]],2.55,0,tau,22),
+          j%2?0x558079:0x638b81,[xx,yy,.035]);
+      }
       tube(arm,frameColor(),[0,.12,0],[s*.43,-2.17,.05],.55);
-      for(let k=0;k<3;k++)tube(arm,metal,[s*.33,-.72-k*.34,.02],[s*.36,-.86-k*.34,.03],.61);
+
       const lower=group('Forearm'+side,arm,[s*.44,-2.14,.06]);
       orb(lower,graphite,[0,0,0],[.64,.55,.61]);
       add(lower,shell([[-2.20,.66,.67],[-1.95,.79,.79],[-.99,.85,.88],[-.37,.74,.74],[-.20,.56,.55]],3.3),pale);
@@ -362,6 +397,18 @@ function buildKit(T) {
     }
     // Broadside galleries are exposed between the lifted armored lips.
     for(const s of [-1,1]){
+      // This black-tipped upsweep and the three circular openings belong to
+      // the Big Zam's wing overhang; the battery gallery is below them.
+      plate(chest,0x245c46,[[s*3.06,3.09,2.61],[s*4.48,3.68,1.56],[s*6.20,4.17,.13],
+        [s*7.13,5.26,-1.61],[s*7.43,6.45,-3.08],[s*7.43,4.56,-3.06],[s*6.69,3.42,-2.33],
+        [s*5.48,2.89,-.37]],.23,[0,.66,.70]);
+      plate(chest,0x222630,[[s*5.43,3.77,.69],[s*6.54,4.87,-.92],[s*7.44,6.45,-3.08],
+        [s*7.41,4.66,-3.04],[s*6.32,3.62,-1.38]],.12,[0,.53,.80]);
+      const outer=group('Broadside upper intake',chest,[s*3.24,3.13,2.81]);outer.rotation.y=s*.56;
+      plate(outer,0x27493d,[[s*-.83,-.24,0],[s*-.31,.22,.14],[s*.42,.38,.04],
+        [s*.95,.19,-.13],[s*.97,-.10,-.07],[s*-.34,-.33,.19]],.065,[0,0,1]);
+      for(const [x,y,z,r] of [[-.42,-.10,.20,.16],[.07,.05,.19,.21],[.55,.06,.06,.17]])
+        bullseye(outer,[s*x,y,z],[0,.08,1],r,0x37423f);
       const gallery=group('Broadside'+s,chest,[s*3.28,1.96,.67]);
       const corners=[[s*-.92,-.60,1.43],[s*1.67,-.39,.99],[s*2.69,.26,-1.43],[s*2.52,.73,-1.72],[s*.20,1.27,-1.24],[s*-.89,.65,.86]];
       plate(gallery,graphite,corners,.18,[s*.28,0,.85]);
@@ -466,22 +513,37 @@ function buildKit(T) {
   function stick(g,c,a,b,r,rEnd){return tube(g,c,a,b,r,0,rEnd);}
   function brauBro(){
     const root=group('MAN-03 Braw Bro'),hip=group('Hip',root,[0,9.30,0]),chest=group('Chest',hip),head=group('Head',chest);
-    const violet=0x705f92, purple=0x52466f, lavender=0xa7abc5, cool=0x8d94af,orange=0xb86445;
+    const violet=0x79649a, purple=0x50436e, lavender=0xa8abc1, cool=0x8891a8,orange=0xc27756;
     // Two separable shells flank a narrow purple command section; the fiery sides are louvered recesses.
     for(const s of [-1,1]){
       const lobe=group('Separation hull '+s,chest,[s*2.33,0,0]);
       orb(lobe,purple,[0,.08,-1.86],[2.49,1.74,5.10]);
-      orb(lobe,orange,[s*.25,-.11,.35],[2.52,1.47,4.45]);
-      add(lobe,shell([[.08,2.68,4.60],[.26,2.72,4.72],[.81,2.52,4.62],[1.47,2.12,4.14],[1.97,1.59,3.1],[2.28,.88,2.06],[2.37,.18,.69]],2.03),lavender,[s*.08,0,.31]);
-      add(lobe,shell([[-1.94,.29,.69],[-1.86,1.09,2.01],[-1.53,1.83,3.17],[-.74,2.35,4.09],[-.55,2.45,4.25]],2.06),cool,[s*.07,0,.29]);
+      orb(lobe,0x6e4b4e,[s*.25,-.18,.35],[2.44,.86,4.48]);
+      add(lobe,shell([[.33,2.68,4.60],[.49,2.72,4.72],[.99,2.52,4.62],[1.63,2.12,4.14],[1.97,1.59,3.1],[2.28,.88,2.06],[2.37,.18,.69]],2.03),lavender,[s*.08,0,.31]);
+      add(lobe,shell([[-1.94,.29,.69],[-1.86,1.09,2.01],[-1.53,1.83,3.17],[-1.16,2.35,4.09],[-.91,2.45,4.25]],2.06),cool,[s*.07,0,.29]);
       for(let k=0;k<11;k++){
         const a=.04+k*.145,x=s*2.66*Math.sin(a),z=4.67*Math.cos(a)+.32;
         const tip=[x+s*.02,.45,z], base=[x-s*.10*Math.sin(a),.45,z-.11*Math.cos(a)];
         tube(lobe,rubber,base,tip,.132);
       }
-      for(let k=0;k<8;k++){
-        const z=-2.8+k*.72,fac=Math.sqrt(Math.max(.1,1-(z/4.35)**2));
-        block(lobe,0x914e43,[s*(2.6*fac+.19),-.15,z+.38],[.10,1.45*fac,.09],[.32,0,0]);
+      // The cooling bank wraps the bow. In front view its orange vees replace the plain
+      // dividing stripe and leave a dark slot between the upper and lower ceramic shells.
+      const vanePoint=(a,y,off=0)=>[s*(.19+(2.56+off)*Math.sin(a)),y,.31+(4.55+off)*Math.cos(a)];
+      for(let i=0;i<8;i++){
+        const a=.10+i*.18,top=.32+.35*i/7,base=-.88+.11*i/7;
+        plate(lobe,orange,[vanePoint(a+.19,top,.10),vanePoint(a+.06,top,.10),vanePoint(a-.06,-.11,.16),
+          vanePoint(a+.07,base,.10),vanePoint(a+.19,base,.09),vanePoint(a+.065,-.11,.24)],.05,[s*.57,0,.82]);
+        trace(lobe,0xec9b69,[vanePoint(a+.18,top,.12),vanePoint(a+.06,-.11,.27),vanePoint(a+.18,base,.12)],.04);
+      }
+      // A folded grille zigzags between the two pale outer shells, widening
+      // into a chevron in side view and tapering into the bow.
+      for(let j=0;j<9;j++){
+        const z=-2.75+j*.68,shape=zz=>2.61*Math.sqrt(Math.max(.06,1-((zz-.33)/4.82)**2))+.19;
+        const sidePoint=(zz,y,offset=0)=>[s*(shape(zz)+offset),y,zz];
+        const top=.64-.23*Math.abs(j-4)/5,low=-.98+.26*Math.abs(j-4)/5;
+        plate(lobe,0xd16c44,[sidePoint(z+.38,top),sidePoint(z+.12,top+.03),sidePoint(z-.22,-.12),
+          sidePoint(z+.12,low),sidePoint(z+.39,low),sidePoint(z+.02,-.12,.09)],.12,[s,0,0]);
+        trace(lobe,0xf19a5b,[sidePoint(z+.34,top,.045),sidePoint(z+.02,-.12,.18),sidePoint(z+.34,low,.045)],.038);
       }
       for(let k=0;k<3;k++)block(lobe,0xf1c275,[s*(.42+k*.37),1.55,3.27-k*.13],[.22,.04,.48],[-.43,0,0]);
       for(let k=0;k<3;k++){
@@ -522,9 +584,14 @@ function buildKit(T) {
       for(const d of [-1,1])trace(rot,purple,[[d*th*.85,len*.14,th*.79],[d*th*.91,len*.33,th*.72],[d*th*.50,len*.66,th*.49]],.038);
       const tipHead=group('GunPod'+i,arm,tip);
       add(tipHead,shell([[-.50,.58,.72],[-.38,.82,1.02],[.37,.83,1.11],[.53,.67,.85]],3.6),i<2?violet:cool);
+      for(const side of [-1,1]){
+        plate(tipHead,i<2?0x8074a0:lavender,[[side*.47,.46,.74],[side*.81,.38,.60],
+          [side*.94,-.23,-.71],[side*.70,-.44,-1.05],[side*.43,-.36,-.52]],.08,[side,0,0]);
+      }
       for(const q of (i<2?[-.36,.36]:[0])){
         tube(tipHead,graphite,[q,0,.78],[q,0,1.12],.30);
-        tube(tipHead,lavender,[q,0,1.10],[q,0,1.95],.28,0,.048);
+        tube(tipHead,0x71a6a0,[q,0,1.10],[q,0,1.33],.29,0,.25);
+        tube(tipHead,0x78ada1,[q,0,1.33],[q,0,1.95],.25,0,.048);
         if((i===0&&q<0)||(i===3&&q===0))group(i===0?'Muzzle':'MeleeSocket',tipHead,[q,0,1.98]);
       }
     }
@@ -533,19 +600,31 @@ function buildKit(T) {
   }
   function adzam(){
     const root=group('MAX-03 Adzam'),hip=group('Hip',root,[0,5.45,0]),chest=group('Chest',hip,[0,2.91,0]);
-    const plum=0x685577,orchid=0x9983a4,deep=0x43394f,rose=0xb06f84;
+    const plum=0x685393,orchid=0x8877b7,deep=0x493963,rose=0x9c6488;
     add(chest,shell([[-3.2,.90,.90],[-2.92,3.63,3.63],[-2.46,5.05,5.05],[-1.27,6.42,6.42],[-.53,6.93,6.93],[.10,7.21,7.21],[.47,7.02,7.02],[.80,6.24,6.24]],2),plum);
     add(chest,shell([[-.18,7.13,7.13],[-.03,7.28,7.28],[.13,7.25,7.25],[.28,7.13,7.13]],2),deep);
     add(chest,shell([[.41,6.78,6.78],[.78,6.51,6.51],[1.04,5.95,5.95],[1.54,5.42,5.42],[1.82,4.83,4.83]],2),orchid);
     const head=group('Head',chest,[0,1.38,0]);
-    orb(head,rose,[0,.63,0],[4.47,1.92,4.47]);
+    orb(head,rose,[0,.50,0],[4.42,1.48,4.42]);
     add(head,shell([[.58,4.39,4.39],[.86,4.50,4.50],[1.05,4.38,4.38]],2),deep);
-    const upper=[[.58,4.55],[.96,4.53],[1.36,4.25],[1.69,3.85],[2.06,3.22],[2.42,2.55],[2.79,1.85],[3.12,1.18],[3.51,.68],[3.84,.33],[4.13,.1]];
+    const upper=[[.58,4.46],[.96,4.22],[1.36,3.88],[1.69,3.47],[2.06,3.08],[2.42,2.67],[2.79,2.21],[3.12,1.82],[3.51,1.31],[3.84,.82],[4.13,.47]];
     for(let i=0;i<8;i++){
       const a=tau*i/8;
       add(head,shell(upper.map(([y,r])=>[y,r,r]),2,a+.018,a+tau/8-.018,12),i%2?0x78718e:0x827491);
     }
-    stick(head,0x504559,[0,3.85,0],[0,4.65,0],.20,.042);
+    // The pointed upper deck is a single faceted cone. Its broad canopy screens
+    // and horizontal bridge patches are set above a lower belt of turret ports.
+    const crown=[[.47,4.68],[1.02,4.20],[1.78,3.37],[2.57,2.36],[3.37,1.25],[3.9,.62],[4.15,.45]];
+    for(let j=0;j<8;j++){
+      const a=j*tau/8+.011,b=(j+1)*tau/8-.011;
+      add(head,shell(crown.map(([y,r])=>[y,r,r]),2,a,b,12),j%2?0x7360a9:0x7969ad);
+      const scout=group('Housing bridge viewports',head);scout.rotation.y=(j+.5)*tau/8;
+      block(scout,deep,[0,.59,4.61],[1.27,.33,.15],[-.30,0,0]);
+      block(scout,0xdea1ba,[0,.58,4.70],[.98,.16,.075],[-.30,0,0]);
+    }
+    stick(head,deep,[0,3.98,0],[0,4.49,0],.30,.19);
+    add(head,shell([[4.38,.28,.28],[4.45,.76,.76],[4.55,.79,.79],[4.61,.22,.22]]),plum);
+    stick(head,0x504559,[0,4.52,0],[0,4.84,0],.16,.041);
     const eye=group('Eye',head,[0,.83,0]);orb(eye,0xff678e,[0,0,4.47],[.38,.15,.10],undefined,2);
     for(let i=0;i<10;i++){
       const a=i*tau/10,c=Math.cos(a),s=Math.sin(a);
@@ -566,6 +645,8 @@ function buildKit(T) {
     for(let k=0;k<4;k++){
       const turret=group('Housing dual turret',chest);turret.rotation.y=(k+.5)*tau/4;
       orb(turret,0x63765f,[0,1.58,5.17],[.87,.56,.83]);
+      add(turret,shell([[.0,.84,.90],[.15,.98,1.0],[.58,.87,.82],[.69,.54,.51]],3.65),
+        0x8bb5a2,[0,1.40,5.17]);
       for(const side of [-1,1]){
         stick(turret,0x71677e,[side*.32,1.78,5.15],[side*.32,2.79,6.42],.18,.13);
         stick(turret,metal,[side*.32,2.77,6.4],[side*.32,2.99,6.67],.17,.15);
@@ -577,6 +658,22 @@ function buildKit(T) {
     exhaust(hip,[0,-1.13,0],[0,-1,0],1.82,1.53);
     for(let i=0;i<4;i++){
       const yaw=tau*(i+.5)/4,leg=group('LandingStrut'+i,hip);leg.rotation.y=yaw;
+      // Exposed trusses link the saucer to four upright green outriggers.
+      // The open space between the parallel chords reads even at battlefield distance.
+      const pivot=[0,2.77,5.12],end=[0,2.30,7.72];
+      for(const side of [-1,1]){
+        const x=side*.37;
+        girder(leg,plum,[x,pivot[1],pivot[2]],[x,end[1],end[2]],.14,.16);
+        girder(leg,plum,[x,1.69,5.48],[x,1.30,7.69],.13,.15);
+        for(let bay=0;bay<3;bay++){
+          const z=5.43+bay*.72;
+          girder(leg,0x7358a5,[x,1.70-bay*.10,z],[x,2.62-bay*.13,z+.65],.10,.105);
+        }
+      }
+      add(leg,shell([[-.14,.88,.79],[.12,.98,.97],[2.30,.98,.97],[2.70,.87,.84],[2.84,.69,.63]],
+        2.3),0x7fa993,[0,.69,7.76]);
+      add(leg,shell([[2.91,.91,.92],[3.10,.96,.96],[3.22,.76,.76]]),0x537c70,[0,0,7.76]);
+      for(let n=0;n<3;n++)block(leg,0x536f66,[-.42+n*.40,2.54,8.71],[.15,.62,.059]);
       // Upright green lift canister and two stressed links on each of the four outriggers.
       add(leg,shell([[-1.12,.47,.52],[-.78,.80,.79],[.81,.81,.81],[1.09,.69,.7],[1.22,.49,.52]],2.6),
         0x596f62,[0,1.07,7.69]);
@@ -591,7 +688,9 @@ function buildKit(T) {
       stick(leg,plum,[0,1.0,7.72],[0,-4.67,8.99],.27,.18);
       stick(leg,metal,[.11,-.10,7.83],[.12,-4.42,8.75],.088,.09);
       orb(leg,deep,[0,-4.93,9.13],[.70,.49,.95]);
-      add(leg,shell([[-.25,.72,.90],[-.18,.84,1.01],[.09,.73,.82]],2.5),plum,[0,-5.17,9.23]);
+      add(leg,shell([[-.25,.79,1.12],[-.19,1.18,1.50],[-.09,1.23,1.52],[.08,.84,1.05]],2.35),
+        0x8aafa0,[0,-5.20,9.24]);
+      add(leg,shell([[-.17,.73,.89],[.00,.86,1.04],[.10,.64,.79]],2.5),plum,[0,-5.17,9.23]);
     }
     group('MeleeSocket',chest,[0,0,6.94]);batch(root);
     const bounds=new T.Box3().setFromObject(root,true);hip.position.y-=bounds.min.y;
@@ -600,11 +699,33 @@ function buildKit(T) {
   // The aquatic machine carries broad crushing pincers; the space machine carries narrow hooked fighting claws.
   function clawCraft(aquatic){
     const root=group(aquatic?'MAM-07 Grabro':'MA-05 Bigro'),hip=group('Hip',root,[0,4.0,0]),chest=group('Chest',hip);
-    const hull=aquatic?0x913e33:0x607d57,shade=aquatic?0x713735:0x3a5547,hi=aquatic?0xb85943:0x869b72;
-    const tool=aquatic?0xd09b69:0x8e9a83;
+    const hull=aquatic?0x973b35:0x686f53,shade=aquatic?0x703232:0x404735,hi=aquatic?0xbc6251:0x8b9370;
+    const tool=aquatic?0xbbb3a9:0x9fbdb1;
     const zshell=(g,rows,c,loc=[0,0,0],round=2)=>add(g,shell(rows,round),c,loc,[1,1,1],[Math.PI*.5,0,0]);
     if(aquatic){
       zshell(chest,[[-7.7,.21,.17],[-6.6,2.55,1.32],[-4.44,4.16,1.93],[-2.05,4.61,2.31],[.53,3.84,2.29],[3.19,2.53,1.50],[5.03,1.10,.63],[5.9,.12,.095]],hull,[0,.72,0],2.4);
+      // Paired arched shell plates close over the forebody of the aquatic unit.
+      // Each is lofted along the keel, with a real center parting and a dark lower sill.
+      for(const side of [-1,1]){
+        const ribs=[[-4.95,1.51,1.40,1.52],[-4.06,2.88,1.65,2.18],[-2.16,3.71,1.83,2.70],
+          [.26,3.72,1.68,2.65],[2.14,3.22,1.50,2.02],[3.89,2.24,1.20,1.58],[5.27,.84,.79,.71],[5.63,.14,.65,.15]];
+        const pts=[],idx=[];
+        for(const [z,w,y,h] of ribs)for(let i=0;i<=10;i++){
+          const t=i/10,arch=Math.sin(t*Math.PI*.91);
+          pts.push(side*(.09+w*t),y+h*(.66+.44*arch)-.60*h*t*t,z-.29*arch);
+        }
+        for(let j=0;j<ribs.length-1;j++)for(let i=0;i<10;i++){const v=j*11+i;idx.push(v,v+11,v+1,v+1,v+11,v+12);}
+        const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setIndex(idx);geo.computeVertexNormals();
+        add(chest,geo,side>0?0xae4a3c:0xa94639);
+        trace(chest,0x662d2c,ribs.map(([z,w,y,h])=>[side*(.09+w),y+h*(.06+.44*Math.sin(Math.PI*.91)),z]),.105);
+        // The tall swept stabilizer rises from the aft of each carapace, returning
+        // over itself like the fin on a marine animal.
+        plate(chest,hull,[[side*.74,3.31,-4.40],[side*1.55,4.84,-5.68],[side*2.34,5.60,-6.63],
+          [side*3.13,5.72,-7.14],[side*2.45,5.21,-7.09],[side*1.99,4.46,-6.13],[side*1.61,3.40,-4.50]],.24,[side,.1,0]);
+        plate(chest,0x975445,[[side*3.01,.79,-.02],[side*5.02,.49,-2.04],[side*6.44,.29,-5.56],
+          [side*7.08,.56,-8.42],[side*7.46,1.38,-9.31],[side*7.29,.19,-9.00],[side*6.99,-.17,-6.11],
+          [side*5.72,-.19,-2.52],[side*3.70,.14,.25]],.29);
+      }
       for(const s of [-1,1]){
         // Paired toroidal intakes and the long swept hydroplane make the aquatic ship read as a ray.
         zshell(chest,[[-4.39,.68,.74],[-3.91,.96,1.04],[-3.58,1.06,1.11],[1.33,.81,.85],[2.01,.58,.66]],hi,[s*2.91,.04,-.39]);
@@ -624,6 +745,21 @@ function buildKit(T) {
     }else{
       zshell(chest,[[-6.21,2.97,1.51],[-5.82,4.0,2.02],[-3.40,4.81,2.17],[-.81,4.55,2.02],[1.56,3.62,1.93],[4.10,1.84,1.51],[5.56,.53,.63],[5.93,.13,.16]],hull,[0,1.0,0],2.9);
       for(const s of [-1,1]){
+        // Bigro has a swept, serrated side cowl rather than rounded hydroplanes.
+        // The inclined dark groove contains three recessed launch-port collars.
+        const cheek=group('Housing stepped side intake',chest,[s*2.75,2.10,1.07]);
+        cheek.rotation.y=s*.58;
+        plate(cheek,0x323a35,[[s*-1.24,-.32,.44],[s*.54,.09,.13],[s*1.51,1.04,-.35],
+          [s*1.36,.25,.29],[s*.75,-.34,.51],[s*-.90,-.69,.64]],.10,[0,.17,1]);
+        for(const [x,y,z] of [[-.73,-.37,.66],[-.08,-.21,.60],[.56,.00,.42]]){
+          tube(cheek,0x67465e,[s*x,y,z-.13],[s*x,y,z+.025],.16);
+          tube(cheek,0x271f2c,[s*x,y,z+.027],[s*x,y,z+.048],.098);
+        }
+        for(let j=0;j<5;j++){
+          const zz=-1.74-j*.61;
+          plate(chest,shade,[[s*3.70,2.52,zz+.48],[s*4.01,2.86,zz+.23],
+            [s*4.35,3.29,zz-.48],[s*4.27,2.70,zz-.32],[s*3.89,2.45,zz+.09]],.12,[s*.5,.70,0]);
+        }
         // Interlocking glacis plates step down into an angular prow, above the underslung claws.
         plate(chest,0x66865a,[[s*.13,2.84,2.04],[s*.26,2.82,-2.48],[s*1.84,3.03,-4.63],
           [s*3.86,2.69,-4.55],[s*4.36,2.39,-2.39],[s*3.39,2.43,.97],[s*1.53,2.69,3.86]],.42);
@@ -661,6 +797,22 @@ function buildKit(T) {
       plate(chest,shade,[[s*1.01,2.65,-4.85],[s*1.43,2.55,-4.39],[s*2.31,2.54,-1.89],[s*2.15,2.67,-1.58]],.12);
     }
     if(aquatic)add(head,shell([[-.26,2.12,1.50],[.06,2.05,1.54],[.22,1.98,1.48]],2.8,-1.1,1.1,30),rubber);
+    if(aquatic){
+      // A dark armored ram projects from beneath the two separate shell lips.
+      plate(head,0x616269,[[-.66,-.46,1.23],[-.52,-.21,1.89],[0,-.45,2.94],
+        [.52,-.21,1.89],[.66,-.46,1.23],[0,-.70,1.57]],.11,[0,-.23,1]);
+      for(const sign of [-1,1]){
+        plate(head,0x60312f,[[sign*.17,.31,1.61],[sign*.72,.54,1.51],[sign*1.61,.61,1.14],
+          [sign*1.91,.77,.72],[sign*1.73,.39,.96],[sign*.66,.24,1.59]],.07,[0,0,1]);
+      }
+    }else{
+      for(const sign of [-1,1]){
+        plate(head,0x394334,[[sign*.23,.08,1.82],[sign*.76,.34,1.67],[sign*1.44,.73,1.30],
+          [sign*1.92,1.0,.77],[sign*1.53,.43,1.36],[sign*.38,-.18,1.91]],.055,[0,0,1]);
+        plate(head,0x949c78,[[sign*.13,.63,1.67],[sign*.93,1.22,1.11],[sign*1.65,1.63,.27],
+          [sign*1.26,.93,1.26],[sign*.27,.18,1.89]],.15,[0,.35,1]);
+      }
+    }
     const eye=group('Eye',head,[0,aquatic?-.04:-.10,0]);orb(eye,aquatic?0xffcb5a:0xfa5286,[0,0,aquatic?1.53:1.91],[.27,.14,.085],undefined,2);
     for(const [side,s] of [['R',-1],['L',1]]){
       const arm=group('ClawArm'+side,chest,[s*(aquatic?2.48:2.86),-.70,aquatic?2.02:.30]);
@@ -682,14 +834,34 @@ function buildKit(T) {
         add(rail,shell([[.16,.72,.64],[.52,1.10,.94],[1.1,1.12,.97],[L*.69,.98,.83],[L*.89,.74,.68],[L,.58,.64]],2.75),0xa84f3a);
         for(const d of [-1,1])trace(rail,shade,[[d*.60,.73,.75],[d*.65,1.35,.73],[d*.56,L*.64,.68],[d*.42,L*.87,.62]],.057);
       }else{
-        girder(fore,0x719165,[0,.12,.18],wrist,.69,.47,.43,.31);
+        const rail=group('Housing forearm tool carriage',fore);rail.quaternion.setFromUnitVectors(fromY,vec(wrist).normalize());
+        const L=vec(wrist).length();
+        add(rail,shell([[.10,.63,.58],[.33,.80,.68],[L*.54,.75,.68],[L*.73,.62,.62],[L*.86,.62,.56]],
+          4.45,0,tau,18),0x86a296);
+        for(const side of [-1,1]){
+          girder(rail,0x465f57,[side*.72,.51,.40],[side*.67,L*.55,.41],.091,.10);
+          girder(rail,0xb1c9b8,[side*.49,.45,.58],[side*.46,L*.55,.60],.064,.068);
+        }
+        girder(fore,0x849d90,[0,.12,.18],wrist,.69,.47,.43,.31);
         for(const w of [-1,1]){
           tube(fore,graphite,[w*.36,-.24,.25],[w*.36+wrist[0]*.55,wrist[1]*.55-.24,wrist[2]*.55],.15);
           tube(fore,metal,[w*.36+wrist[0]*.55,wrist[1]*.55-.24,wrist[2]*.55],[w*.30+wrist[0],wrist[1]-.23,wrist[2]-.18],.095,1);
         }
       }
+      if(aquatic){
+        // In its cruising configuration the claws sweep aft into channels along the
+        // underside. The shoulder and elbow unwind separately when the pilot attacks.
+        arm.rotation.y=s*2.05;fore.rotation.y=s*1.09;
+      }
       const hand=group('ClawHand'+side,fore,wrist);
-      orb(hand,shade,[0,0,.24],[.70,.66,.73]);
+      orb(hand,aquatic?shade:0x587567,[0,0,.24],[.70,.66,.73]);
+      if(!aquatic){
+        girder(hand,0x91a99f,[0,0,-.25],[0,0,.65],.72,.51,.76,.48);
+        for(const sign of [-1,1]){
+          tube(hand,0x465e57,[sign*.61,0,.50],[sign*.79,0,.50],.32);
+          tube(hand,0xadc6b9,[sign*.74,0,.50],[sign*.83,0,.50],.20,1);
+        }
+      }
       for(const sign of [-1,1]){
         const axis=aquatic?[0,sign,0]:[sign,0,0];
         const jaw=group('Pincer'+side+(sign>0?'A':'B'),hand,[axis[0]*.27,axis[1]*.27,.35]);
@@ -728,9 +900,17 @@ function buildKit(T) {
       // Sloping split brow with oblique emerald lenses and thick dark metal gasket.
       plate(head,yellow,[[sign*.04,1.86,2.36],[sign*.48,2.35,2.21],[sign*1.44,2.71,1.62],[sign*2.26,2.11,1.05],
         [sign*2.54,1.46,.95],[sign*2.32,.72,1.43],[sign*1.63,.52,2.03],[sign*.37,1.25,2.56]],.27,[0,.50,.82]);
-      const visor=group('Housing oblique sensor',head,[sign*1.25,1.56,2.31]);visor.rotation.set(-.17,sign*.43,sign*.45);
-      const lens=(c,z,sc,mode)=>{const o=orb(visor,c,[0,0,z],[1.11*sc,.40*sc,.16*sc],undefined,mode);return o;};
-      lens(0x634c36,-.05,1.18);lens(0x202927,.0,1);lens(0x5ca87d,.08,.81,2);lens(0xc8f0a8,.15,.40,2);
+      // The dark purple eyebrow is much longer than the low, blue triangular
+      // optical window. Separate walls leave a narrow gold knife-edge between them.
+      plate(head,0x584142,[[sign*.24,1.65,2.61],[sign*.44,2.32,2.34],[sign*1.03,2.74,1.93],
+        [sign*1.68,2.80,1.52],[sign*2.05,2.60,1.41],[sign*1.69,2.13,1.91],[sign*.58,1.62,2.58]],.10,[0,.14,1]);
+      plate(head,0x4e478d,[[sign*.39,1.76,2.64],[sign*.62,2.31,2.38],[sign*1.16,2.64,1.99],
+        [sign*1.74,2.73,1.63],[sign*1.91,2.64,1.50],[sign*1.53,2.19,2.00],[sign*.69,1.81,2.55]],.08,[0,.22,1]);
+      const socket=[[sign*.25,1.34,2.66],[sign*.80,1.39,2.59],[sign*1.88,1.47,2.10],
+        [sign*2.07,1.33,1.98],[sign*1.67,.80,2.22],[sign*.64,.69,2.63],[sign*.35,.84,2.66]];
+      plate(head,0x473440,socket,.11,[0,0,1]);
+      plate(head,0x318899,[[sign*.42,1.25,2.79],[sign*1.77,1.37,2.27],[sign*1.47,.93,2.50],[sign*.62,.79,2.76]],.10,[0,0,1]);
+      plate(head,0x9be0db,[[sign*.50,1.17,2.86],[sign*1.46,1.27,2.48],[sign*.75,1.06,2.77]],.018,[0,0,1]);
       for(let k=0;k<3;k++)stick(head,shadow,[sign*(.26+k*.26),2.56+k*.11,1.87-k*.22],[sign*(.48+k*.26),2.67+k*.09,1.67-k*.23],.044,.046);
       orb(head,redShell,[sign*1.43,2.76,-.82],[.69,.51,.76]);
       const cap=group('Housing recessed cap',head,[sign*.96,3.16,-1.45]);cap.rotation.z=-sign*.36;
@@ -742,6 +922,13 @@ function buildKit(T) {
       plate(head,gold,[[sign*1.48,.39,1.88],[sign*2.22,.56,1.47],[sign*2.67,-.32,1.13],[sign*2.39,-1.63,1.05],
         [sign*1.54,-1.55,1.73]],.33,[sign*.35,0,1]);
       orb(chest,redShell,[sign*1.56,-1.43,-.74],[1.27,1.13,2.05]);
+      // The bulky orange drive cylinders protrude aft of the compact yellow
+      // face; the smaller red rings stay attached to the brow.
+      const drive=group('Engine Zakrello lateral nacelle',chest,[sign*2.56,-1.04,-1.62]);
+      add(drive,shell([[-4.55,.94,.94],[-4.40,1.21,1.19],[-3.96,1.28,1.26],[-1.30,1.15,1.13],
+        [-.48,.89,.87]],2.1),0xbb8335,[0,0,0],[1,1,1],[Math.PI*.5,0,0]);
+      for(const z of [-3.98,-2.89])tube(drive,0x996428,[0,0,z-.07],[0,0,z+.09],1.265);
+      exhaust(drive,[0,0,-4.55],[0,0,-1],.87,.83);
       const pp=group('Housing missile pontoon',chest,[sign*2.05,-1.65,-.85]);
       add(pp,shell([[-2.63,.53,.61],[-2.42,1.01,.88],[-1.94,1.15,1.02],[1.54,1.11,1.0],[2.01,1.03,.94],[2.15,.89,.79]],3.0),
         orange,[0,0,0],[1,1,1],[Math.PI*.5,0,0]);
@@ -761,7 +948,11 @@ function buildKit(T) {
       // The sharpened concave edge curves inside the outer crescent. Mirrored faces make a solid blade.
       const outline=[[0,0,0],[sign*.09,.18,.23],[sign*.66,.07,1.17],[sign*.89,-.21,2.37],[sign*.71,-.56,3.60],
         [sign*.04,-.95,4.65],[sign*.29,-.42,3.37],[sign*.15,-.13,2.43],[sign*-.10,.01,1.76],[sign*-.18,-.12,.48]];
-      plate(blade,0xaab3b5,outline,.17,[0,1,0]);
+      for(const p of outline){p[0]*=1.18;p[1]=p[1]*1.9-.28*p[2];}
+      plate(blade,0x75b4bc,outline,.18,[0,1,0]);
+      const spine=[outline[0],outline[2],outline[3],outline[4],outline[5],
+        [sign*.72,-1.45,3.36],[sign*.64,-.79,2.13],[sign*.29,-.39,1.08]];
+      plate(blade,0xa3cbd1,spine,.071,[0,1,0]);
       trace(blade,0xd5dedc,[outline[2],outline[3],outline[4],outline[5]],.040);
       if(sign<0)group('MeleeSocket',blade,outline[5]);
     }
@@ -770,7 +961,9 @@ function buildKit(T) {
     plate(head,0x242d31,[[-1.87,-.47,2.33],[-1.60,-1.06,2.14],[1.60,-1.06,2.14],[1.87,-.47,2.33],
       [1.63,.29,2.31],[.55,.77,2.52],[-.55,.77,2.52],[-1.63,.29,2.31]],.09,[0,0,-1]);
     for(const sign of [-1,1]){
-      stick(head,0xe9e4c9,[sign*1.50,.36,2.46],[sign*1.35,-.59,2.72],.235,.025);
+      stick(head,0xefe5c4,[sign*1.50,.51,2.50],[sign*1.36,-.52,2.82],.285,.114);
+      stick(head,0xf5ebca,[sign*1.36,-.52,2.82],[sign*1.21,-.94,2.75],.115,.018);
+      for(let j=0;j<3;j++)girder(head,0x6e4852,[sign*.81,-.71+j*.28,2.38],[sign*1.43,-.57+j*.26,2.41],.05,.065);
       stick(head,0xdfd8ba,[sign*1.72,-.90,2.27],[sign*1.61,-.42,2.56],.126,.02);
     }
     bullseye(chest,[0,-.42,2.42],[0,0,1],.47,0xbe7256);group('Muzzle',chest,[0,-.42,2.55]);
@@ -867,7 +1060,11 @@ function buildKit(T) {
           const side=i?-1:1,closing=(.3+.7*aim)*(.55+.45*Math.sin(elapsed*2.4+i*.42));
           arm.rotation.y=side*(.12*rate-.15*aim);arm.rotation.x=-.16*aim-pitch*.3;
           fore.rotation.z=side*.12*Math.sin(elapsed*1.9+i);fore.rotation.x=.2*hit;
-          if(kind==='grabro'){upper.rotation.x=closing*.34;lower.rotation.x=-closing*.34;}
+          if(kind==='grabro'){
+            arm.rotation.y+=side*(1-aim)*2.05;
+            fore.rotation.y=side*(1-aim)*1.09;
+            upper.rotation.x=closing*.34;lower.rotation.x=-closing*.34;
+          }
           else{upper.rotation.y=-closing*.38;lower.rotation.y=closing*.38;}
         });
       } else if(blades) {

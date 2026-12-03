@@ -17,7 +17,7 @@ export function createView(T,camera,actor,world) {
     if(mouseLook)hasAim=true;
     if(hasAim)heading+=input.yaw*(vehicle.airborne?1.8:2.25)*dt;
     else heading=vehicle.yaw;
-    input.aimYaw=heading;input.mouseLook=hasAim;
+    input.aimYaw=heading;input.aimPitch=hasAim?pitch:0;input.mouseLook=hasAim;
   }
   function update(dt,vehicle,isFighter=false){
     if(!hasAim)heading=vehicle.yaw;

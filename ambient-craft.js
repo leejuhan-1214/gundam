@@ -68,6 +68,19 @@ function assaultCarrier(T){
   }
   const rows=[[-78,-2,.15,.20,.25],[-72,-1,2.8,2.2,2.2],[-62,-1.0,5.9,5.0,4.1],[-47,-.75,8.4,7.1,6.4],[-29,-.32,10.8,9.7,8.6],[-9,-.55,15,13.8,15.4],[6,-1.9,18.1,17.5,20.7],[19,-2.95,19.2,19.7,22.0],[31,-3.35,18.7,19.4,21.2],[43,-4,16.7,17.8,19.1],[53,-5.7,13.1,14.6,15.1],[61,-6.9,9.0,10.1,10.7],[66,-6.7,4.7,5.4,6.4],[68.8,-6.2,.12,.22,.16]];
   pod(0,rows,(sin,j)=>sin<-.23?shadow:sin<-.08?0x7d5da9:j>10?0x9476bc:violet,52);
+  // The ventral hangar gives the carrier its deep chin in side view. The two
+  // longitudinal door leaves meet along the keel and disappear into the nose.
+  for(const side of [-1,1]){
+    const bays=[[-17,-5,2,5],[-6,-10,4,9],[9,-14,6.8,11],[26,-17,7.8,10.1],
+      [40,-17,6.6,8.3],[52,-16,4.6,5.6],[60,-13,1.4,2.7]];
+    const shell=bays.map(([z,shoulder,beam,drop])=>[
+      vec(side*.14,shoulder-drop,z),vec(side*beam*.68,shoulder-drop*.97,z),
+      vec(side*beam,shoulder-drop*.62,z),vec(side*beam*1.24,shoulder,z)]);
+    for(let j=1;j<shell.length;j++)for(let k=0;k<3;k++){
+      quad(shell[j-1][k],shell[j][k],shell[j][k+1],shell[j-1][k+1],k===0?0x604879:k===1?0x775897:shadow);
+    }
+    wing([[side*4.8,18,-15,-23.2,2.6],[side*9.5,9,-14,-24.8,1.8],[side*13.8,-3,-15,-27.8,.42]],shadow);
+  }
   function topY(row,x){return row[1]+row[3]*Math.sqrt(Math.max(.01,1-(x/row[2])**2));}
   function interpolate(z){
     let j=1;while(j<rows.length-1&&z>rows[j][0])j++;
@@ -91,6 +104,12 @@ function assaultCarrier(T){
     // Slim translucent observation blister on the side of the command section.
     const a=vec(s*17.60,4.65,3),b=vec(s*18.76,3.50,13),d=vec(s*19.04,.25,18),e=vec(s*18.04,1.0,1.0);
     quad(a,b,d,e,glass);
+    for(const t of [.28,.54,.80]){
+      const upper=a.clone().lerp(b,t),lower=e.clone().lerp(d,t);
+      upper.x+=s*.12;lower.x+=s*.12;
+      const lip=vec(0,0,.29);
+      quad(upper,upper.clone().add(lip),lower.clone().add(lip),lower,seam);
+    }
     for(const z of [50.3,52.2,54]){const x=s*2.72;quad(roof(x-.39,z,.33),roof(x+.39,z,.33),roof(x+.32,z+.8,.34),roof(x-.32,z+.8,.34),ochre);}
     wing([[s*6,20,-46,1,7],[s*19,20,-43,1.1,6.5],[s*32,16,-39,1.5,5.9],[s*49,9,-31,1.5,5],[s*62,2,-23,1.17,3.4],[s*73,-5,-16,.9,1.63],[s*79.7,-10.5,-12,.8,.26]]);
     wing([[s*2,-45,-77,-3.5,2.2],[s*10,-55,-74,-4.3,1.6],[s*21,-70,-73,-6.0,.4]],0x7f60ad);

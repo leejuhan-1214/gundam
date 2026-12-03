@@ -13,7 +13,8 @@ button:active{filter:brightness(.87)}
 .glyph{width:18px;height:18px;display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #stage{--hp:100%;--energy:100%;--focus:0;position:relative;width:100%;height:100%;height:100dvh;isolation:isolate;overflow:hidden;background:#151f27}
 #scene{width:100%;height:100%;display:block;outline:0;touch-action:none}
-#stage[data-phase=play] #scene{cursor:none}
+#stage[data-phase=play] #scene{cursor:grab}
+#stage[data-phase=play][data-mouse-look=true] #scene{cursor:none}
 .vignette{position:absolute;inset:0;pointer-events:none;z-index:1}
 .vignette:before,.vignette:after{content:"";position:absolute;inset:0}
 .vignette:before{background:linear-gradient(135deg,#6bc7b221,#6aa2c408 55%,#182e5b36);box-shadow:inset 0 0 11vmax #17484e36;opacity:var(--focus,0)}

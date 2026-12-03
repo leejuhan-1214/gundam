@@ -1,3 +1,4 @@
+import { prepareClassicRig, equipClassicUnit } from './classic-zeon-gear.js';
 import { enemyMotion } from './enemy-motion.js';
 import { sculptedCampaignSuit, attachFieldEquipment, loadSurfaceBake } from './campaign-suits.js';
 import { applyZeonMarkings } from './zeon-markings.js';
@@ -18,6 +19,7 @@ async function loadFieldModel(THREE,loader,key) {
   const gltf=await loader.loadAsync(new URL('./assets/'+key+'.glb',import.meta.url).href);
   if(key!=='zaku'){
     attachFieldEquipment(THREE,gltf.scene,key);
+    prepareClassicRig(THREE,gltf.scene,key);
     applyZeonMarkings(THREE,gltf.scene,key);
     campaignModels.set(key,gltf.scene);return;
   }
@@ -74,6 +76,7 @@ function createDetailedZaku(T, red) {
     if(node.material.name==='ArmorRed') node.material=zakuArt.green;
     if(node.material.name==='Hose') node.material=zakuArt.greenCable;
   });
+  const kind=red?'char-zaku':'zaku',gear=equipClassicUnit(T,joint,kind);
   const jets=[];
   for (const side of [-1,1]) {
     const socket=new T.Group();
@@ -83,7 +86,7 @@ function createDetailedZaku(T, red) {
     plume.position.y=-.77;plume.rotation.z=Math.PI;plume.renderOrder=3;plume.userData.combatFx=true;
     socket.add(plume);jets.push(socket);socket.visible=false;
   }
-  return {group,muzzle:joint.Muzzle,meleeSocket:joint.LHand,update:enemyMotion(joint,red?'char-zaku':'zaku',jets)};
+  return {group,muzzle:joint.Muzzle,meleeSocket:gear.meleeSocket,update:enemyMotion(joint,kind,jets)};
 
 }
 
@@ -312,42 +315,6 @@ export function createUnits(T) {
     const names=['Hip','Chest','Head','MonoEyeScanner','LArm','RArm','LForearm','RForearm','LHand','RHand','LThigh','RThigh','LShin','RShin','LFoot','RFoot','Gun','Muzzle','MeleeSocket'];
     return Object.fromEntries(names.map(name=>[name,group.getObjectByName(name)]));
   }
-  let heatSword, spacePack;
-  function attachRickDomPacks(joint) {
-    if(!spacePack){
-      spacePack=new T.Group();
-      const metal=new T.MeshStandardMaterial({color:0x42434b,metalness:.61,roughness:.42});
-      const lip=new T.MeshStandardMaterial({color:0x8b839a,metalness:.66,roughness:.37});
-      const liner=new T.MeshStandardMaterial({color:0x191925,roughness:.68});
-      const bell=new T.Mesh(new T.CylinderGeometry(.51,.86,1.32,28),metal);
-      const rim=new T.Mesh(new T.TorusGeometry(.79,.085,9,30),lip);rim.rotation.x=Math.PI/2;rim.position.y=-.65;
-      const throat=new T.Mesh(new T.CylinderGeometry(.64,.71,.09,24),liner);throat.position.y=-.69;
-      spacePack.add(bell,rim,throat);
-    }
-    const jets=[];
-    for(const side of [-1,1]){
-      const housing=spacePack.clone(true);housing.name='RickDomBoosterHousing';housing.position.set(side*1.22,.37,-1.35);
-      housing.rotation.x=.44;joint.Chest.add(housing);
-      if(zakuArt){
-        const flame=new T.Group();flame.name='RickDomExhaust';flame.userData.combatFx=true;housing.add(flame);
-        const mesh=new T.Mesh(zakuArt.nozzle,zakuArt.flame);mesh.rotation.z=Math.PI;mesh.position.y=-1.61;mesh.userData.combatFx=true;flame.add(mesh);jets.push(flame);
-      }
-    }
-    return jets;
-  }
-  function attachHeatSword(hand){
-    if(!heatSword) {
-      heatSword=new T.Group();heatSword.name='Type D heat sword';
-      const grip=new T.Mesh(new T.CylinderGeometry(.13,.14,1.05,12),new T.MeshStandardMaterial({color:0x4d5255,metalness:.6,roughness:.48}));
-      const guard=new T.Mesh(new T.BoxGeometry(1.0,.18,.26),new T.MeshStandardMaterial({color:0x6a7281,metalness:.65,roughness:.42}));
-      guard.position.y=.48;heatSword.add(grip,guard);
-      const profile=new T.Shape();profile.moveTo(-.20,.5);profile.lineTo(.20,.5);profile.bezierCurveTo(.19,1.9,.08,4.3,-.44,5.22);profile.lineTo(-.72,5.76);profile.bezierCurveTo(-.49,4.16,-.28,2.42,-.20,.5);
-      const burn=new T.Mesh(new T.ExtrudeGeometry(profile,{depth:.11,bevelEnabled:true,bevelSize:.045,bevelThickness:.039,bevelSegments:2,steps:1,curveSegments:12}),new T.MeshStandardMaterial({color:0xdd9e58,emissive:0xda6321,emissiveIntensity:.48,roughness:.43,metalness:.42}));
-      heatSword.add(burn);heatSword.rotation.x=1.1;
-    }
-    const sword=heatSword.clone(true);hand.add(sword);
-    const socket=new T.Object3D();socket.name='SwordContact';socket.position.set(-.47,4.45,.05);sword.add(socket);return socket;
-  }
   function createEnemy(key='zaku',spec={}) {
     const kind=alias[key]||key;
     if(!Object.hasOwn(heights,kind))throw new Error('Unknown mobile suit: '+kind);
@@ -363,10 +330,10 @@ export function createUnits(T) {
         const group=source.clone(true),joint=namedRig(group);
         group.name=kind==='gouf'?'MS-07B Gouf':kind==='dom'?'MS-09 Dom':'MS-09R Rick Dom';
         group.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
-        const meleeSocket=kind==='gouf'?attachHeatSword(joint.MeleeSocket||joint.RHand):(joint.MeleeSocket||joint.LHand);
-        const jets=kind==='rick-dom'?attachRickDomPacks(joint):[];
-        if(kind==='gouf')joint.Muzzle.rotation.x=Math.PI/2;
-        unit={group,muzzle:joint.Muzzle,meleeSocket,update:enemyMotion(joint,kind,jets)};
+        const {meleeSocket,jets=[],animateRod}=equipClassicUnit(T,joint,kind);
+        const motion=enemyMotion(joint,kind,jets);
+        const update=animateRod?(dt,pose)=>{motion(dt,pose);animateRod(dt,pose);}:motion;
+        unit={group,muzzle:joint.Muzzle,meleeSocket,update};
       }else{
         unit=createZaku('green');
         unit.group.userData.fallback=true;
@@ -375,7 +342,9 @@ export function createUnits(T) {
       const built=sculptedCampaignSuit(T,kind);
       applyZeonMarkings(T,built.group,kind);
       if(kind.includes('zgok'))built.muzzle.rotation.x=Math.PI/2;
-      unit={group:built.group,muzzle:built.muzzle,meleeSocket:built.meleeSocket,update:enemyMotion(built.joint,kind,built.jets)};
+      const motion=enemyMotion(built.joint,kind,built.jets);
+      const update=built.animateWeapons?(dt,pose)=>{motion(dt,pose);built.animateWeapons(dt,pose);}:motion;
+      unit={group:built.group,muzzle:built.muzzle,meleeSocket:built.meleeSocket,update};
     }
     unit.kind=kind;unit.height=unit.height||heights[kind];unit.hover=spaceKinds.has(kind)&&kind!=='big-zam';
     Object.assign(unit.group.userData,{kind,height:unit.height,hover:unit.hover});

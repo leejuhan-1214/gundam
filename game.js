@@ -258,11 +258,11 @@ async function start() {
   }
   const input=bindInputs(canvas,{
     canPlay:()=>initialized&&!starting&&phase==='play'&&!paused(),
-    canCapture:()=>initialized&&!starting&&!paused()&&(phase==='play'||phase==='launch'),
+    canCapture:()=>initialized&&!paused()&&(starting||phase==='play'||phase==='launch'),
     gesture,pause:pauseGame,look(){awaitingPilot=false;},
     command(code){
       if(code==='Escape'){if(!document.pointerLockElement)pauseGame();return;}
-      if(code==='Enter'){if(phase==='launch')finishIntro();else if(phase==='down')playEpisode(true);return;}
+      if(code==='Enter'){if(phase==='launch')finishIntro();else if(phase==='down')playEpisode(true);input.capture();return;}
       if(code==='KeyM'){toggleMap();return;}
       if(code==='KeyC'&&phase==='play'&&!paused()){timeFocus.activate();return;}
       if(!initialized||phase!=='play'||paused()||onFoot)return;
@@ -279,14 +279,14 @@ async function start() {
   $('return-record').addEventListener('click',()=>pauseGame(true));
   $('view').addEventListener('click',()=>{view.toggle();syncCamera();});
   $('launch').addEventListener('click',()=>{
-    selected=Number(chapterSelect.value)||1;pauseMenu.close();gesture();playEpisode(false);
+    selected=Number(chapterSelect.value)||1;pauseMenu.close();gesture();playEpisode(false);input.capture();
   });
   $('skip').addEventListener('click',()=>{resumeGame();if(phase==='launch')finishIntro();});
-  $('respawn').addEventListener('click',()=>{gesture();playEpisode(true);});
+  $('respawn').addEventListener('click',()=>{gesture();playEpisode(true);input.capture();});
   $('next-sortie').addEventListener('click',()=>{
     if(!episodeDone)return;
     if(selected===43){pauseGame(true);return;}
-    chapterSelect.value=String(++selected);playEpisode(false);
+    chapterSelect.value=String(++selected);playEpisode(false);input.capture();
   });
   $('sound').addEventListener('click',()=>{
     const muted=sound.toggle();$('sound').setAttribute('aria-pressed',String(muted));$('sound').querySelector('span').textContent=muted?'효과음 꺼짐':'효과음 켜짐';
@@ -407,7 +407,7 @@ async function start() {
     document.querySelector('[data-key="KeyH"]')?.setAttribute('aria-pressed',String(vehicle.hold));
   }
   function simulate(dt){
-    const pressed=input.read();
+    const pressed=input.read(dt);
     if(onFoot){
       const duel=finale.update(dt,pressed.attackPressed,camera);
       const cue=$('duel-cue');cue.hidden=false;cue.dataset.kind=duel.window>0?'opening':'danger';
