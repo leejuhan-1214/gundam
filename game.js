@@ -97,10 +97,11 @@ async function start() {
   const craft=createSupportCraft(THREE);scene.add(craft.marker);actor.add(craft.fighter);
   craft.marker.visible=craft.fighter.visible=false;
   const focus=new THREE.Vector3(),projected=new THREE.Vector3();
+  const lastShot=new THREE.Spherical(),followShot=new THREE.Spherical();
+  const orbitOffset=new THREE.Vector3(),followSight=new THREE.Vector3();
   const objectivePosition=new THREE.Vector3(),velocity=new THREE.Vector3();
   const mobile=()=>stage.clientWidth/stage.clientHeight<.9;
   const frame={actor,camera,reserve,yaw:0,active:false,fighter:false,fighterModel:craft.fighter,aimNdc:new THREE.Vector2()};
-  const reticle=$('crosshair');
   const weapons=['rifle','saber','vulcan'];
   const weaponNames={rifle:'빔 라이플',saber:'빔 사벨',vulcan:'헤드 발칸'};
   const mapDialog=$('map-dialog'),pauseMenu=$('pause-dialog'),chapterSelect=$('chapter-select');
@@ -109,12 +110,16 @@ async function start() {
   let previousBlade='',previousCue='',weapon='rifle',theater=world.id,episodeDone=false;
   let launch,jets,rig,saber,combat,suit,armorMesh,cockpitArms,lastRadio;
   let onFoot=false;
-  const paused=()=>mapDialog.open||pauseMenu.open||document.hidden;
+  const paused=()=>mapDialog.open||pauseMenu.open||stage.dataset.gallery==='true'||document.hidden;
   const chapter=()=>CHAPTERS[selected-1];
   function text(id,value){const el=$(id);if(el.textContent!==String(value??''))el.textContent=value??'';}
+  function playFov(aspect){
+    const cockpitFov=Math.max(70,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(27.5))/aspect)));
+    return THREE.MathUtils.lerp(58,cockpitFov,view.cockpitBlend);
+  }
   function projection(fov){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
-    const angle=fov??(phase==='launch'?(mobile()?52:45):view.mode==='cockpit'?Math.max(70,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(27.5))/(w/h)))):58);
+    const angle=fov??(phase==='launch'?(mobile()?52:45):playFov(w/h));
     if(camera.aspect!==w/h||camera.fov!==angle){
       camera.aspect=w/h;camera.fov=angle;camera.updateProjectionMatrix();
     }
@@ -125,8 +130,8 @@ async function start() {
   }
   new ResizeObserver(()=>{resize();if(mapDialog.open)mapFrame();}).observe(stage);resize();
   function syncCamera(){
-    stage.dataset.camera=view.mode;
-    const internal=phase==='play'&&view.mode==='cockpit';
+    const internal=phase==='play'&&view.cockpitBlend>.88;
+    stage.dataset.camera=internal?'cockpit':'chase';
     if(internal){
       cockpit??=createCockpit(THREE,camera);
       if(!frame.fighter&&armorMesh)cockpitArms??=createCockpitArms(THREE,armorMesh);
@@ -143,6 +148,7 @@ async function start() {
     if(value==='play'&&!paused())canvas.focus({preventScroll:true});
     $('skip').hidden=value!=='launch';
     $('pause-toggle').hidden=value!=='play'&&value!=='launch';
+    $('gallery-toggle').hidden=$('pause-toggle').hidden;
     $('episode-report').hidden=value!=='report';
     if(value!=='play'){$('duel-cue').hidden=true;$('mission-marker').hidden=true;$('objective-toast').hidden=true;}
   }
@@ -209,6 +215,7 @@ async function start() {
       objective:phase==='play'&&!episodeDone?campaign.getState()?.point:null});
   }
   function toggleMap(){
+    if(stage.dataset.gallery==='true')return;
     if(mapDialog.open){mapDialog.close();return;}
     if(!initialized||onFoot||starting)return;
     input.clear();input.releaseMouse();mapDialog.showModal();mapFrame();
@@ -253,10 +260,6 @@ async function start() {
     canPlay:()=>initialized&&!starting&&phase==='play'&&!paused(),
     canCapture:()=>initialized&&!starting&&!paused()&&(phase==='play'||phase==='launch'),
     gesture,pause:pauseGame,look(){awaitingPilot=false;},
-    aim(x,y){
-      frame.aimNdc.set(x,y);
-      reticle.style.left=((x+1)*50)+'%';reticle.style.top=((1-y)*50)+'%';
-    },
     command(code){
       if(code==='Escape'){if(!document.pointerLockElement)pauseGame();return;}
       if(code==='Enter'){if(phase==='launch')finishIntro();else if(phase==='down')playEpisode(true);return;}
@@ -290,6 +293,29 @@ async function start() {
     $('sound').setAttribute('aria-label',muted?'효과음 켜기':'효과음 끄기');
   });
   $('open-map').addEventListener('click',toggleMap);
+  async function showGallery(event){
+    if(stage.dataset.gallery==='true'||starting||!initialized)return;
+    const opener=event.currentTarget;
+    const notice=$('gallery-error');
+    notice.hidden=true;
+    stage.dataset.gallery='true';
+    input.clear();
+    input.releaseMouse();
+    try{
+      const {openModelGallery}=await import('./model-gallery.js');
+      await openModelGallery({opener});
+    }catch(error){
+      console.error(error);
+      if(pauseMenu.open)$('open-gallery').closest('nav').after(notice);
+      else stage.append(notice);
+      notice.hidden=false;
+    }finally{
+      delete stage.dataset.gallery;
+      input.clear();
+      if(!paused()&&(phase==='play'||phase==='launch'))canvas.focus({preventScroll:true});
+    }
+  }
+  document.querySelectorAll('button[data-gallery]').forEach(button=>button.addEventListener('click',showGallery));
   $('close-map').addEventListener('click',()=>mapDialog.close());
   mapDialog.addEventListener('close',()=>{input.clear();if(!paused()&&phase==='play'){canvas.focus({preventScroll:true});input.capture();}});
   const fs=$('fullscreen');if(!document.documentElement.requestFullscreen)fs.hidden=true;
@@ -325,7 +351,26 @@ async function start() {
   function introView(progress){
     const cue=launch.pose(progress);camera.position.copy(cue.camera);
     if(mobile())camera.position.sub(cue.target).multiplyScalar(Math.max(1.20,.73/camera.aspect)).add(cue.target);
-    projection((cue.fov||45)+(mobile()?7:0));camera.lookAt(cue.target);camera.updateMatrixWorld();light();
+    const fov=(cue.fov||45)+(mobile()?7:0);
+    if(progress>.77){
+      // Carry the final exterior shot around the suit into the exact playing camera.
+      // Interpolating the two positions in a straight line would cross the torso.
+      const t=THREE.MathUtils.smootherstep(progress,.77,1);
+      lastShot.setFromVector3(orbitOffset.subVectors(camera.position,cue.target));
+      view.update(0,vehicle,frame.fighter);
+      followShot.setFromVector3(orbitOffset.subVectors(camera.position,cue.target));
+      camera.getWorldDirection(followSight).multiplyScalar(followShot.radius).add(camera.position);
+      const delta=followShot.theta-lastShot.theta;
+      lastShot.theta+=Math.atan2(Math.sin(delta),Math.cos(delta))*t;
+      lastShot.phi=THREE.MathUtils.lerp(lastShot.phi,followShot.phi,t);
+      lastShot.radius=THREE.MathUtils.lerp(lastShot.radius,followShot.radius,t);
+      camera.position.setFromSpherical(lastShot).add(cue.target);
+      camera.lookAt(orbitOffset.lerpVectors(cue.target,followSight,t));
+      projection(THREE.MathUtils.lerp(fov,playFov(camera.aspect),t));
+    }else{
+      projection(fov);camera.lookAt(cue.target);
+    }
+    camera.updateMatrixWorld();light();
   }
   function hud(now,stats){
     const hp=Math.max(0,Math.round(stats.hp)),energy=Math.round(vehicle.energy),s=saber.state;
@@ -373,10 +418,13 @@ async function start() {
       if(duel.done){cue.hidden=true;campaign.update(dt,{active:true,duelComplete:true});}
       return combat.getHud();
     }
-    pressed.fighter=frame.fighter;view.steer(dt,pressed,vehicle,frame.aimNdc,input.freeCursor,input.captured);drive.step(dt,pressed);frame.yaw=vehicle.yaw;
+    pressed.fighter=frame.fighter;view.steer(dt,pressed,vehicle,input.mouseLook);drive.step(dt,pressed);frame.yaw=vehicle.yaw;
     if(frame.fighter){craft.fighter.rotation.z=THREE.MathUtils.damp(craft.fighter.rotation.z,-vehicle.turn*.48+vehicle.lateral*.17,5,dt);
       craft.fighter.rotation.x=THREE.MathUtils.damp(craft.fighter.rotation.x,-vehicle.vy*.012,5,dt);}
-    view.update(dt,vehicle,frame.fighter);light();
+    const previousBlend=view.cockpitBlend;
+    view.update(dt,vehicle,frame.fighter);
+    if(view.cockpitBlend!==previousBlend)syncCamera();
+    light();
     frame.aimPoint=combat.aim(frame);
     const interacting=pressed.interactPressed&&orderNow?.action?.input==='interact'
       &&craft.canInteractStory(actor.position,camera,frame.aimNdc,frame.aimPoint);
@@ -442,7 +490,7 @@ async function start() {
       if(objectiveTTL>0){objectiveTTL=Math.max(0,objectiveTTL-dt);if(!objectiveTTL)$('objective-toast').hidden=true;}
     }
     if(radioTTL>0){radioTTL=Math.max(0,radioTTL-dt);if(!radioTTL)$('radio').hidden=true;}
-    cockpit?.update(phase==='play'&&view.mode==='cockpit',vehicle,{hp:combat.getHud().hp,fighter:frame.fighter});
+    cockpit?.update(phase==='play'&&stage.dataset.camera==='cockpit',vehicle,{hp:combat.getHud().hp,fighter:frame.fighter});
     if(onFoot&&phase==='play')finale.render(renderer);else renderer.render(scene,camera);
     $('loading').hidden=true;
   });
