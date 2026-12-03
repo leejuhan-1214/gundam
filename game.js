@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import {createTheater} from './theaters.js';
 import {CHAPTERS,SPEAKERS,createCampaign} from './campaign.js';
+import {ASSAULT_CHAPTERS} from './assault-campaign.js';
+import {drawAssaultRadar} from './assault-radar.js';
 import {createView} from './view.js';
 import {createTimeFocus} from './time-focus.js';
 import {createWeaponReserve} from './weapon-reserve.js';
@@ -57,13 +59,25 @@ function studioEnvironment(renderer) {
 }
 
 async function start() {
-  const campaign=createCampaign({onStage:activateStage,onComplete:completeEpisode});
-  const checkpoint=campaign.getSave();
-  let selected=checkpoint.chapterComplete?Math.min(43,checkpoint.chapterId+1):checkpoint.chapterId;
+  const modes={assault:ASSAULT_CHAPTERS,story:CHAPTERS};
+  const campaigns={};
+  for(const key of Object.keys(modes)){
+    campaigns[key]=createCampaign({mode:key,onStage:activateStage,onComplete:completeEpisode});
+  }
+  const preference='gundam.side3.play-mode';
+  let mode='assault';
+  try{if(localStorage.getItem(preference)==='story')mode='story';}catch{}
+  let campaign=campaigns[mode],menuMode=mode;
+  function savedSelection(key){
+    const save=campaigns[key].getSave();
+    return Math.min(modes[key].length,save.chapterId+(save.chapterComplete?1:0));
+  }
+  let selected=savedSelection(mode);
+  const chapter=()=>modes[mode][selected-1];
   const loader=new GLTFLoader();
   const rosterKinds=ep=>new Set(ep.stages.flatMap(order=>(order.roster||[]).map(unit=>unit.kind)));
   const episodeAssets=ep=>preloadZaku(THREE,loader,rosterKinds(ep));
-  const startingAssets=Promise.all([loader.loadAsync('./assets/gundam.glb'),episodeAssets(CHAPTERS[selected-1])]);
+  const startingAssets=Promise.all([loader.loadAsync('./assets/gundam.glb'),episodeAssets(chapter())]);
   const coarse=window.matchMedia('(pointer:coarse)').matches;
   const renderer=new THREE.WebGLRenderer({canvas,antialias:!coarse,powerPreference:'high-performance'});
   renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -83,7 +97,7 @@ async function start() {
   scene.add(sun,sun.target);
   const fill=new THREE.DirectionalLight(0xc1ddff,.85);fill.position.set(45,29,-58);scene.add(fill);
   const sound=createSound();
-  const world=createTheater(THREE,scene,CHAPTERS[selected-1].theater);
+  const world=createTheater(THREE,scene,chapter().theater);
   const actor=new THREE.Group();scene.add(actor);
   const camera=new THREE.PerspectiveCamera(55,1,.22,3700);
   scene.add(camera);
@@ -113,10 +127,10 @@ async function start() {
   let phase='ready',initialized=false,introTime=0,shotAim=0,lastHud=-1000,radioTTL=0,objectiveTTL=0;
   let awaitingPilot=true,audioStarted=false,starting=false,orderNow=null,serviceNotice=0;
   let previousBlade='',previousCue='',weapon='rifle',theater=world.id,episodeDone=false;
+  let sectorNotice=0;
   let launch,jets,rig,saber,combat,suit,armorMesh,cockpitArms,lastRadio;
   let onFoot=false;
   const paused=()=>mapDialog.open||pauseMenu.open||stage.dataset.gallery==='true'||document.hidden;
-  const chapter=()=>CHAPTERS[selected-1];
   function text(id,value){const el=$(id);if(el.textContent!==String(value??''))el.textContent=value??'';}
   function playFov(aspect){
     const cockpitFov=Math.max(70,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(27.5))/aspect)));
@@ -155,6 +169,7 @@ async function start() {
     $('pause-toggle').hidden=value!=='play'&&value!=='launch';
     $('gallery-toggle').hidden=$('pause-toggle').hidden;
     $('episode-report').hidden=value!=='report';
+    $('assault-hud').hidden=value!=='play'||mode!=='assault';
     if(value!=='play'){$('duel-cue').hidden=true;$('mission-marker').hidden=true;$('objective-toast').hidden=true;}
   }
   function light(){
@@ -178,21 +193,46 @@ async function start() {
     text('weapon-name',frame.fighter?'코어 파이터 기관포':weaponNames[id]);
   }
   function refreshSelection(){
-    const ep=CHAPTERS[Number(chapterSelect.value)-1]||chapter();
-    text('briefing',ep.briefing);text('launch-label',ep.id===selected?'이 화 다시 시작':'선택한 화 시작');
+    const ep=modes[menuMode][Number(chapterSelect.value)-1];
+    if(!ep)return;
+    const resume=menuMode!==mode && campaigns[menuMode].getSave();
+    const atSaved=resume?.hasProgress&&resume.chapterId===ep.id;
+    const continuing=atSaved&&!resume.chapterComplete;
+    const current=menuMode===mode&&ep.id===selected;
+    const noun=menuMode==='assault'?'작전':'에피소드';
+    text('briefing',ep.briefing);
+    const record=atSaved&&resume.chapterComplete&&menuMode==='assault'&&ep.id===modes.assault.length;
+    text('launch-label',record?'승리 기록 보기':continuing?noun+' 이어하기':current?noun+' 다시 시작':noun+' 시작');
+  }
+  function selectMenuMode(key){
+    menuMode=key;
+    for(const name of Object.keys(modes))$('mode-'+name).setAttribute('aria-pressed',String(name===key));
+    text('chapter-label',key==='assault'?'작전':'에피소드');
+    const options=modes[key].map(ep=>new Option(ep.id+(key==='assault'?'작전':'화')+' · '+ep.title,String(ep.id)));
+    chapterSelect.replaceChildren(...options);
+    chapterSelect.value=String(key===mode?selected:savedSelection(key));
+    refreshSelection();
   }
   function showObjective(order){
     text('objective',order.text);text('pause-objective',order.text);
     objectiveTTL=6;$('objective-toast').hidden=phase!=='play';
   }
-  function activateStage({chapter:ep,stage:order,index}){
+  function activateStage({chapter:ep,stage:order,index,chapterChanged,resumed}){
     orderNow=order;selectWorld(ep.theater);
-    combat.setEncounter({roster:order.roster||[],episode:ep.id});
+    const assault=mode==='assault';
+    if(assault&&index>0&&!chapterChanged&&!resumed){
+      combat.repair(18);
+      reserve.resupply();
+      sectorNotice=2.8;
+      sound.play(order.boss?'boss':'sector');
+    }
+    combat.setEncounter({roster:order.roster||[],episode:ep.storyId??ep.id,assault,boss:!!order.boss,
+      origin:actor.position,heading:vehicle.yaw});
     onFoot=order.type==='duel';stage.dataset.footDuel=String(onFoot);
     if(onFoot){input.clear();finale??=createFinaleDuel(THREE,scene);finale.start();}else finale?.clear();
     frame.fighter=order.vehicle==='core-fighter';
     suit.visible=!frame.fighter;arm(frame.fighter?'vulcan':weapon);
-    syncCamera();craft.setObjective(order,world);storyShips.set(ep,order,index);allies?.set(order.allies||[]);
+    syncCamera();craft.setObjective(order,world);storyShips.set(ep.storyId??ep.id,order,index);allies?.set(order.allies||[]);
     if(frame.fighter){actor.position.y=Math.max(actor.position.y,world.heightAt(actor.position.x,actor.position.z)+3.5);}
     if(order.point){
       const {x,z}=order.point;
@@ -200,17 +240,21 @@ async function start() {
       else objectivePosition.set(x,(world.navigationSurfaceAt?.(x,z)??world.heightAt(x,z))+Math.max(5.2,order.minAltitude||0),z);
     }
     showObjective(order);text('objective-progress','');
-    if(phase==='play')radio(order.radio);
+    if(phase==='play')radio(order.radio,assault?3.8:5.4);
     else lastRadio=order.radio;
   }
   function completeEpisode(){
     episodeDone=true;storyShips.clear();allies?.set([]);craft.marker.visible=false;$('mission-marker').hidden=true;
     const ep=chapter();text('objective-progress','');
     setPhase('report');input.clear();$('radio').hidden=true;
-    $('episode-frame').src='./assets/episodes/'+String(ep.id).padStart(2,'0')+'.webp';
-    $('episode-frame').alt='기동전사 건담 TV판 제'+ep.id+'화의 한 장면';
-    text('report-number','제'+ep.id+'화 · 작전 기록');text('report-title',ep.title);text('report-text',ep.ending||ep.debrief);
-    $('next-sortie').hidden=false;text('next-sortie',ep.id===43?'작전 기록으로':'다음 화 시작');
+    const tv=ep.storyId??ep.id,assault=mode==='assault',last=selected===modes[mode].length;
+    $('episode-frame').src='./assets/episodes/'+String(tv).padStart(2,'0')+'.webp';
+    $('episode-frame').alt='기동전사 건담 TV판 제'+tv+'화의 한 장면';
+    $('episode-report').dataset.result=assault&&last?'victory':'clear';
+    text('report-number',assault?'작전 '+ep.id+' 완료 · '+campaign.getState().sortieKills+'기 격추':'제'+ep.id+'화 · 작전 기록');
+    text('report-title',assault&&last?'최종 승리 · '+ep.title:ep.title);
+    text('report-text',ep.ending||ep.debrief);
+    $('next-sortie').hidden=false;text('next-sortie',last?'작전 기록으로':assault?'다음 전역 출격':'다음 화 시작');
     $('next-sortie').focus({preventScroll:true});
   }
   function mapFrame(){
@@ -233,28 +277,30 @@ async function start() {
     awaitingPilot=false;
     if(!audioStarted){audioStarted=true;sound.wake();}
   }
-  async function begin(resume=true){
+  async function begin(resume=true,retrying=false){
     if(!initialized||starting)return;
     starting=true;input.clear();
     try{
       await Promise.all([episodeAssets(chapter()),loadWingmen(chapter())]);
       previousBlade=previousCue='';episodeDone=false;shotAim=0;introTime=0;lastHud=-1000;
-      reserve.resupply();serviceNotice=0;timeFocus.reset();sound.setTimeScale(1);stage.style.setProperty('--focus','0');
+      reserve.resupply();serviceNotice=sectorNotice=0;timeFocus.reset();sound.setTimeScale(1);stage.style.setProperty('--focus','0');
       maps?.clearWaypoint();$('next-sortie').hidden=true;$('radio').hidden=true;radioTTL=0;
       frame.fighter=false;suit.visible=true;selectWorld(chapter().theater);saber.reset();weapon='rifle';
       launch.clear();drive.reset();view.reset();combat.reset([]);
-      const save=campaign.getSave(),continueStage=resume&&save.chapterId===selected&&!save.chapterComplete;
-      const useIntro=selected===1&&(!continueStage||save.stageIndex===0)&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const save=campaign.getSave();
+      const finalRecord=mode==='assault'&&selected===modes.assault.length&&save.chapterComplete;
+      const continueStage=resume&&save.chapterId===selected&&(!save.chapterComplete||finalRecord);
+      const useIntro=!retrying&&selected===1&&(!continueStage||save.stageIndex===0)&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       setPhase(useIntro?'launch':'play');campaign.start(selected,{resume:continueStage});
-      text('episode-label','제'+selected+'화 · '+chapter().title);
+      text('episode-label',(mode==='assault'?'작전 '+selected:'제'+selected+'화')+' · '+chapter().title);
       if(useIntro){sound.play('startup');introView(0);}
       else {view.update(0,vehicle,frame.fighter);light();}
     }finally{starting=false;}
   }
-  function playEpisode(resume){begin(resume).catch(err=>{console.error(err);showError('작전을 불러오지 못했습니다.');});}
+  function playEpisode(resume,retrying=false){begin(resume,retrying).catch(err=>{console.error(err);showError('작전을 불러오지 못했습니다.');});}
   function pauseGame(showOperations=false){
     if(!initialized||paused()||starting)return;
-    input.clear();input.releaseMouse();chapterSelect.value=String(selected);refreshSelection();
+    input.clear();input.releaseMouse();selectMenuMode(mode);
     $('operations').open=showOperations;pauseMenu.showModal();$('resume').focus();
   }
   function resumeGame(){
@@ -267,7 +313,7 @@ async function start() {
     gesture,pause:pauseGame,look(){awaitingPilot=false;},
     command(code){
       if(code==='Escape'){if(!document.pointerLockElement)pauseGame();return;}
-      if(code==='Enter'){if(phase==='launch')finishIntro();else if(phase==='down')playEpisode(true);input.capture();return;}
+      if(code==='Enter'){if(phase==='launch')finishIntro();else if(phase==='down')playEpisode(true,true);input.capture();return;}
       if(code==='KeyM'){toggleMap();return;}
       if(code==='KeyC'&&phase==='play'&&!paused()){timeFocus.activate();return;}
       if(!initialized||phase!=='play'||paused()||onFoot)return;
@@ -283,15 +329,20 @@ async function start() {
   $('resume').addEventListener('click',resumeGame);
   $('return-record').addEventListener('click',()=>pauseGame(true));
   $('view').addEventListener('click',()=>{view.toggle();syncCamera();});
+  for(const key of Object.keys(modes))$('mode-'+key).addEventListener('click',()=>selectMenuMode(key));
   $('launch').addEventListener('click',()=>{
-    selected=Number(chapterSelect.value)||1;pauseMenu.close();gesture();playEpisode(false);input.capture();
+    if(starting)return;
+    const switching=mode!==menuMode;
+    mode=menuMode;campaign=campaigns[mode];
+    try{localStorage.setItem(preference,mode);}catch{}
+    selected=Number(chapterSelect.value)||1;pauseMenu.close();gesture();playEpisode(switching);input.capture();
   });
   $('skip').addEventListener('click',()=>{resumeGame();if(phase==='launch')finishIntro();});
-  $('respawn').addEventListener('click',()=>{gesture();playEpisode(true);input.capture();});
+  $('respawn').addEventListener('click',()=>{gesture();playEpisode(true,true);input.capture();});
   $('next-sortie').addEventListener('click',()=>{
-    if(!episodeDone)return;
-    if(selected===43){pauseGame(true);return;}
-    chapterSelect.value=String(++selected);playEpisode(false);input.capture();
+    if(!episodeDone||starting)return;
+    if(selected===modes[mode].length){pauseGame(true);return;}
+    selected++;playEpisode(false);input.capture();
   });
   $('sound').addEventListener('click',()=>{
     const muted=sound.toggle();$('sound').setAttribute('aria-pressed',String(muted));$('sound').querySelector('span').textContent=muted?'효과음 꺼짐':'효과음 켜짐';
@@ -350,8 +401,7 @@ async function start() {
   rig=createPilot(THREE,suit);launch=createLaunch(THREE,actor,suit);jets=createThrusters(THREE,actor,suit);
   saber=createSaber(THREE,actor,suit,reserve);frame.saber=saber;
   const weaponAim=createWeaponAim(THREE,actor,suit);
-  for(const ep of CHAPTERS){const option=document.createElement('option');option.value=String(ep.id);option.textContent=ep.id+'화 · '+ep.title;chapterSelect.append(option);}
-  chapterSelect.value=String(selected);chapterSelect.addEventListener('change',refreshSelection);
+  selectMenuMode(mode);chapterSelect.addEventListener('change',refreshSelection);
   initialized=true;refreshSelection();await begin(true);
   function introView(progress){
     const cue=launch.pose(progress);camera.position.copy(cue.camera);
@@ -382,7 +432,7 @@ async function start() {
     text('hp',hp);text('energy',energy);
     text('weapon-stock',reserve.readout(frame.fighter?'fighter':weapon));
     const servicing=reserve.state.serviceProgress;
-    text('battle-note',episodeDone?'':servicing>0?'보급 '+Math.round(servicing*100)+'%':serviceNotice>0?'보급 완료':stats.message||'');
+    text('battle-note',episodeDone?'':servicing>0?'보급 '+Math.round(servicing*100)+'%':serviceNotice>0?'보급 완료':stats.message||(sectorNotice>0?'거점 확보 · 장갑 수리 및 탄약 보급':''));
     text('weapon-state',s.chainOpen?'연계':s.combo?s.combo+'연격':'');
     const panel=$('duel-cue'),signal=stats.cue||(s.chainOpen?'연계':'');
     panel.hidden=!signal||episodeDone;panel.dataset.kind=stats.cueKind||(s.chainOpen?'opening':'');
@@ -392,8 +442,20 @@ async function start() {
     const lock=$('lock-on');lock.hidden=!stats.targetScreen||!stats.targetName||episodeDone;
     if(!lock.hidden){lock.style.left=stats.targetScreen.x*100+'%';lock.style.top=stats.targetScreen.y*100+'%';}
     const cs=campaign.getState();
+    let contact=null;
+    if(mode==='assault'&&!episodeDone){
+      const blips=combat.getBlips();
+      text('assault-sector',cs.stage.sector||cs.chapter.location);
+      text('assault-count',(cs.stage.boss?'보스전':'거점 '+cs.stageNumber+'/'+(cs.stageCount-1))+' · 교전 '+blips.length+' · 격추 '+cs.sortieKills);
+      const boss=stats.boss;
+      $('assault-boss').hidden=!boss;
+      if(boss){text('assault-boss-name',boss.name);$('assault-boss-fill').value=100*boss.hp/boss.maxHp;}
+      drawAssaultRadar($('assault-radar'),actor.position,vehicle.yaw,blips);
+      contact=blips.find(e=>e.boss)||blips.find(e=>e.captain);
+      if(contact)objectivePosition.set(contact.x,contact.y+contact.height+2,contact.z);
+    }
     if(!episodeDone&&!$('objective-toast').hidden)text('objective-progress',cs.progressText||'');
-    const m=$('mission-marker');m.hidden=!cs.point||episodeDone;
+    const m=$('mission-marker');m.hidden=(!cs.point&&!contact)||episodeDone;
     if(!m.hidden){
       projected.copy(objectivePosition).project(camera);
       const off=projected.z< -1||projected.z>1||Math.abs(projected.x)>.90||Math.abs(projected.y)>.83;
@@ -407,7 +469,7 @@ async function start() {
       m.querySelector('span').textContent=off?'▴':'◇';
       m.querySelector('span').style.transform=off?'rotate('+Math.atan2(dx*camera.aspect,dy)+'rad)':'';
       m.style.left=(dx*.5+.5)*100+'%';m.style.top=(.5-dy*.5)*100+'%';
-      m.querySelector('small').textContent=Math.round(actor.position.distanceTo(objectivePosition))+' m';
+      m.querySelector('small').textContent=(contact?(contact.boss?'보스 · ':'지휘기 · '):'')+Math.round(actor.position.distanceTo(objectivePosition))+' m';
     }
     document.querySelector('[data-key="KeyH"]')?.setAttribute('aria-pressed',String(vehicle.hold));
   }
@@ -444,6 +506,7 @@ async function start() {
       atSupply=atOrigin||atCarrier;
     }
     serviceNotice=Math.max(0,serviceNotice-dt);
+    sectorNotice=Math.max(0,sectorNotice-dt);
     if(reserve.service(dt,{requested:servicing,eligible:atSupply}))serviceNotice=1.7;
     if(pressed.attackPressed&&!frame.fighter&&(weapon==='saber'?reserve.chooseHilt()===-1:reserve.state[weapon]===0))sound.play('empty');
     if(weapon==='saber'&&pressed.attackPressed)combat.playerFire('saber',frame);
@@ -460,7 +523,8 @@ async function start() {
     previousBlade=saber.state.stage;
     jets.update(dt,{power:frame.fighter?0:vehicle.power,vertical:clamp(vehicle.vy/34,-1,1),speed:clamp(vehicle.speed/88,0,1),forward:vehicle.forward,airborne:vehicle.airborne&&!frame.fighter});
     storyShips.update(dt);
-    frame.airborne=vehicle.airborne;allies?.update(dt,frame,combat.getBlips());
+    frame.airborne=vehicle.airborne;frame.deploymentGrace=mode==='assault'&&awaitingPilot;
+    allies?.update(dt,frame,combat.getBlips());
     combat.update(dt,frame);
     const stats=combat.getHud();
     if(stats.cueKind==='opening'&&previousCue!=='opening')sound.play('opening');previousCue=stats.cueKind;
@@ -475,12 +539,12 @@ async function start() {
     if(document.hidden||paused()||starting)return;
     const dt=Math.min(.08,realDt);
     if(phase==='launch'){
-      const old=introTime;introTime+=dt;
+      const old=introTime;introTime+=dt*(mode==='assault'?3.5:1);
       if(old<5.55&&introTime>=5.55)sound.play('contact');
       if(old<3.8&&introTime>=3.8)radio({speaker:'amuro',text:'메인 카메라가 켜졌어. 움직일 수 있어!'},3.8);
       const t=Math.min(introTime/8.4,1);introView(t);if(t===1)finishIntro();
     }else if(phase==='play'){
-      const scaled=timeFocus.step(realDt,awaitingPilot);
+      const scaled=timeFocus.step(realDt,awaitingPilot&&mode!=='assault');
       sound.setTimeScale(timeFocus.state.scale);
       const simDt=realDt>0?dt*scaled/realDt:0;
       const stats=simDt>0?simulate(simDt):combat.getHud();

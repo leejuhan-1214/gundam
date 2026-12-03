@@ -47,3 +47,61 @@
  #stage[data-phase=play] #radio{bottom:calc(max(10px,env(safe-area-inset-bottom)) + var(--touch) + var(--touch) + var(--touch) + 61px);max-width:min(520px,calc(100% - 28px))}
 }
 @media(max-height:520px){#radio{bottom:8px;max-width:47%;gap:7px;padding:4px 8px 4px 4px}.radio-face{width:29px;height:34px}#speaker{font-size:9px}#dialogue{font-size:11px}.report-copy{padding:13px}.report-copy h2{font-size:21px}}
+
+.stage-orders{display:contents}
+.stage-orders:has(#assault-hud:not([hidden])){
+  position:absolute;z-index:2;left:max(var(--edge),env(safe-area-inset-left));top:max(var(--edge),env(safe-area-inset-top));
+  display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:min(318px,calc(50% - 32px));pointer-events:none
+}
+#stage[data-phase=play] #assault-hud{display:grid}
+#assault-hud{--radar-size:clamp(86px,7.2vw,96px);position:static;grid-template-columns:var(--radar-size) minmax(0,1fr);align-items:center;gap:7px;width:100%;line-height:1.25;font-variant-numeric:tabular-nums}
+#assault-radar{display:block;width:var(--radar-size);height:var(--radar-size);border:1px solid #adc8c366;border-radius:50%;box-shadow:0 2px 12px #0811183b;background:#13232bdf}
+.assault-readout{display:grid;gap:7px;min-width:0;padding:8px 11px;border-left:2px solid #a8d4c9;border-radius:1px 5px 5px 1px;background:linear-gradient(105deg,#112029f0,#14222bdc 74%,#16232bca);color:#f3f5ee;box-shadow:0 2px 12px #0811183b}
+.assault-heading{display:flex;align-items:center;gap:8px;min-width:0}
+.assault-heading .glyph{width:17px;height:17px;color:#b4dbcc;flex:none}
+.assault-heading>div{min-width:0}
+#assault-sector,#assault-count{display:block;overflow-wrap:anywhere;word-break:keep-all}
+#assault-sector{font-size:clamp(13px,1.12vw,16px);font-weight:730;letter-spacing:-.035em}
+#assault-count{margin-top:3px;color:#c2d2cf;font-size:11px}
+#assault-count:empty{display:none}
+#assault-boss{padding-top:6px;border-top:1px solid #b9c7c52f}
+.assault-boss-heading{display:flex;align-items:baseline;gap:7px;line-height:1.2}
+.assault-boss-heading>span{flex:none;color:#ffbc91;font-size:10px;font-weight:650}
+#assault-boss-name{min-width:0;font-size:12px;overflow-wrap:anywhere;word-break:keep-all;font-weight:650}
+#assault-boss-fill{display:block;appearance:none;width:100%;height:4px;margin:5px 0 0;border:0;border-radius:2px;overflow:hidden;background:#5d5150;color:#f1a57a;accent-color:#f1a57a}
+#assault-boss-fill::-webkit-progress-bar{background:#5d5150}
+#assault-boss-fill::-webkit-progress-value{background:linear-gradient(90deg,#d88969,#ffd7a2);border-radius:2px}
+#assault-boss-fill::-moz-progress-bar{background:linear-gradient(90deg,#d88969,#ffd7a2);border-radius:2px}
+.stage-orders:has(#assault-hud:not([hidden])) :is(#objective-toast,.combat-news){position:static;transform:none;max-width:100%}
+.stage-orders:has(#assault-hud:not([hidden])) .combat-news{justify-content:flex-start}
+.stage-orders:has(#assault-hud:not([hidden])) #battle-note{text-align:start}
+#operations{margin:17px 0 0}
+.operation-modes{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 0 13px;padding:3px;border:1px solid var(--line);border-radius:7px;background:#101c22}
+.operation-modes button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:39px;padding:4px 7px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:13px;color:#b7c7c7;font-weight:640}
+.operation-modes button:hover{background:#26373c;color:var(--text)}
+.operation-modes button[aria-pressed=true]{border-color:#a6c7be88;background:#2b4346;color:#e8f3eb}
+.operation-modes .glyph{width:16px;height:16px}
+.operation-modes small{margin-left:3px;font-size:10px;font-weight:500;color:#bcc9c5;white-space:nowrap}
+#episode-report[data-result=victory]{border-color:#d7b27f99;border-top:3px solid var(--gold);background:linear-gradient(135deg,#243a3d,#15232a 68%)}
+#episode-report[data-result=victory] #report-number{color:#f2cb8d;font-weight:700}
+#episode-report[data-result=victory] #report-title{word-break:keep-all;overflow-wrap:anywhere}
+#episode-report[data-result=victory] #report-text{white-space:pre-line}
+@media(max-width:620px){
+  .stage-orders:has(#assault-hud:not([hidden])){width:min(235px,calc(100% - 158px - max(var(--edge),env(safe-area-inset-left)) - max(var(--edge),env(safe-area-inset-right))))}
+  #assault-hud{--radar-size:60px;gap:5px}
+  .assault-readout{padding:6px;gap:5px}
+  .assault-heading{gap:6px}.assault-heading .glyph{width:15px;height:15px}
+  #assault-count{font-size:10px}
+}
+@media(max-height:520px){
+  .stage-orders:has(#assault-hud:not([hidden])){width:min(245px,calc(50% - 30px));gap:3px}
+  #assault-hud{--radar-size:60px;gap:5px}
+  .assault-readout{padding:5px 7px;gap:4px}
+  #assault-boss{padding-top:4px}#assault-count{margin-top:1px}
+}
+
+@media(max-width:380px) and (min-height:521px){
+  .stage-orders:has(#assault-hud:not([hidden])){top:calc(max(var(--edge),env(safe-area-inset-top)) + 49px);width:calc(100% - max(var(--edge),env(safe-area-inset-left)) - max(var(--edge),env(safe-area-inset-right)))}
+}
+#episode-report[data-result=victory]:has(#episode-frame:is([hidden],:not([src]),[src=""])){width:min(440px,calc(100% - 30px));grid-template-columns:1fr}
+#episode-report[data-result=victory] #episode-frame:is(:not([src]),[src=""]){display:none}

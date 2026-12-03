@@ -38,6 +38,8 @@ export function createSound() {
       case 'vulcan':voice('noise',1700,360,.055,.31);break;
       case 'rifle':voice('sawtooth',930,106,.16,.15);voice('noise',1400,200,.11,.22);break;
       case 'opening':voice('sine',615,615,.09,.18);voice('sine',905,905,.13,.16,.10);break;
+      case 'sector':voice('triangle',392,523,.13,.15);voice('sine',659,784,.18,.16,.12);break;
+      case 'boss':voice('sawtooth',170,112,.22,.10);voice('triangle',240,150,.34,.18,.24);break;
     }
   }
   return {wake,play,setTimeScale(value){timeScale=value;},toggle(){muted=!muted;if(bus)bus.gain.value=muted?0:.32;if(!muted)wake();return muted;}};

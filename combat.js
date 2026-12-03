@@ -34,7 +34,11 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
   const suitNames={zaku:'MS-06F 자쿠 II','char-zaku':'샤아 전용 자쿠 II',gouf:'MS-07B 구프',dom:'MS-09 돔',
     'rick-dom':'MS-09R 릭 돔',zgok:'MSM-07 즈고크','char-zgok':'샤아 전용 즈고크',gelgoog:'MS-14A 겔구그',
     'char-gelgoog':'샤아 전용 겔구그','big-zam':'MA-08 빅 잠','brau-bro':'MAN-03 브라우 브로',adzam:'MAX-03 앗잠',grabro:'MAM-07 그라브로',bigro:'MA-05 비그로',zakrello:'MA-04X 자쿠레로',gyan:'YMS-15 걍',elmeth:'MAN-08 엘메스',zeong:'MSN-02 지옹'};
-  const enemies = [];
+  const enemies = [], pending=[];
+  const approachOrigin=v(),spawnEye=v(),spawnTarget=v();
+  let assault=false,showdown=false,markedBoss=null,reinforceAt=Infinity,approachYaw=0,domLine=false;
+  let sweepAttack=null,sweepHits=0;
+  const deploymentLimit=5;
   const rounds = [];
   const effects = [];
   const unitY = v(0, 1, 0);
@@ -87,68 +91,115 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     messageUntil = time + seconds;
   }
 
-  function changeEncounter(configuration, repair) {
-    clearTransient();storyHit=null;storyStroke=null;
+  function recycle(e){
+    detach(e.unit.group);detach(e.chargeGlow);glowPool.push(e.chargeGlow);
+    if(!unitPool.has(e.kind))unitPool.set(e.kind,[]);
+    unitPool.get(e.kind).push(e.unit);
+  }
+  function repair(amount){
+    if(health<=0||!Number.isFinite(amount)||amount<=0)return 0;
+    const previous=health;health=Math.min(100,health+amount);return health-previous;
+  }
+  function changeEncounter(configuration,repair){
+    clearTransient();storyHit=null;storyStroke=null;sweepAttack=null;sweepHits=0;pending.length=0;reinforceAt=Infinity;markedBoss=null;
     hullEpoch++;aimEpoch=-1;aimRange=-1;explicitAim=false;
-    for(const e of enemies) {
-      detach(e.unit.group);detach(e.chargeGlow);glowPool.push(e.chargeGlow);
-      if(!unitPool.has(e.kind))unitPool.set(e.kind,[]);
-      unitPool.get(e.kind).push(e.unit);
-    }
+    for(const e of enemies)recycle(e);
     enemies.length=0;
     if(configuration!==undefined){
       wave=Array.isArray(configuration)?configuration:(configuration?.enemies||configuration?.roster||[]);
       encounterName=configuration?.name||configuration?.title||'';
       experience=clamp(((Number(configuration?.episode)||1)-1)/42,0,1);
+      assault=configuration?.assault===true;
+      showdown=assault&&(configuration.boss===true||wave.some(entry=>entry?.boss===true));
     }
-    const player=lastFrame?.actor?.position;
-    const bearing=lastFrame?.yaw || 0, sn=Math.sin(bearing), cs=Math.cos(bearing);
+    const origin=configuration?.origin||lastFrame?.actor?.position;
+    approachOrigin.set(origin?.x||0,origin?.y||0,origin?.z||0);
+    approachYaw=Number.isFinite(configuration?.heading)?configuration.heading:lastFrame?.yaw||0;
     time=0;kills=0;withdrawn=0;nextVolley=0;positionSampled=false;playerVelocity.set(0,0,0);if(repair)health=100;
     locked=null;lockScreen=null;lastPlayerShot=rifleTime=vulcanTime=hitTime=damageTime=-9;
     lastFrame=null;message='';messageUntil=0;
-    const domLine=wave.length>1&&wave.every(spec=>spec.kind==='dom'&&spec.ace);
-    for(const [index,entry] of wave.entries()){
-      const spec=typeof entry==='string'?{kind:entry}:entry;
-      const kind=spec.kind || (spec.commander?'commander':'zaku');
-      const ace=spec.ace ?? (kind.startsWith('char-')||['zeong','elmeth','gyan','big-zam','brau-bro','adzam','grabro','bigro','zakrello'].includes(kind));
-      const commander=!!(spec.commander || ace || kind==='commander');
-      const unit=unitPool.get(kind)?.pop() || (units.createEnemy ? units.createEnemy(kind,spec) : units.createZaku(commander?'commander':'green'));
-      const height=Number(unit.height||unit.group.userData.height)||17.5;
-      const hitRadius=unit.group.userData.hitRadius||Math.max(3.5,height*.235);
-      const hullRadius=clamp(height*.14,2.4,8.5);
-      const p=unit.group.position;
-      // Stage encounters join within sight of the current flight path, including after travelling to an objective.
-      const lanes=[0,-24,35,-52,61,10];
-      const lateral=domLine?[0,-2.8,2.8][index%3]:lanes[index%lanes.length];
-      const forward=domLine?61+index*16:72+(index%5)*10;
-      let x=Number.isFinite(spec.x)?spec.x:(player?.x||0)+cs*lateral+sn*forward;
-      let z=Number.isFinite(spec.z)?spec.z:(player?.z||0)-sn*lateral+cs*forward;
-      const limit=(world.bounds||610)-3;x=clamp(x,-limit,limit);z=clamp(z,-limit,limit);
-      const canSpawn=(px,pz)=>!obstructed(px,ground(px,pz)+.1,pz,hullRadius,height*.88) &&
-        enemies.every(other=>Math.hypot(other.home.x-px,other.home.z-pz)>other.hullRadius+hullRadius+2);
-      if(!canSpawn(x,z)){
-        const initialX=x,initialZ=z;
-        outer:for(let r=4;r<=100;r+=5)for(let j=0;j<24;j++){
-          const tx=initialX+Math.sin(j*Math.PI/12)*r,tz=initialZ+Math.cos(j*Math.PI/12)*r;
-          if(canSpawn(tx,tz)){x=tx;z=tz;break outer;}
-        }
-      }
-      unit.group.visible=true;p.set(x,ground(x,z),z);
-      unit.group.rotation.set(0,Math.atan2((player?.x||0)-x,(player?.z||0)-z),0);layer.add(unit.group);
-      const chargeGlow=glowPool.pop()||new THREE.Mesh(sphere,glow.ember);
-      chargeGlow.material=ace?glow.ace:glow.ember;chargeGlow.visible=false;layer.add(chargeGlow);
-      const maxHp=Number.isFinite(spec.hp)&&spec.hp>0?spec.hp:ace?205:commander?130:76;
-      const gun=armament(kind);
-      enemies.push({
-        unit,chargeGlow,kind,index,height,hitRadius,hullRadius,hover:!!(unit.hover||unit.group.userData.hover),home:p.clone(),hp:maxHp,maxHp,commander,ace,gun,domLine,duel:ace?createAceDuel(THREE,kind,index,experience):null,
-        name:spec.name||suitNames[kind]||(commander?'MS-06S 지휘관형':'MS-06F 자쿠 II'),
-        retreat:!!spec.retreat,withdrawing:false,withdrawTime:0,poise:0,staggerReady:-1,
-        shotAt:1.10-.28*experience+index*.52,warm:0,warning:0,burst:0,volleySize:0,burstAt:0,burstPoint:v(),pinned:false,
-        dodgeReady:.7+index*.35,seenRifle:-9,sightIn:0,sees:false,hitAt:-10,muzzle:null,reacted:false,gait:0,
-        maneuver:'',startAt:0,duration:0,direction:v(),leap:false,leapHeight:0,landAt:-10,
-        nextMove:3.45+index*.67-experience*.63,moveIndex:index,vx:0,vz:0,struckBy:null,altitude:0,fallSpeed:0,
-      });
+    domLine=wave.length>1&&wave.every(spec=>spec.kind==='dom'&&spec.ace);
+    const entries=wave.map((entry,index)=>({spec:typeof entry==='string'?{kind:entry}:entry,index}));
+    if(!assault){for(const entry of entries)deploy(entry,entry.index);return;}
+    // A named captain must be reachable before the reserve can enter the field.
+    const priority=e=>e.spec.boss||e.spec.captain?0:e.spec.reserve?2:1;
+    entries.sort((a,b)=>priority(a)-priority(b));
+    for(const entry of entries){
+      if(enemies.length<deploymentLimit&&priority(entry)<2)deploy(entry,enemies.length);
+      else pending.push(entry);
     }
+    if(!enemies.length)deployReserves();
+  }
+  function deployReserves(){
+    reinforceAt=Infinity;
+    if(!pending.length)return;
+    let active=enemies.filter(e=>e.hp>0||e.withdrawing).length;
+    const batch=Math.min(pending.length,3,deploymentLimit-active);
+    if(lastFrame?.actor){
+      approachOrigin.copy(lastFrame.actor.position);approachYaw=lastFrame.yaw||0;
+    }
+    for(let i=0;i<batch;i++)deploy(pending.shift(),active+i,true);
+    if(batch&&time>0)announce('적 증원 진입 · '+batch+'기',1.35);
+  }
+  function deploy({spec,index},slot,reinforcement=false){
+    const sn=Math.sin(approachYaw),cs=Math.cos(approachYaw),player=approachOrigin;
+    const kind=spec.kind||(spec.commander?'commander':'zaku');
+    const boss=assault&&spec.boss===true,captain=assault&&spec.captain===true;
+    const ace=boss||(spec.ace??(kind.startsWith('char-')||['zeong','elmeth','gyan','big-zam','brau-bro','adzam','grabro','bigro','zakrello'].includes(kind)));
+    const commander=!!(spec.commander||ace||captain||kind==='commander');
+    const unit=unitPool.get(kind)?.pop()||(units.createEnemy?units.createEnemy(kind,spec):units.createZaku(commander?'commander':'green'));
+    const height=Number(unit.height||unit.group.userData.height)||17.5;
+    const hitRadius=unit.group.userData.hitRadius||Math.max(3.5,height*.235),hullRadius=clamp(height*.14,2.4,8.5);
+    const p=unit.group.position;
+    let lateral=domLine?[0,-2.8,2.8][index%3]:[0,-24,35,-52,61,10][index%6];
+    let forward=domLine?61+index*16:72+(index%5)*10;
+    if(assault){
+      // The lead pair is close enough to engage by blade. Two offset elements
+      // share the forward field of view without standing on the same armor.
+      lateral=([0,-7.8,8.0,-20,20][slot%5])*(reinforcement?-1:1);
+      forward=[26,27.3,27.7,41,43][slot%5]+(reinforcement?15:0);
+      if(boss)forward=Math.max(44,height*1.15);
+    }
+    const limit=(world.bounds||610)-hullRadius;
+    let x=clamp(Number.isFinite(spec.x)?spec.x:player.x+cs*lateral+sn*forward,-limit,limit);
+    let z=clamp(Number.isFinite(spec.z)?spec.z:player.z-sn*lateral+cs*forward,-limit,limit);
+    const flightLevel=assault&&world.isSpace?Math.max(0,player.y):0;
+    const floorAt=(px,pz)=>assault&&world.isSpace?Math.max(ground(px,pz),flightLevel):ground(px,pz);
+    const minRange=assault&&!Number.isFinite(spec.x)&&!Number.isFinite(spec.z)?Math.max(15,hullRadius+9):0;
+    const canSpawn=(px,pz)=>Math.abs(px)<=limit&&Math.abs(pz)<=limit&&Math.hypot(px-player.x,pz-player.z)>=minRange&&
+      !obstructed(px,floorAt(px,pz)+.1,pz,hullRadius,height*.88)&&
+      enemies.every(other=>other.hp<=0||Math.hypot(other.unit.group.position.x-px,other.unit.group.position.z-pz)>other.hullRadius+hullRadius+(assault?.8:2));
+    spawnEye.copy(player);spawnEye.y+=9;
+    const inSight=(px,pz)=>!assault||clearSight(spawnEye,spawnTarget.set(px,floorAt(px,pz)+height*.54,pz),2.4);
+    if(!canSpawn(x,z)||!inSight(x,z)){
+      const initialX=x,initialZ=z;let fallback=null;
+      outer:for(let r=4;r<=100;r+=5)for(let j=0;j<24;j++){
+        const angle=(assault?approachYaw:0)+j*Math.PI/12;
+        const tx=initialX+Math.sin(angle)*r,tz=initialZ+Math.cos(angle)*r;
+        if(!canSpawn(tx,tz))continue;
+        fallback??=[tx,tz];
+        if(inSight(tx,tz)){fallback=[tx,tz];break outer;}
+      }
+      if(fallback)[x,z]=fallback;
+    }
+    unit.group.visible=true;p.set(x,floorAt(x,z),z);
+    unit.group.rotation.set(0,Math.atan2(player.x-x,player.z-z),0);layer.add(unit.group);
+    const chargeGlow=glowPool.pop()||new THREE.Mesh(sphere,glow.ember);
+    chargeGlow.material=ace?glow.ace:glow.ember;chargeGlow.visible=false;layer.add(chargeGlow);
+    const gruntHp=['zaku','zaku-i'].includes(kind)?29:48;
+    const defaultHp=boss?Math.min(285,155+Math.round(experience*55+height*.65)):ace?205:captain?83:commander?130:assault?gruntHp:76;
+    const maxHp=Number.isFinite(spec.hp)&&spec.hp>0?spec.hp:defaultHp;
+    const engageAt=assault?time+(reinforcement?1.45:2.35):0;
+    const e={unit,chargeGlow,kind,index,height,hitRadius,hullRadius,hover:!!(unit.hover||unit.group.userData.hover),home:p.clone(),hp:maxHp,maxHp,commander,ace,boss,captain,flightLevel,engageAt,gun:armament(kind),domLine,duel:ace?createAceDuel(THREE,kind,index,experience):null,
+      name:spec.name||suitNames[kind]||(commander?'MS-06S 지휘관형':'MS-06F 자쿠 II'),
+      retreat:!!spec.retreat,withdrawing:false,withdrawTime:0,poise:0,staggerReady:-1,
+      shotAt:assault?engageAt+slot*.27:1.10-.28*experience+index*.52,warm:0,warning:0,burst:0,volleySize:0,burstAt:0,burstPoint:v(),pinned:false,
+      dodgeReady:time+.7+slot*.35,seenRifle:-9,sightIn:0,sees:false,hitAt:-10,muzzle:null,reacted:false,gait:0,
+      maneuver:'',startAt:0,duration:0,direction:v(),leap:false,leapHeight:0,landAt:-10,
+      nextMove:time+3.45+slot*.67-experience*.63,moveIndex:index,vx:0,vz:0,struckBy:null,altitude:0,fallSpeed:0,
+    };
+    enemies.push(e);
+    if(boss&&!markedBoss)markedBoss=e;
   }
   function reset(configuration){changeEncounter(configuration,true);}
   function setEncounter(configuration){changeEncounter(configuration,false);}
@@ -286,7 +337,9 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
 
   function removeOpponent(e) {
     e.unit.group.visible=false;e.withdrawing=false;if(e.retreat)withdrawn++;else kills++;
-    announce(e.name+(e.retreat?' 이탈':' 격파'),2);
+    const cut=e.cutOff?' · 증원 '+e.cutOff+'기 차단':'';
+    announce(e.name+(e.retreat?' 이탈':' 격파')+cut,2);
+    if(pending.length&&enemies.filter(other=>other.hp>0||other.withdrawing).length<=2)reinforceAt=Math.min(reinforceAt,time+.45);
     if(kills+withdrawn===wave.length){
       for(let i=rounds.length-1;i>=0;i--)if(!rounds[i].friendly){detach(rounds[i].object);rounds.splice(i,1);}
     }
@@ -311,13 +364,16 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     else impact(point,weapon!=='support',e.hp===0&&!e.retreat);
     if(e.hp===0){
       e.chargeGlow.visible=false;if(locked===e){locked=null;lockScreen=null;}
+      if(e.captain&&!showdown&&pending.length){
+        e.cutOff=pending.length;withdrawn+=e.cutOff;pending.length=0;reinforceAt=Infinity;
+      }
       if(e.retreat){e.withdrawing=true;e.withdrawTime=time;announce(e.name+' 이탈 기동',1.15);}
       else removeOpponent(e);
     }
   }
 
   function hitPlayer(damage, point) {
-    if (health === 0 || kills+withdrawn === wave.length) return;
+    if(health===0||kills+withdrawn===wave.length||(assault&&lastFrame?.deploymentGrace))return;
     health = Math.max(0, health - damage);
     damageTime = time;
     impact(point, false, health === 0);
@@ -441,6 +497,10 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
       if (contact) {
         e.struckBy=attackId;
         hitEnemy(e,66,contact,'saber',blade);
+        if(assault){
+          if(sweepAttack!==attackId){sweepAttack=attackId;sweepHits=0;}
+          if(++sweepHits>=2)announce(sweepHits+'기 연속 참격',.95);
+        }
       }
     }
   }
@@ -463,18 +523,22 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     return from.set(-2.4, 9.2, 5).applyAxisAngle(unitY, unit.group.rotation.y).add(unit.group.position);
   }
 
+  function flightBase(e,x,z){
+    const surface=ground(x,z);
+    return assault&&world.isSpace?Math.max(surface,e.flightLevel):surface;
+  }
   function freeRun(e, sx, sz, dx, dz, length, leapHeight) {
     const steps=Math.ceil(length/2);
     let travelled=0;
     for(let n=1;n<=steps;n++) {
       const t=n/steps, x=sx+dx*length*t, z=sz+dz*length*t;
-      const altitude=leapHeight * 4*t*(1-t);
-      if(obstructed(x,ground(x,z)+altitude+.1,z,e.hullRadius,e.height*.88)) break;
+      const altitude=flightBase(e,x,z)+leapHeight*4*t*(1-t);
+      if(obstructed(x,altitude+.1,z,e.hullRadius,e.height*.88))break;
       let crowded=false;
       for(const ally of enemies) {
         if(ally===e || ally.hp<=0) continue;
         const p=ally.unit.group.position;
-        if(Math.hypot(x-p.x,z-p.z)<e.hullRadius+ally.hullRadius+.8 && Math.abs(p.y-(ground(x,z)+altitude))<12) {crowded=true;break;}
+        if(Math.hypot(x-p.x,z-p.z)<e.hullRadius+ally.hullRadius+.8 && Math.abs(p.y-altitude)<12) {crowded=true;break;}
       }
       if(crowded) break;
       travelled=length*t;
@@ -514,7 +578,7 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
       if(!evade){
         // Prefer a flank which actually clears the obstruction. A squad also
         // prefers a different bearing to its wingmate instead of filing behind it.
-        scout.set(ex,ground(ex,ez)+e.height*.58,ez);
+        scout.set(ex,flightBase(e,ex,ez)+e.height*.58,ez);
         focus.copy(player);focus.y+=9;
         if(seesPilot(scout,focus))score+=e.sees?5:24;
         for(const mate of enemies){
@@ -577,7 +641,8 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     }else if(awake && e.maneuver!=='brace'){
       const strafeSign=(Math.floor((time+e.index*.62)/3.7)+e.index)%2 ? 1 : -1;
       const rush=e.domLine&&time<5;
-      const forward=(rush?8.1:clamp((range-e.gun.range)*.115,-4.1,6.4))*e.gun.stride;
+      const preferred=assault&&!e.commander?18+(e.index%3)*5:e.gun.range;
+      const forward=(rush?8.1:clamp((range-preferred)*.115,-4.1,6.4))*e.gun.stride;
       const side=rush?strafeSign*.48:strafeSign*(e.sees ? (e.commander?4.7:3.3)+experience*1.4 : 4.7)*e.gun.stride;
       vx=nx*forward-nz*side;vz=nz*forward+nx*side;
       // Give nearby rivals distinct lanes as they converge on the same squad target.
@@ -606,7 +671,8 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     const feet=Math.max(p.y,ground(x,z)+e.altitude+hoverLift)+.1;
     if(!obstructed(x,feet,p.z,e.hullRadius,e.height*.88))p.x=x;else e.vx=0;
     if(!obstructed(p.x,feet,z,e.hullRadius,e.height*.88))p.z=z;else e.vz=0;
-    p.y=ground(p.x,p.z)+e.altitude+hoverLift;
+    if(assault&&world.isSpace)e.flightLevel+=(Math.max(0,frame.actor.position.y)-e.flightLevel)*(1-Math.exp(-dt*.65));
+    p.y=flightBase(e,p.x,p.z)+e.altitude+hoverLift;
     const speed=Math.hypot(e.vx,e.vz);
     e.gait+=(speed-e.gait)*(1-Math.exp(-dt*7));
     const heading=awake?Math.atan2(dx,dz):speed>.1?Math.atan2(e.vx,e.vz):unit.rotation.y;
@@ -641,7 +707,8 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     const group=e.unit.group, p=group.position, player=frame.actor.position;
     const dx=player.x-p.x, dz=player.z-p.z, range=Math.hypot(dx,dz);
     const awake=health>0 && range<(e.ace?212:e.reacted?191:155+experience*19);
-    const special=e.duel?.advance(time,frame,e,awake,freeRun);
+    const alert=awake&&time>=e.engageAt;
+    const special=e.duel?.advance(time,frame,e,alert,freeRun);
     const pose=moveZaku(e,dt,frame,awake,range,dx,dz,special);
     e.sightIn -= dt;
     if (e.sightIn <= 0) {
@@ -649,14 +716,14 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
       from.copy(p);from.y+=e.height*.54;endpoint.copy(player);endpoint.y+=frame.fighter?1:9;
       e.sees=awake && range<(e.ace?196:153+experience*18) && seesPilot(from,endpoint);
     }
-    const canShoot=e.gun.burst>0 && !special && awake && e.sees && !e.maneuver && Math.abs(pose.turn)<.35;
+    const canShoot=e.gun.burst>0 && !special && alert && e.sees && !e.maneuver && Math.abs(pose.turn)<.35;
     if(!canShoot){
       e.warm=0;e.burst=0;
       e.shotAt=Math.max(e.shotAt,time+.30);
     }else if(!e.warm && !e.burst && time>=e.shotAt && time>=nextVolley){
       e.warning=e.gun.tell-experience*.12;e.warm=e.warning;e.pinned=false;
       e.volleySize=e.gun.burst+(e.gun===machineGun&&experience>.58?1:0);
-      nextVolley=time+.28;
+      nextVolley=time+(assault?.62:.28);
     }
     e.unit.update(dt,pose);
     if(special){
@@ -695,7 +762,8 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     if(!e.burst||time<e.burstAt)return;
     const source=muzzlePosition(e);
     toward.subVectors(e.burstPoint,source).normalize();
-    addRound(source,toward,false,e.gun.damage+Math.round(experience*(e.gun.burst===1?4:2)));
+    const damage=e.gun.damage+Math.round(experience*(e.gun.burst===1?4:2));
+    addRound(source,toward,false,assault&&!e.commander?Math.ceil(damage*.72):damage);
     e.firedAt=time;e.burst--;e.burstAt=time+.235;
     if(!e.burst)e.shotAt=time+e.gun.reload-.53*experience+(e.index%3)*.21;
   }
@@ -798,6 +866,13 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     }
     if(health>0)sweepSaber(frame);
     stepRounds(dt,frame);
+    if(assault){
+      for(let i=enemies.length-1;i>=0;i--){
+        const e=enemies[i];
+        if(e.hp<=0&&!e.withdrawing){recycle(e);enemies.splice(i,1);}
+      }
+      if(health>0&&time>=reinforceAt)deployReserves();
+    }
     stepEffects(dt);
     if(!explicitAim)aim(frame,true);
     explicitAim=false;
@@ -814,8 +889,11 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     }
     const warning=!threat && enemies.reduce((soonest,e)=>e.hp>0&&e.warm>0&&(!soonest||e.warm<soonest.warm)?e:soonest,null);
     const targetState=locked?.duel?.cue||'';
+    const leader=assault&&enemies.find(e=>e.captain&&e.hp>0);
+    const captain=leader?{name:leader.name,position:leader.unit.group.position.clone()}:null;
+    const boss=markedBoss?{name:markedBoss.name,hp:markedBoss.hp,maxHp:markedBoss.maxHp}:null;
     return {
-      mission:encounterName,neutralized:kills+withdrawn,withdrawn,targetAce:!!locked?.ace,targetState,
+      mission:encounterName,boss,captain,pending:pending.length,neutralized:kills+withdrawn,withdrawn,targetAce:!!locked?.ace,targetState,
       cue:threat ? threat.name+' · '+threat.duel.cue : warning?warning.name+' · '+warning.gun.label:'',
       cueKind:threat?.duel.cueKind||(warning?'danger':''),
       cueWindow:threat?threat.duel.remaining(time):warning?warning.warm/warning.warning:0,vulcanPulse:Math.max(0,1-(time-vulcanTime)/.12),
@@ -830,8 +908,8 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
   function getBlips() {
     return enemies.filter(e=>e.hp>0).map(e=>({x:e.unit.group.position.x,y:e.unit.group.position.y,z:e.unit.group.position.z,
       height:e.height,aimY:e.unit.group.position.y+e.height*.54,
-      commander:e.commander,locked:e===locked}));
+      name:e.name,kind:e.kind,captain:e.captain,boss:e.boss,commander:e.commander,locked:e===locked}));
   }
   reset(initialEncounter);
-  return {update,reset,setEncounter,setFriendlySurfaces,setStoryTargets,consumeStoryHit,aim,playerFire,supportFire,getHud,getBlips};
+  return {update,reset,repair,setEncounter,setFriendlySurfaces,setStoryTargets,consumeStoryHit,aim,playerFire,supportFire,getHud,getBlips};
 }
