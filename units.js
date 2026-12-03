@@ -18,7 +18,7 @@ async function loadFieldModel(THREE,loader,key) {
   if(key==='ms05-hardware'){const {preloadMS05Hardware}=await import('./early-zeon-hardware.js');await preloadMS05Hardware();return;}
   if(key==='surface'){await loadSurfaceBake();return;}
   if(key==='early'){({createEarlyZeon}=await import('./early-zeon-suits.js'));return;}
-  const gltf=await loader.loadAsync(new URL('./assets/'+key+'.glb',import.meta.url).href);
+  const gltf=await loader.loadAsync(import.meta.resolve('./assets/'+key+'.glb'));
   if(key==='zeong'){registerZeongModel(THREE,gltf.scene);return;}
   if(key!=='zaku'){
     attachFieldEquipment(THREE,gltf.scene,key);

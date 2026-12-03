@@ -35,7 +35,7 @@ const units=[
   ['gaw','GAW','가우',ZEON,'공격항모','넓은 주익과 모빌슈트 격납고를 갖춘 지온의 공중 항모.']
 ];
 const byId=new Map(units.map(unit=>[unit[0],unit]));
-const asset=name=>new URL(name,import.meta.url).href;
+const asset=name=>import.meta.resolve(name);
 let session=null,stylesheet;
 function loadStyle(){
   if(stylesheet)return stylesheet;
@@ -200,8 +200,9 @@ async function mountGallery(opener,initial){
     ready=false;failedStartup=false;select(current);
     // A separate module registry isolates the campaign's pooled geometry and textures.
     // All URLs come from this module and the frame inherits the document's origin.
-    const src=asset('./model-gallery-stage.js'),three=asset('./vendor/three.module.min.js');
-    frame.srcdoc='<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D 기체 관찰</title><style>html,body,canvas{width:100%;height:100%;margin:0;display:block;overflow:hidden}html{color-scheme:dark;background:radial-gradient(ellipse at 48% 53%,#516671 0%,#344953 39%,#1e303a 71%,#17242c 100%)}body,canvas{background:transparent}canvas{touch-action:none;cursor:grab;outline:0}canvas:active{cursor:grabbing}canvas:focus-visible{outline:2px solid #eba956;outline-offset:-3px}</style><canvas tabindex="0" aria-label="3D 기체. 방향키로 회전, 더하기와 빼기로 확대와 축소, Home 키로 처음 시점 복원."></canvas><script type="importmap">'+JSON.stringify({imports:{three}})+'</script><script type="module">try { await import('+JSON.stringify(src)+'); } catch { parent.postMessage({gallery:"stage",type:"boot-error"},'+JSON.stringify(location.origin)+'); }</script></html>';
+    const src=asset('./model-gallery-stage.js');
+    const importMap=document.getElementById?.('release-imports')?.textContent || JSON.stringify({imports:{three:asset('./vendor/three.module.min.js')}});
+    frame.srcdoc='<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D 기체 관찰</title><style>html,body,canvas{width:100%;height:100%;margin:0;display:block;overflow:hidden}html{color-scheme:dark;background:radial-gradient(ellipse at 48% 53%,#516671 0%,#344953 39%,#1e303a 71%,#17242c 100%)}body,canvas{background:transparent}canvas{touch-action:none;cursor:grab;outline:0}canvas:active{cursor:grabbing}canvas:focus-visible{outline:2px solid #eba956;outline-offset:-3px}</style><canvas tabindex="0" aria-label="3D 기체. 방향키로 회전, 더하기와 빼기로 확대와 축소, Home 키로 처음 시점 복원."></canvas><script type="importmap">'+importMap+'</script><script type="module">try { await import('+JSON.stringify(src)+'); } catch { parent.postMessage({gallery:"stage",type:"boot-error"},'+JSON.stringify(location.origin)+'); }</script></html>';
   }
   retry.onclick=()=>failedStartup?loadStage():select(current);
   filter(faction,false);select(current);document.body.append(dialog);

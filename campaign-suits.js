@@ -6,7 +6,7 @@ import { pressedArmorPaint } from './zeon-coating.js';
 const libraries=new WeakMap();
 let surfaceBake;
 export async function loadSurfaceBake() {
-  const url=new URL('./assets/zeon-surface.bin',import.meta.url);
+  const url=new URL(import.meta.resolve('./assets/zeon-surface.bin'));
   if(url.protocol==='file:')return;
   try {
     const response=await fetch(url);if(!response.ok)return;
