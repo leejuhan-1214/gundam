@@ -1,3 +1,5 @@
+import {buildSourceZgok,attachKitFittings,hasZeonKit} from './zeon-kit-models.js';
+export {loadZeonKit} from './zeon-kit-models.js';
 import {buildClassicZeon} from './zeon-classic-armor.js';
 import { pressedArmorPaint } from './zeon-coating.js';
 // Original articulated MS-14, YMS-15 and MSM-07 exteriors, built from armor cross-sections.
@@ -30,9 +32,9 @@ function applySurfaceBake(root,kind){
   });
 }
 const profiles={
-  gelgoog:{name:'MS-14A Gelgoog',armor:0x9391a7,plate:0xaaa6ba,torso:0x68745a,trim:0x465245},
+  gelgoog:{name:'MS-14A Gelgoog',armor:0x899caa,plate:0xa2b1be,torso:0x677b59,trim:0x465347},
   'char-gelgoog':{name:'MS-14S Gelgoog Commander',armor:0xd98184,plate:0xe39596,torso:0x894047,trim:0x66313c,command:true},
-  gyan:{name:'YMS-15 Gyan',armor:0x8b89ae,plate:0xb3aed6,torso:0x51548f,trim:0x79819d},
+  gyan:{name:'YMS-15 Gyan',armor:0x7894ad,plate:0xa4c4d5,torso:0x485d80,trim:0x536980},
   zgok:{name:'MSM-07 Z’Gok',armor:0x3e566e,plate:0xa5a3c7,torso:0x50536f,trim:0x6e7899,link:0x535472,claw:0xa7c2d0},
   'char-zgok':{name:'MSM-07S Z’Gok Commander',armor:0xa24149,plate:0xdc8d92,torso:0x674752,trim:0x975b62,link:0x434555,claw:0xc5c1d4},
 };
@@ -124,16 +126,30 @@ export function sculptedCampaignSuit(T,kind) {
   const palette=profiles[kind];if(!palette)return null;
   if(!libraries.has(T))libraries.set(T,geometryTools(T));
   const lib=libraries.get(T);
-  if(!lib.templates.has(kind)){
-    const template=buildClassicZeon(T,lib,kind,palette);applySurfaceBake(template,kind);lib.templates.set(kind,template);
+  const family=kind.replace('char-',''),kitReady=hasZeonKit(family),cached=lib.templates.get(kind);
+  if(!cached||cached.userData.kitReady!==kitReady||cached.userData.bakeReady!==!!surfaceBake){
+    const template=(family==='zgok'&&buildSourceZgok(T,lib,kind,palette))||buildClassicZeon(T,lib,kind,palette);
+    attachKitFittings(T,lib,template,family,palette);applySurfaceBake(template,kind);
+    template.userData.kitReady=kitReady;template.userData.bakeReady=!!surfaceBake;lib.templates.set(kind,template);
   }
   const group=lib.templates.get(kind).clone(true),j={};group.traverse(o=>{if(o.isGroup)j[o.name]=o;});
   const jets=[];
   for(const sign of [-1,1]){
-    const exhaust=new T.Group();exhaust.position.set(sign*(kind.includes('zgok')?1.17:.75),kind.includes('zgok')?.09:.045,kind.includes('zgok')?-1.63:-1.53);exhaust.name='BackpackExhaust';exhaust.userData.combatFx=true;
+    const exhaust=new T.Group();exhaust.position.set(sign*(kind.includes('zgok')?1.17:.75),kind.includes('zgok')?.09:.045,kind.includes('zgok')?-1.63:-1.53);if(group.userData.nozzlePositions)exhaust.position.fromArray(group.userData.nozzlePositions[+(sign>0)]);exhaust.name='BackpackExhaust';exhaust.userData.combatFx=true;
     const mesh=new T.Mesh(lib.plume,lib.emitter);mesh.rotation.z=Math.PI;mesh.position.y=-.77;mesh.userData.combatFx=true;exhaust.add(mesh);j.Chest.add(exhaust);jets.push(exhaust);
   }
   let animateWeapons;
+  if(j.RClaw0){
+    const fingerJoints=['L','R'].flatMap(prefix=>[0,1,2].map(i=>{
+      const hinge=j[prefix+'Claw'+i],out=new T.Vector3(hinge.position.x,0,hinge.position.z).normalize();
+      return {hinge,axis:new T.Vector3(-out.z,0,out.x),right:prefix==='R'};
+    }));
+    let closing=0;
+    animateWeapons=(dt,pose={})=>{
+      const target=Math.max(-.40,Math.min(1,pose.melee||0));closing+=(target-closing)*(1-Math.exp(-16*dt));
+      for(const {hinge,axis,right} of fingerJoints)hinge.setRotationFromAxisAngle(axis,-closing*(right?.24:.095));
+    };
+  }
   if(j.Naginata){
     const slung=new T.Group();slung.name='Slung beam rifle';slung.position.set(-1.15,-.16,-2.10);slung.rotation.set(-1.47,0,.55,'ZXY');slung.visible=false;
     for(const mesh of j.Gun.children)if(mesh.isMesh)slung.add(mesh.clone());j.Chest.add(slung);

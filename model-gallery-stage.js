@@ -63,6 +63,29 @@ const pointer=new Map(),airIds={'core-fighter':'fighter',medea:'medea',shuttle:'
 const cachedModels=new Map(), originalBounds=new WeakMap(), retained=new Set();
 let displayed;
 function resetJob(factory,reset){return factory().catch(error=>{reset();throw error;});}
+// Settle the display rig into a supported stance, keeping both boot soles level.
+// These joints belong to the isolated gallery copy and are posed once at load.
+function poseLeg(thigh,knee,foot,spread,advance){
+  thigh.rotation.z+=spread;
+  thigh.rotation.x-=advance;
+  knee.rotation.x+=.18;
+  foot.rotation.x+=advance-.18;
+  foot.rotation.z-=spread;
+}
+const standingSuits=new Set(['zaku-i','gouf','gogg','acguy','zgok','char-zgok','gyan','gelgoog','char-gelgoog']);
+function poseEnemy(unit,id){
+  if(!standingSuits.has(id))return;
+  const root=unit.group, aquatic=['gogg','acguy','zgok','char-zgok'].includes(id);
+  unit.update(.09,{aim:aquatic ? .42 : .25});
+  for(const [side,sign] of [['R',-1],['L',1]]){
+    const part=name=>root.getObjectByName(side+name);
+    poseLeg(part('Thigh'),part('Shin'),part('Foot'),sign*(aquatic ? .061 : .092),sign < 0 ? .20 : .055);
+    part('Arm').rotation.z+=sign*(aquatic ? .08 : .045);
+    part('Forearm').rotation.x-=side==='R' ? .19 : .10;
+  }
+  root.getObjectByName('Chest').rotation.y-=.055;
+  root.getObjectByName('Head').rotation.y+=.095;
+}
 async function loadModel(id){
   if(id==='rx78'||id==='g3'){
     rxAsset??=resetJob(async()=>{
@@ -86,7 +109,14 @@ async function loadModel(id){
   const job=resetJob(async()=>{
     let root;
     if(id==='guntank'||id==='guncannon'){
-      const {buildArtillerySuit}=await import('./allied-armor.js');root=buildArtillerySuit(T,new T.Group(),id).root;
+      const {buildArtillerySuit}=await import('./allied-armor.js');
+      const suit=buildArtillerySuit(T,new T.Group(),id);root=suit.root;
+      if(id==='guncannon'){
+        poseLeg(suit.thigh[0],suit.shin[0],suit.foot[0],-.10,.24);
+        poseLeg(suit.thigh[1],suit.shin[1],suit.foot[1],.10,.04);
+        suit.shoulder[0].rotation.x=-.24;suit.elbow[0].rotation.x=-.43;
+        suit.elbow[1].rotation.x=-.19;suit.waist.rotation.y=-.09;suit.head.rotation.y=.17;
+      }
     }else if(Object.hasOwn(airIds,id)){
       const {createAirframes}=await import('./support-airframes.js');airframeFactory??=createAirframes(T);root=airframeFactory[airIds[id]];
     }else if(id==='gaw'){
@@ -96,7 +126,8 @@ async function loadModel(id){
     }else{
       const {preloadZaku,createUnits}=await import('./units.js');
       if(!await preloadZaku(T,loader,[id]))throw new Error('Model unavailable: '+id);
-      enemyFactory??=createUnits(T);root=enemyFactory.createEnemy(id).group;
+      enemyFactory??=createUnits(T);
+      const unit=enemyFactory.createEnemy(id);poseEnemy(unit,id);root=unit.group;
     }
     retained.add(root);return {root};
   },()=>{cachedModels.delete(id);});

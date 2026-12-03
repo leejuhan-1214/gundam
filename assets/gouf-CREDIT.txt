@@ -1,0 +1,6 @@
+GUNDAM- GOUF MS-07B by Pamms (pammsART)
+https://sketchfab.com/3d-models/gundam-gouf-ms-07b-11793c46ed2d4b8b86071be5cd0346be
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Game adaptation of the artist's mesh and three PBR texture maps. The armor and mechanical components were assigned to a new rigid joint hierarchy, simplified and compressed. Armor paint, camera eye, command blade, finger gun, shield and articulated heat rod were adapted for play.

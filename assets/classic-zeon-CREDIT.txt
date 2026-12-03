@@ -1,0 +1,46 @@
+Z’Gok, Gyan and Gelgoog models
+
+MSM-07 / MSM-07S Z’Gok — assets/msm07-zgok.bin
+The full body mesh comes from char_zgok.blend by Kunihiro Ando (kxkx5150). His source is a static Blender model. The game adaptation separates the original surfaces at their mechanical seams, restores moving limbs, a moving mono-eye, beam apertures and contact points, prepares two paint schemes, adds internal bearings and bakes vertex contact shadows.
+Source: https://github.com/kxkx5150/Blender-Projects/blob/509d09c267dd7562969f619fe2efd50533c1b53d/MS/char_zgok.blend
+License: MIT; reproduced below.
+
+YMS-15 Gyan — assets/yms15-pauldron.bin
+The annular shoulder fittings use Gyan_Shoulders_Body_25_1.stl from “Gunpla greebles” by Dalton Kutsch (daltonk123). The game adaptation simplifies, centers, scales and paints that part. This converted part is released under the same Creative Commons Attribution–NonCommercial–ShareAlike 4.0 International license.
+Source: https://www.thingiverse.com/thing:4808669
+Original distribution and license record: https://archive.org/details/thingiverse-4808669
+License: https://creativecommons.org/licenses/by-nc-sa/4.0/
+The rest of the game mesh is original. Its helmet, armor and missile shield use the front, side, three-quarter and action photographs of BANDAI SPIRITS’ ROBOT SPIRITS YMS-15 Gyan ver. A.N.I.M.E. as dimensional references: https://tamashiiweb.com/item/12529/
+
+MS-14A / MS-14S Gelgoog — assets/ms14-shoulder.bin
+The shoulder vents use Gelgoog_1.0_Shoulder_Parts_v2.STL from “MG Gelgoog 1.0 Shoulder vent” by Vincent Lewis (Lowielo). The game adaptation centers, scales and paints that part. This converted part is released under the same Creative Commons Attribution–ShareAlike 3.0 Unported license.
+Source: https://www.thingiverse.com/thing:4950164
+Original distribution and license record: https://archive.org/details/thingiverse-4950164
+License: https://creativecommons.org/licenses/by-sa/3.0/
+The other armor, weapons and moving parts are original game meshes. Visible model references include BANDAI SPIRITS’ mass production and commander ROBOT SPIRITS figures and One Year War Mod’s published three-dimensional figure studies.
+https://tamashiiweb.com/item/12316/ · https://tamashiiweb.com/item/12495/
+https://sketchfab.com/3d-models/1a7a5c8da3024615a0a5a02c54af22db · https://sketchfab.com/3d-models/26eab19b2e66469882deb2c96450f541
+
+Original character and mechanical designs belong to their respective owners.
+
+MIT License
+
+Copyright (c) 2021 Kunihiro Ando
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

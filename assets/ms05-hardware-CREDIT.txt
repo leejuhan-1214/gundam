@@ -1,0 +1,26 @@
+MS-05B running gear / RX-78 simulator
+
+The manipulator, forearm and leg hardware in ms05-hardware.bin adapt the
+independently authored "Red Zaku" mesh by wintrez, used under CC BY 4.0.
+https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863
+https://creativecommons.org/licenses/by/4.0/
+
+These components were selected from the project's credited Zaku-family asset,
+remeshed, stripped of external hoses, fitted and mirrored to the MS-05 skeleton,
+and repainted. The helmet, shoulder shield, cockpit, skirt and back unit are
+new geometry based on photographs of Bandai's HGUC MS-05B Zaku I kit.
+https://www.dalong.net/reviews/hg/h64/h64_p_e.htm
+
+The game models of the MSM-03 Gogg and MSM-04 Acguy are original geometry.
+Their exterior proportions, equipment and moving joints were studied using
+Bandai's assembled HGUC kits (photographed by Dalong).
+https://www.dalong.net/reviews/hg/h08/h08_p_e.htm
+https://www.dalong.net/reviews/hg/h78/h78_p_e.htm
+
+Additional public 3D viewing references:
+MS-05 Zaku I, JUSTGAME
+https://sketchfab.com/3d-models/ms-05-zaku-i-59ce6dd6812d4688983a7fdb1bdee226
+MSM-03 Gogg, zakk628
+https://sketchfab.com/3d-models/msm-03-gogg-3170763a75ef46999e63e7127b598182
+MSM-04 Acguy, JUSTGAME
+https://sketchfab.com/3d-models/msm-04-acguy-9dec0ae9c174437abd4afd4b68635729

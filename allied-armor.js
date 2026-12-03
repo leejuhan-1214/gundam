@@ -1,3 +1,4 @@
+import {buildGuncannon} from './rx77-model.js';
 // Original 3D sculpt based on the 1979 TV mechanical setting sheets.
 // RX-75: https://gundam-official.com/mecha/qdecwpa9xw0xtloz6awdxz59
 // RX-77-2: https://gundam-official.com/mecha/lqncfgpee52rnn2ma40fcux1
@@ -80,25 +81,41 @@ function foundry(T){
   function sculpt(list,glazed=false){
     const pos=[],nor=[],rgb=[],idx=[];
     for(const [geo,c,m]of list){
-      const start=pos.length/3,attr=geo.attributes.position,n=geo.attributes.normal;tint.setHex(c);nmat.getNormalMatrix(m);
+      const start=pos.length/3,attr=geo.attributes.position,n=geo.attributes.normal,colors=geo.attributes.color;tint.setHex(c);nmat.getNormalMatrix(m);
       for(let i=0;i<attr.count;i++){
         v.fromBufferAttribute(attr,i).applyMatrix4(m);pos.push(v.x,v.y,v.z);v.fromBufferAttribute(n,i).applyMatrix3(nmat).normalize();nor.push(v.x,v.y,v.z);
         const pane=glazed?1+.28*Math.max(-.8,Math.min(1,attr.getY(i)))+.12*Math.max(0,n.getZ(i)):1;
-        rgb.push(tint.r*pane,tint.g*pane,tint.b*pane);
+        rgb.push(tint.r*pane*(colors?colors.getX(i):1),tint.g*pane*(colors?colors.getY(i):1),tint.b*pane*(colors?colors.getZ(i):1));
       }
       if(geo.index){for(const i of geo.index.array)idx.push(start+i);}else for(let i=0;i<attr.count;i++)idx.push(start+i);
     }
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(idx);geo.computeBoundingSphere();return geo;
   }
-  function finish(){
+  function finish(movingLinks){
+    // Fixed subassemblies share a draw on their nearest animated link. In particular
+    // the two gun tubes must move with their recoil slides, independently of the head.
+    if(movingLinks){
+      const folded=new Map(),inverse=new T.Matrix4(),relative=new T.Matrix4();
+      for(const [part,bins] of trays){
+        let owner=part;while(owner&&!movingLinks.has(owner))owner=owner.parent;
+        if(!owner)owner=part;
+        owner.updateWorldMatrix(true,false);part.updateWorldMatrix(true,false);
+        relative.multiplyMatrices(inverse.copy(owner.matrixWorld).invert(),part.matrixWorld);
+        if(!folded.has(owner))folded.set(owner,[[],[]]);
+        for(let j=0;j<2;j++)for(const [shape,color,transform] of bins[j]){
+          folded.get(owner)[j].push([shape,color,transform.clone().premultiply(relative)]);
+        }
+      }
+      trays.clear();for(const [owner,bins] of folded)trays.set(owner,bins);
+    }
     for(const [g,bins] of trays)for(let j=0;j<2;j++)if(bins[j].length){
       const mesh=new T.Mesh(sculpt(bins[j],j===1),j?glass:mat);mesh.castShadow=!j;mesh.receiveShadow=true;g.add(mesh);
     }
     trays.clear();
   }
   function instanceGeometry(g){const geo=sculpt(trays.get(g)[0]);trays.delete(g);return geo;}
-  return {box,tube,bar,loft,ell,plate,turning,skin,finish,instanceGeometry,mat};
+  return {add,box,tube,bar,loft,ell,plate,turning,skin,finish,instanceGeometry,mat};
 }
 
 function radiator(w,g,s,tank){
@@ -523,6 +540,7 @@ function cannonLegs(T,w,u){
 
 export function buildArtillerySuit(T,root,id){
   const tank=id==='guntank',w=foundry(T);
+  if(!tank)return buildGuncannon(T,root,w);
   const body=joint(T,root,'Suspension');
   const waist=joint(T,body,'Core block',0,tank?4.99:8.75,tank?-.16:0);
   const chest=joint(T,waist,'Upper hull',0,tank?1.16:1.00,0);

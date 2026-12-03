@@ -1,5 +1,6 @@
 // The viewer is loaded on request. Its isolated WebGL context can be released without
 // disposing a material, animated skeleton or texture in the running campaign.
+import {modelReferences} from './model-references.js';
 const FED='지구연방군', ZEON='지온 공국군';
 const units=[
   ['rx78','RX-78-2','건담',FED,'모빌슈트','화이트 베이스에 배치된 V작전의 근접전용 모빌슈트.'],
@@ -22,7 +23,7 @@ const units=[
   ['char-zgok','MSM-07S','샤아 전용 즈고크',ZEON,'수륙양용 모빌슈트','샤아가 자브로 공략에서 몰았던 붉은 수륙양용기.'],
   ['gyan','YMS-15','걍',ZEON,'모빌슈트','마 쿠베의 전용기로, 가느다란 검과 원형 실드를 장비한다.'],
   ['gelgoog','MS-14A','겔구그',ZEON,'모빌슈트','빔 라이플을 정식으로 채용한 지온의 후기 주력기.'],
-  ['char-gelgoog','YMS-14','샤아 전용 겔구그',ZEON,'모빌슈트','일년전쟁 말기에 샤아가 운용한 붉은 선행 양산형 겔구그.'],
+  ['char-gelgoog','MS-14S','샤아 전용 겔구그',ZEON,'모빌슈트','일년전쟁 말기에 샤아가 운용한 붉은 선행 양산형 겔구그.'],
   ['adzam','MAX-03','앗잠',ZEON,'모빌아머','네 개의 착륙 다리를 펼치는 지상 실험용 모빌아머.'],
   ['grabro','MAM-07','그라브로',ZEON,'수중 모빌아머','물속에서 고속으로 접근해 거대한 두 집게로 상대를 붙잡는다.'],
   ['bigro','MA-05','비그로',ZEON,'우주 모빌아머','대형 추진기와 돌출된 클로 암을 지닌 우주전용 기체.'],
@@ -61,6 +62,11 @@ function symbol(path){
 function iconButton(name,path){
   const control=button('mg-icon',name,'');control.append(symbol(path));return control;
 }
+function sourceLink(label,url){
+  const link=element('a','mg-source',label);
+  link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+  return link;
+}
 
 export function openModelGallery({opener=document.activeElement,initial='rx78'}={}){
   if(session)return session;
@@ -77,7 +83,8 @@ async function mountGallery(opener,initial){
   const mobile=element('select','mg-select');mobile.setAttribute('aria-label','전시할 기체');
   const detail=element('section','mg-detail'),caption=element('div','mg-caption'),code=element('span','mg-code'),name=element('h3','mg-name');
   const classification=element('span','mg-class'),about=element('p','mg-about'),titleline=element('div','mg-titleline');
-  titleline.append(name,classification);caption.append(code,titleline,about);detail.setAttribute('aria-label','선택 기체');
+  const sources=element('div','mg-sources'),meta=element('div','mg-meta');
+  meta.append(code,sources);titleline.append(name,classification);caption.append(meta,titleline,about);detail.setAttribute('aria-label','선택 기체');
   const viewport=element('div','mg-viewport'),frame=element('iframe','mg-frame');frame.title='3D 기체 관찰 화면';
   const feedback=element('div','mg-feedback'),status=element('span','','3D 모델을 불러오는 중…'),retry=button('mg-retry','다시 불러오기');
   status.setAttribute('role','status');retry.hidden=true;feedback.append(status,retry);viewport.append(frame,feedback);
@@ -90,6 +97,45 @@ async function mountGallery(opener,initial){
     b.onclick=()=>filter(f,true);
   }
   let current=byId.has(initial)?initial:'rx78',faction='전체',ready=false,failedStartup=false;
+  let referenceFrame=null;
+  const gameHint=hint.textContent;
+  function closeReference(){
+    referenceFrame?.remove();referenceFrame=null;
+    frame.hidden=false;controls.hidden=false;hint.textContent=gameHint;
+    viewport.removeAttribute('data-reference');
+  }
+  function displaySources(id){
+    closeReference();sources.replaceChildren();
+    const ref=modelReferences[id];
+    if(!ref)return;
+    if(ref.model){
+      const label=ref.usesModel?'원본 3D':'참고 3D';
+      const toggle=button('mg-source',label);
+      toggle.setAttribute('aria-pressed','false');
+      toggle.onclick=()=>{
+        if(referenceFrame){
+          closeReference();toggle.textContent=label;
+        }else{
+          referenceFrame=element('iframe','mg-reference-frame');
+          referenceFrame.title=byId.get(id)[2]+' 참고 3D · '+ref.artist;
+          referenceFrame.allow='fullscreen';referenceFrame.allowFullscreen=true;
+          referenceFrame.referrerPolicy='strict-origin-when-cross-origin';
+          referenceFrame.src='https://sketchfab.com/models/'+ref.model+'/embed?autostart=1';
+          viewport.append(referenceFrame);viewport.setAttribute('data-reference','true');
+          frame.hidden=true;controls.hidden=true;hint.textContent=ref.artist+' · ';
+          hint.append(sourceLink('Sketchfab에서 열기','https://sketchfab.com/models/'+ref.model));
+          toggle.textContent='게임 모델';
+        }
+        toggle.title=toggle.textContent;toggle.setAttribute('aria-label',toggle.textContent);
+        toggle.setAttribute('aria-pressed',String(Boolean(referenceFrame)));
+      };
+      sources.append(toggle);
+    }
+    if(ref.source)sources.append(sourceLink('Blender 원본',ref.source));
+    if(ref.study)sources.append(sourceLink('참고 3D 작품',ref.study));
+    if(ref.kit)sources.append(sourceLink('실물 모형',ref.kit));
+    sources.append(sourceLink('공식 설정화',ref.design));
+  }
   for(const record of units){
     const b=button('mg-record',record[2],'');b.dataset.id=record[0];b.dataset.faction=record[3];
     b.append(element('span','mg-record-code',record[1]),element('span','mg-record-name',record[2]));
@@ -111,6 +157,7 @@ async function mountGallery(opener,initial){
   const signal=(cmd,value)=>{if(ready)frame.contentWindow?.postMessage({gallery:'command',cmd,value},location.origin);};
   function select(id){
     current=id;const r=byId.get(id);mobile.value=id;code.textContent=r[1];name.textContent=r[2];
+    displaySources(id);
     classification.textContent=r[3]+' / '+r[4];about.textContent=r[5];
     buttons.forEach((b,key)=>{if(key===id)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
     if(failedStartup)return;

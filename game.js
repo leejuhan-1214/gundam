@@ -10,7 +10,6 @@ import {createStoryShips} from './ambient-craft.js';
 import {createFinaleDuel} from './finale-duel.js';
 import {createCockpit} from './cockpit.js';
 import {createCockpitArms} from './cockpit-arms.js';
-import {createAllies} from './allies.js';
 import {createSound} from './sound.js';
 import {createSupportCraft} from './support-craft.js';
 import { createUnits, preloadZaku } from './units.js';
@@ -93,7 +92,13 @@ async function start() {
   const storyShips=createStoryShips(THREE,scene,world);
   const view=createView(THREE,camera,actor,world);
   const drive=createDrive(actor,world),vehicle=drive.state;
-  const allies=createAllies(THREE,scene,world,(muzzle,direction,owner)=>combat.supportFire(muzzle,direction,owner));
+  const allyRoot=new THREE.Group();scene.add(allyRoot);
+  let allies;
+  async function loadWingmen(ep){
+    if(allies||!ep.stages.some(order=>order.allies?.length))return;
+    const {createAllies}=await import('./allies.js');
+    allies=createAllies(THREE,allyRoot,world,(muzzle,direction,owner)=>combat.supportFire(muzzle,direction,owner));
+  }
   const craft=createSupportCraft(THREE);scene.add(craft.marker);actor.add(craft.fighter);
   craft.marker.visible=craft.fighter.visible=false;
   const focus=new THREE.Vector3(),projected=new THREE.Vector3();
@@ -187,7 +192,7 @@ async function start() {
     if(onFoot){input.clear();finale??=createFinaleDuel(THREE,scene);finale.start();}else finale?.clear();
     frame.fighter=order.vehicle==='core-fighter';
     suit.visible=!frame.fighter;arm(frame.fighter?'vulcan':weapon);
-    syncCamera();craft.setObjective(order,world);storyShips.set(ep,order,index);allies.set(order.allies||[]);
+    syncCamera();craft.setObjective(order,world);storyShips.set(ep,order,index);allies?.set(order.allies||[]);
     if(frame.fighter){actor.position.y=Math.max(actor.position.y,world.heightAt(actor.position.x,actor.position.z)+3.5);}
     if(order.point){
       const {x,z}=order.point;
@@ -199,7 +204,7 @@ async function start() {
     else lastRadio=order.radio;
   }
   function completeEpisode(){
-    episodeDone=true;storyShips.clear();allies.set([]);craft.marker.visible=false;$('mission-marker').hidden=true;
+    episodeDone=true;storyShips.clear();allies?.set([]);craft.marker.visible=false;$('mission-marker').hidden=true;
     const ep=chapter();text('objective-progress','');
     setPhase('report');input.clear();$('radio').hidden=true;
     $('episode-frame').src='./assets/episodes/'+String(ep.id).padStart(2,'0')+'.webp';
@@ -232,7 +237,7 @@ async function start() {
     if(!initialized||starting)return;
     starting=true;input.clear();
     try{
-      await episodeAssets(chapter());
+      await Promise.all([episodeAssets(chapter()),loadWingmen(chapter())]);
       previousBlade=previousCue='';episodeDone=false;shotAim=0;introTime=0;lastHud=-1000;
       reserve.resupply();serviceNotice=0;timeFocus.reset();sound.setTimeScale(1);stage.style.setProperty('--focus','0');
       maps?.clearWaypoint();$('next-sortie').hidden=true;$('radio').hidden=true;radioTTL=0;
@@ -323,7 +328,7 @@ async function start() {
   document.addEventListener('fullscreenchange',()=>fs.setAttribute('aria-pressed',String(!!document.fullscreenElement)));
   const [gltf]=await startingAssets;
   combat=createCombat(THREE,scene,world,createUnits(THREE),[]);
-  combat.setFriendlySurfaces([craft.marker,allies.group,storyShips.group]);
+  combat.setFriendlySurfaces([craft.marker,allyRoot,storyShips.group]);
   combat.setStoryTargets(craft);
   suit=gltf.scene;actor.add(suit);
   let armor,g3Promise;
@@ -455,7 +460,7 @@ async function start() {
     previousBlade=saber.state.stage;
     jets.update(dt,{power:frame.fighter?0:vehicle.power,vertical:clamp(vehicle.vy/34,-1,1),speed:clamp(vehicle.speed/88,0,1),forward:vehicle.forward,airborne:vehicle.airborne&&!frame.fighter});
     storyShips.update(dt);
-    frame.airborne=vehicle.airborne;allies.update(dt,frame,combat.getBlips());
+    frame.airborne=vehicle.airborne;allies?.update(dt,frame,combat.getBlips());
     combat.update(dt,frame);
     const stats=combat.getHud();
     if(stats.cueKind==='opening'&&previousCue!=='opening')sound.play('opening');previousCue=stats.cueKind;

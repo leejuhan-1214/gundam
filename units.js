@@ -1,8 +1,8 @@
 import { prepareClassicRig, equipClassicUnit } from './classic-zeon-gear.js';
 import { enemyMotion } from './enemy-motion.js';
-import { sculptedCampaignSuit, attachFieldEquipment, loadSurfaceBake } from './campaign-suits.js';
+import { sculptedCampaignSuit, attachFieldEquipment, loadSurfaceBake, loadZeonKit } from './campaign-suits.js';
 import { applyZeonMarkings } from './zeon-markings.js';
-import { createSpaceEnemy } from './space-enemies.js';
+import { createSpaceEnemy, registerZeongModel } from './space-enemies.js';
 
 // Red Zaku by wintrez, CC BY 4.0. Game adaptation includes field paint, mobile optics and articulated hard-surface parts.
 let zakuArt;
@@ -14,9 +14,12 @@ const paintedKinds=new Set(['gyan','gelgoog','char-gelgoog','zgok','char-zgok'])
 const alias={green:'zaku',red:'char-zaku',commander:'char-zaku','zaku-ii':'zaku',zaku2:'zaku'};
 
 async function loadFieldModel(THREE,loader,key) {
+  if(key.startsWith('kit-')){await loadZeonKit(key.slice(4));return;}
+  if(key==='ms05-hardware'){const {preloadMS05Hardware}=await import('./early-zeon-hardware.js');await preloadMS05Hardware();return;}
   if(key==='surface'){await loadSurfaceBake();return;}
   if(key==='early'){({createEarlyZeon}=await import('./early-zeon-suits.js'));return;}
   const gltf=await loader.loadAsync(new URL('./assets/'+key+'.glb',import.meta.url).href);
+  if(key==='zeong'){registerZeongModel(THREE,gltf.scene);return;}
   if(key!=='zaku'){
     attachFieldEquipment(THREE,gltf.scene,key);
     prepareClassicRig(THREE,gltf.scene,key);
@@ -45,13 +48,13 @@ async function loadFieldModel(THREE,loader,key) {
 // An episode requests just the rigs used by its roster. Variants share one asset job.
 export function preloadZaku(THREE,loader,kinds){
   const keys=new Set();
-  for(const value of kinds??['zaku','dom','gouf','gyan','zaku-i']){
+  for(const value of kinds??['zaku','dom','gouf','gyan','zaku-i','zeong']){
     const name=typeof value==='string'?value:value?.kind,kind=alias[name]||name;
     if(kind==='zaku'||kind==='char-zaku')keys.add('zaku');
     else if(kind==='dom'||kind==='rick-dom')keys.add('dom');
-    else if(kind==='gouf')keys.add('gouf');
-    else if(paintedKinds.has(kind))keys.add('surface');
-    else if(earlyKinds.has(kind))keys.add('early');
+    else if(kind==='gouf'||kind==='zeong')keys.add(kind);
+    else if(paintedKinds.has(kind)){keys.add('surface');keys.add('kit-'+kind.replace('char-',''));}
+    else if(earlyKinds.has(kind)){keys.add('early');if(kind==='zaku-i')keys.add('ms05-hardware');}
   }
   const jobs=[];
   for(const key of keys){
@@ -309,7 +312,7 @@ export function createUnits(T) {
     return {group,muzzle,meleeSocket:joints.LHand,update:enemyMotion(joints,red?'char-zaku':'zaku')};
 
   }
-  const heights={'zaku-i':17.5,gogg:18.3,acguy:19.2,'zaku':17.5,'char-zaku':17.5,gouf:18.2,dom:18.6,'rick-dom':18.6,zgok:16.8,'char-zgok':16.8,gelgoog:19.2,'char-gelgoog':19.2,gyan:19.9,elmeth:20,zeong:17.3,'big-zam':59.6,'brau-bro':40.2,adzam:25,grabro:26,bigro:24,zakrello:14};
+  const heights={'zaku-i':17.5,gogg:18.3,acguy:19.2,'zaku':17.5,'char-zaku':17.5,gouf:18.2,dom:18.6,'rick-dom':18.6,zgok:16.8,'char-zgok':16.8,gelgoog:19.2,'char-gelgoog':19.2,gyan:19.9,elmeth:20,zeong:17.3,'big-zam':59.6,'brau-bro':60.2,adzam:25,grabro:26,bigro:24,zakrello:14};
   const spaceKinds=new Set(['elmeth','zeong','big-zam','brau-bro','adzam','grabro','bigro','zakrello']);
   function namedRig(group) {
     const names=['Hip','Chest','Head','MonoEyeScanner','LArm','RArm','LForearm','RForearm','LHand','RHand','LThigh','RThigh','LShin','RShin','LFoot','RFoot','Gun','Muzzle','MeleeSocket'];

@@ -4,7 +4,6 @@ import {geometryTools} from './campaign-suits.js';
 const workshops=new WeakMap();
 const face=[Math.PI/2,0,0],side=[0,0,Math.PI/2],TAU=Math.PI*2;
 const rubber=0x252a2e,iron=0x454b50,steel=0x788186,edge=0xa8ada4,brass=0xb59a62;
-const blue=0x5699c4,blueEdge=0x76afd0,deepBlue=0x31668a,navy=0x243d58;
 function station(T){
   if(!workshops.has(T))workshops.set(T,{...geometryTools(T),models:new Map()});return workshops.get(T);
 }
@@ -40,48 +39,16 @@ function nozzle(T,p,origin,direction,radius,length,metal=steel,deep=rubber){
   const center=new T.Vector3(...origin).addScaledVector(axis,length*.32);
   p.base.push({geo:new T.CylinderGeometry(radius*.56,radius*.51,length*.09,18),color:deep,at:center.toArray(),sz:[1,1,1],q});
 }
-// Keep the blue biceps from the source mesh while replacing the separate original pauldron castings.
-function preserveBiceps(T,arm){
-  const plates=arm.getObjectByName(arm.name+'Plates');
-  plates?.traverse(mesh=>{
-    if(!mesh.isMesh||mesh.material.name!=='Armor paint')return;
-    const source=mesh.geometry,attr=source.getAttribute('position'),index=source.index.array;
-    const linked=Int32Array.from({length:attr.count},(_,i)=>i),weld=new Map();let bottom=0;
-    function root(i){while(linked[i]!==i){linked[i]=linked[linked[i]];i=linked[i];}return i;}
-    for(let i=0;i<attr.count;i++){
-      const x=Math.round(attr.getX(i)*100),y=Math.round(attr.getY(i)*100),z=Math.round(attr.getZ(i)*100),key=x+','+y+','+z;
-      if(weld.has(key))linked[i]=weld.get(key);else weld.set(key,i);
-      if(attr.getY(i)<attr.getY(bottom))bottom=i;
-    }
-    for(let i=0;i<index.length;i+=3){const r=root(index[i]);linked[root(index[i+1])]=r;linked[root(index[i+2])]=r;}
-    const keep=[],bicep=root(bottom);
-    for(let i=0;i<index.length;i+=3)if(root(index[i])===bicep)keep.push(index[i],index[i+1],index[i+2]);
-    const geo=new T.BufferGeometry();for(const [key,buf] of Object.entries(source.attributes))geo.setAttribute(key,buf);geo.setIndex(keep);geo.computeBoundingSphere();mesh.geometry=geo;
-  });
-}
-function shoulder(T,p,s){
-  const x=s*.17;
-  p.hull(navy,[x,-.16,-.03],[[-1.16,1.24,1.36],[-1.02,1.69,1.68],[-.73,1.72,1.73],[-.45,1.47,1.52]],2.22,[0,0,-s*.12]);
-  p.hull(blue,[x,-.05,-.03],[[-1.04,1.63,1.68],[-.94,1.76,1.79],[-.75,1.79,1.82],[-.23,1.72,1.76],[.25,1.58,1.62],[.65,1.35,1.37],[.99,.99,1.00],[1.19,.64,.66],[1.27,.24,.29]],2.08,[0,0,-s*.12]);
-  // The main horn grows outward before hooking back; the fore and aft studs are shorter and flatter.
-  const main=[[s*.56,.70,-.14],[s*1.08,1.17,-.19],[s*1.60,1.77,-.23],[s*1.86,2.44,-.31],[s*1.75,3.10,-.42],[s*1.48,3.54,-.56]];
-  swept(T,p,deepBlue,main.slice(0,2),[.65,.52],5,22);swept(T,p,blue,main,[.56,.51,.36,.22,.10,.014],22,22);
-  for(const d of [-1,1]){
-    const start=[s*.27,.05,d*1.41],mount=[s*.37,.24,d*1.66],tip=[s*.54,.66,d*2.22];
-    swept(T,p,deepBlue,[start,mount],[.41,.35],5,18);swept(T,p,blueEdge,[mount,[s*.46,.41,d*1.95],tip],[.31,.20,.016],9,18);
+// The source palm supports four parallel cannon fingers and an offset thumb with bored tips.
+function fingerGun(T,p){
+  const gunBlue=0x3d628b,collar=0x395474;
+  for(const [z,len] of [[-.76,2.15],[-.34,2.36],[.12,2.45],[.56,2.23]]){
+    const x=.19;p.bar(iron,[x,-1.03,z],[x,-len+.22,z],.198);
+    for(const [y,r] of [[-1.27,.208],[-1.77,.193]])p.disk(gunBlue,[x,y,z],r,.32);
+    p.disk(collar,[x,-1.55,z],.20,.10);nozzle(T,p,[x,-len+.32,z],[0,-1,0],.205,.32,gunBlue);
   }
-}
-function goufHand(T,p){
-  p.disk(rubber,[0,-.09,0],.39,.52);p.hull(deepBlue,[0,-.65,.10],[[-.58,.66,.58],[-.42,.72,.64],[.25,.61,.53],[.42,.46,.42]],3.55);
-  p.plate(blue,[0,-.65,.52],[[-.57,.29],[.43,.36],[.61,.13],[.55,-.32],[-.51,-.37],[-.65,-.10]],.115,.047);
-  const fingers=[[-.55,.12,2.14],[-.20,.22,2.36],[.16,.23,2.46],[.52,.14,2.28]];
-  for(const [x,z,length] of fingers){
-    p.bar(iron,[x,-1.03,z],[x,-length+.35,z+.028],.192);
-    p.disk(blue,[x,-1.24,z],.204,.34);p.disk(blue,[x,-1.73,z+.02],.19,.32);
-    p.disk(rubber,[x,-1.51,z+.01],.188,.076);nozzle(T,p,[x,-length+.35,z+.028],[0,-1,0],.19,.35,blue);
-  }
-  const a=[-.57,-.58,.37],b=[-.89,-1.08,.64],c=[-.85,-1.65,.75];
-  p.ell(iron,a,[.24,.24,.25]);p.bar(deepBlue,a,b,.23);p.bar(blue,b,c,.193);nozzle(T,p,c,[.06,-1,.16],.185,.33,blue);
+  const a=[.06,-.64,.68],b=[-.07,-1.02,1.07],c=[-.17,-1.52,1.21];
+  p.ell(iron,a,[.24,.23,.23]);p.bar(gunBlue,a,b,.225);p.bar(collar,b,c,.195);nozzle(T,p,c,[-.08,-1,.18],.19,.30,gunBlue);
 }
 function wrapCable(T,p,pts,radii){
   const path=swept(T,p,0x51545a,pts,radii,22,12),v=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
@@ -91,36 +58,38 @@ function wrapCable(T,p,pts,radii){
     a.copy(v).addScaledVector(tangent,-.052);b.copy(v).addScaledVector(tangent,.052);p.bar(i%5===0?steel:0x62636b,a.toArray(),b.toArray(),r*1.085);
   }
 }
-function goufTorso(T,p){
-  // Sloped twin grilles follow the original upper-chest casting down to the cockpit seam.
-  for(const sign of [-1,1]){
-    const x=sign*.79,grille=[[-.56,-.49],[.51,-.49],[.63,.32],[.42,.52],[-.37,.55],[-.63,.30]];
-    p.plate(0x34465a,[x,2.49,1.63],grille,.16,.055,[-.28,0,sign*.035]);
-    p.plate(0x182a37,[x,2.48,1.80],grille.map(([x,y])=>[x*.84,y*.77]),.065,.026,[-.28,0,sign*.035]);
-    for(let i=0;i<4;i++){
-      const y=2.21+i*.183,z=1.90-(y-2.48)*.285;
-      p.box(0x415364,[x,y,z],[.81-i*.014,.061,.12],[-.42,0,sign*.035]);
-    }
-  }
-  p.plate(0x275283,[-.06,.77,1.59],[[-.52,-.63],[.51,-.63],[.64,.28],[.41,.74],[-.42,.74],[-.63,.28]],.11,.045,[-.12,0,0]);
-  p.plate(0xc99649,[-.06,.50,1.726],[[-.31,-.11],[.30,-.11],[.34,.10],[-.33,.10]],.035,.014,[-.12,0,0]);
-  // The original grey frame supports the welded rectangular pack, its side pipes and aft nozzles.
-  p.hull(0x353f4b,[-.07,1.76,-2.21],[[-1.52,1.46,.48],[-1.30,1.72,.66],[1.14,1.73,.68],[1.54,1.46,.52]],4.8);
-  for(const sign of [-1,1]){
-    const x=-.07+sign*.77;
-    p.hull(0x525e6d,[x,1.91,-2.66],[[-1.06,.62,.32],[-.90,.69,.45],[.83,.67,.43],[1.14,.54,.29]],4);
-    for(let i=0;i<4;i++)p.box(0x26313a,[x,1.83+i*.20,-3.095],[.85,.083,.071],[-.18,0,0]);
-    nozzle(T,p,[x,.52,-2.44],[0,-.74,-.67],.56,.81,0x606c79);
-  }
-  p.box(0x77818b,[-.07,2.08,-2.96],[.17,1.43,.12]);
-}
 function prepareGouf(T,group){
-  fitting(T,group.getObjectByName('Chest'),'Gouf armored grilles and thruster pack',p=>goufTorso(T,p));
-  for(const [name,s] of [['LArm',1],['RArm',-1]]){
-    const arm=group.getObjectByName(name);preserveBiceps(T,arm);fitting(T,arm,'Gouf '+name+' cast pauldron',p=>shoulder(T,p,s));
+  const head=group.getObjectByName('Head'),eye=group.getObjectByName('MonoEyeScanner');
+  const hand=group.getObjectByName('LHand');
+  fitting(T,hand,'Five-barrel left manipulator',p=>fingerGun(T,p));
+  const gun=group.getObjectByName('Gun'),muzzle=group.getObjectByName('Muzzle');muzzle.position.set(.19,-2.45,.12).sub(gun.position);muzzle.rotation.x=Math.PI/2;
+  // Set the travelling camera beneath the commander's brow on the authored head.
+  fitting(T,head,'Gouf horizontal visor',p=>{
+    p.ell(0x111723,[0,1.39,1.17],[.84,.187,.237]);
+    p.hull(0x426084,[0,1.67,1.01],[[-.19,.93,.41],[-.12,.94,.43],[.04,.77,.39],[.17,.38,.24]],2.14);
+  });
+  const optic=new T.Mesh(new T.SphereGeometry(.135,18,12),new T.MeshBasicMaterial({color:0xff3b88,toneMapped:false}));
+  optic.name='Mobile mono-eye lens';optic.position.set(0,.032,1.326);optic.scale.set(1,.85,.42);eye.add(optic);
+  const vane=group.getObjectByName('CommanderFin');
+  fitting(T,vane,'Gouf command blade',p=>{p.blade(0x3a5c83,[[0,-.30,.00,.166,.16],[0,.10,-.03,.150,.11],[0,.70,-.15,.102,.073],[0,1.26,-.33,.016,.019]]);});
+  const shield=group.getObjectByName('Gouf forearm shield');
+  if(shield){
+    shield.position.set(1.25,-1.18,.19);shield.rotation.set(-.07,.98,-.13,'YXZ');
+    const colors=shield.geometry.getAttribute('color');
+    for(let i=0;i<colors.count;i++)colors.setXYZ(i,colors.getX(i)*.74,colors.getY(i)*.59,colors.getZ(i)*.81);
+    // Fine chips follow the original plate's UVs, with heavier wear along the outer rolled lip.
+    const texSize=128,bytes=new Uint8Array(texSize*texSize*4);
+    let seed=4167;
+    for(let i=0;i<texSize*texSize;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const x=i%texSize,y=Math.floor(i/texSize),n=seed/4294967296,e=Math.min(x,y,texSize-1-x,texSize-1-y);
+      const light=n<(e<4?.28:.035)?(.70+n*.22):(.90+.10*n);
+      bytes.set([Math.round(245*light),Math.round(249*light),Math.round(255*light),255],i*4);
+    }
+    const paint=new T.DataTexture(bytes,texSize,texSize);paint.wrapS=paint.wrapT=T.RepeatWrapping;
+    paint.magFilter=T.LinearFilter;paint.minFilter=T.LinearMipmapLinearFilter;paint.generateMipmaps=true;paint.colorSpace=T.SRGBColorSpace;paint.needsUpdate=true;
+    shield.material=shield.material.clone();shield.material.map=paint;
   }
-  const hand=group.getObjectByName('LHand');hand.getObjectByName('LHandPlates')?.removeFromParent();fitting(T,hand,'Five-barrel left manipulator',p=>goufHand(T,p));
-  const gun=group.getObjectByName('Gun'),muzzle=group.getObjectByName('Muzzle');muzzle.position.set(.16,-2.47,.258).sub(gun.position);muzzle.rotation.x=Math.PI/2;
   const wrist=group.getObjectByName('RForearm');
   const mount=pivot(T,wrist,'HeatRodBase',[-.43,-1.75,.94]);
   const A=[[-.00,.00,.00],[-.28,-.31,.41],[-.73,-.66,.99],[-1.26,-1.03,1.56],[-1.82,-1.35,2.01]];
@@ -129,7 +98,6 @@ function prepareGouf(T,group){
   fitting(T,mid,'Heat rod articulated body',p=>wrapCable(T,p,B,[.184,.137]));
   const tail=pivot(T,mid,'HeatRodTipJoint',B.at(-1));const C=[[0,0,0],[-.10,-.44,.65],[.05,-.68,1.25],[.47,-.68,1.88],[.98,-.45,2.33],[1.48,-.08,2.61]];
   fitting(T,tail,'Heat rod tapered tip',p=>{wrapCable(T,p,C,[.142,.067]);p.ell(steel,C.at(-1),[.073,.069,.088]);});pivot(T,tail,'RodContact',C.at(-1));
-  const shield=group.getObjectByName('Gouf forearm shield');
   // The deactivated heat-sword handle stows on the inside face of the shield.
   if(shield)fitting(T,shield,'Shield sword stowage',p=>{p.bar(iron,[-.39,-1.09,-.29],[-.39,.71,-.29],.14);for(const y of [-.62,-.30,.03,.35])p.disk(rubber,[-.39,y,-.29],.16,.14);p.box(steel,[-.39,.58,-.29],[.69,.12,.24]);});
 }

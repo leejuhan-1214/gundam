@@ -1,0 +1,42 @@
+RX-77-2 Guncannon — articulated 3D model
+
+Hands used in the simulator and hangar
+“1/144 Gundam Hand [inc. f3d file]” by Shawn Rains (Spiderpiggie), 15 May 2021.
+https://www.thingiverse.com/thing:4859271
+https://archive.org/details/thingiverse-4859271
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The author supplied the Fusion 360 CAD assembly and three 1/144 printable poses.
+The digital GunplaHand_L_Chop.stl and GunplaHand_L_Point.stl geometry was used to
+make the two game grips. The palm, fingers and hinge pins were separated and
+simplified, the fingers were posed independently, and the hands were mirrored,
+scaled, repainted and fitted to the elbows and rifle. The adapted meshes are
+stored in rx77-hands.js. The license covers the creator's hand design.
+
+Full suit geometry built for this game
+The helmet, visor, torso, skirts, backpack, cannon assemblies, legs and rifle
+were newly modeled for this simulator. The following sources were used for
+proportions and visual comparison. Their meshes, photos and printed manual are
+not included in this game asset.
+
+Dalong.net — assembled Bandai HGUC No. 190 RX-77-2 Guncannon, 1/144. Front,
+back, underside, three-quarter and close views of the helmet, split shoulder
+shells, radiator banks, knees, ankle arches and backpack.
+https://www.dalong.net/reviews/hg/h190/h190_p.htm
+https://www.dalong.net/reviews/hg/h190/h190_i.htm
+Bandai Hobby — official instruction manual for the 2015 HGUC kit.
+https://manual.bandai-hobby.net/menus/detail/1003
+Gundam Official — original RX-77-2 series setting art.
+https://gundam-official.com/mecha/lqncfgpee52rnn2ma40fcux1
+
+Other artist-made 3D models located for comparison, with the licenses shown
+by their publishers. Sketchfab lists all three as downloadable for signed-in
+users. Their model files are not included in this build.
+
+RX-77-2 Guncannon — Kanin Pungeen, Creative Commons Attribution 4.0.
+https://sketchfab.com/3d-models/rx-77-2-guncannon-d4d9c00cb2db41e7a02e62a11b206dd5
+RX-77-2 Guncannon — Tigerar1, Sketchfab Free Standard license.
+https://sketchfab.com/3d-models/rx-77-2-guncannon-5c51dbfc45c64b29b72301144880a644
+GunCannon — HazramNamir, Creative Commons Attribution-NonCommercial-ShareAlike 4.0.
+https://sketchfab.com/3d-models/guncannon-60df09fe48fe40e982fdba044fdb13a4
