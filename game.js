@@ -534,12 +534,13 @@ async function start() {
     return combat.getHud();
   }
   let lastTime=null;
+  document.addEventListener('visibilitychange',()=>{lastTime=null;});
   renderer.setAnimationLoop(now=>{
     const realDt=lastTime===null?.016:Math.max(0,(now-lastTime)*.001);lastTime=now;
     if(document.hidden||paused()||starting)return;
     const dt=Math.min(.08,realDt);
     if(phase==='launch'){
-      const old=introTime;introTime+=dt*(mode==='assault'?3.5:1);
+      const old=introTime;introTime+=mode==='assault'?realDt*3.5:dt;
       if(old<5.55&&introTime>=5.55)sound.play('contact');
       if(old<3.8&&introTime>=3.8)radio({speaker:'amuro',text:'메인 카메라가 켜졌어. 움직일 수 있어!'},3.8);
       const t=Math.min(introTime/8.4,1);introView(t);if(t===1)finishIntro();
