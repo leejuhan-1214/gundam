@@ -1,0 +1,23 @@
+Gundam Musou: Side 7
+
+Game, original stage, roster, combat, audio, effects, animation and network play by Jonathan Tan.
+Original game: https://jonathanjtan.github.io/dwg/
+Original source and full credits: https://github.com/jonathanjtan/dwg
+This edition loads the published game's browser modules and fits replacement armor to its animated rigs.
+
+Gundam RX-78 by Davix
+https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad
+
+Red Zaku by wintrez
+https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863
+
+The two models above are used under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+Adaptations include segmentation, reduced geometry, socket and rig alignment, paint variations and optical sensors.
+
+RX-77-2 hand components use the 1/144 Gundam Hand by Shawn Rains (Spiderpiggie), adapted under CC BY 4.0.
+https://www.thingiverse.com/thing:4859271
+https://creativecommons.org/licenses/by/4.0/
+See ../assets/rx77-hands-CREDIT.txt for the original hand attribution and modifications.
+
+Mobile Suit Gundam and its characters and designs belong to Sotsu and Sunrise.

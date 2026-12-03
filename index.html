@@ -1,146 +1,60 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0e1922">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23101c25'/%3E%3Cpath d='M17 17h35l-6 9H26l-3 5h22l-10 16H10l5-8h16l3-5H12z' fill='%23f4b54d'/%3E%3C/svg%3E">
-  <title>기동전사 건담 · U.C. 0079</title>
-  <link rel="stylesheet" href="./ui.css?v=29fd308">
-  <link rel="stylesheet" href="./campaign.css?v=9cbe553c1">
-  <script type="importmap" id="release-imports">
-  {
-    "imports": {
-      "three": "./vendor/three.module.min.js",
-      "./allied-armor.js": "./allied-armor.js?v=29fd308",
-      "./campaign-suits.js": "./campaign-suits.js?v=5390e82d4",
-      "./classic-zeon-gear.js": "./classic-zeon-gear.js?v=5390e82d4",
-      "./early-zeon-armor.js": "./early-zeon-armor.js?v=29fd308",
-      "./early-zeon-suits.js": "./early-zeon-suits.js?v=29fd308",
-      "./model-gallery.js": "./model-gallery.js?v=29fd308",
-      "./model-gallery-stage.js": "./model-gallery-stage.js?v=5390e82d4",
-      "./space-enemies.js": "./space-enemies.js?v=29fd308",
-      "./units.js": "./units.js?v=5390e82d4",
-      "./zeon-classic-armor.js": "./zeon-classic-armor.js?v=5390e82d4",
-      "./model-gallery.css": "./model-gallery.css?v=29fd308",
-      "./assets/gouf.glb": "./assets/gouf.glb?v=5390e82d4",
-      "./assets/zeon-surface.bin": "./assets/zeon-surface.bin?v=5390e82d4",
-      "./gelgoog-model.js": "./gelgoog-model.js?v=5390e82d4",
-      "./gyan-model.js": "./gyan-model.js?v=5390e82d4",
-      "./model-references.js": "./model-references.js?v=5390e82d4",
-      "./assault-campaign.js": "./assault-campaign.js?v=9cbe553c1",
-      "./assault-radar.js": "./assault-radar.js?v=9cbe553c1",
-      "./campaign.css": "./campaign.css?v=9cbe553c1",
-      "./campaign.js": "./campaign.js?v=9cbe553c1",
-      "./combat.js": "./combat.js?v=9cbe553c1",
-      "./game.js": "./game.js?v=1a1fb6fd5",
-      "./sound.js": "./sound.js?v=9cbe553c1"
-    }
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0a0e16">
+  <title>Gundam Musou: Side 7</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&amp;family=Russo+One&amp;family=Noto+Sans+JP:wght@700;900&amp;display=swap">
+  <link id="native-style" rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/style.css">
+  <style>
+    html,body { margin:0; background:#0a0e16; color:#edf1f8; }
+    #boot-message { min-height:100dvh; display:grid; place-content:center; justify-items:center; gap:15px; padding:20px; box-sizing:border-box; font:600 18px Rajdhani,system-ui,sans-serif; text-align:center; }
+    #boot-message p { margin:0; } #boot-message a { color:#b5daee; }
+    #boot-message button { padding:.45em 1.2em; cursor:pointer; font:inherit; }
+  </style>
+  <script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+    "dwg-original/": "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/rig.js": "./musou/rig.js?v=654b1fdab2",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/voxel.js": "./musou/gear.js?v=08af9f92d2",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/gundam.js": "./musou/definitions.js?v=9afbc115d7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/guncannon.js": "./musou/definitions.js?v=9afbc115d7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/guntank.js": "./musou/definitions.js?v=9afbc115d7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/zaku.js": "./musou/definitions.js?v=9afbc115d7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/gm.js": "./musou/definitions.js?v=9afbc115d7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/ball.js": "./musou/definitions.js?v=9afbc115d7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/deltaplus.js": "./musou/definitions.js?v=9afbc115d7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/f91.js": "./musou/definitions.js?v=9afbc115d7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/x1kai.js": "./musou/definitions.js?v=9afbc115d7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/sazabi.js": "./musou/definitions.js?v=9afbc115d7",
+    "./musou/definitions.js": "./musou/definitions.js?v=9afbc115d7",
+    "./musou/entry.js": "./musou/entry.js?v=a959c33101",
+    "./musou/gear.js": "./musou/gear.js?v=08af9f92d2",
+    "./musou/models.js": "./musou/models.js?v=380fe381cc",
+    "./musou/rig.js": "./musou/rig.js?v=654b1fdab2",
+    "./musou/roster-armor.js": "./musou/roster-armor.js?v=819fe092f0",
+    "./musou/roster-surface.js": "./musou/roster-surface.js?v=c6d44a4fb8",
+    "./musou/rx-armor.js": "./musou/rx-armor.js?v=45c5594e03",
+    "./musou/support-armor.js": "./musou/support-armor.js?v=73a78059c9",
+    "./musou/zeon-armor.js": "./musou/zeon-armor.js?v=0dba97e7ed",
+    "./vendor/meshopt_simplifier.mjs": "./vendor/meshopt_simplifier.mjs?v=c3098ee4cb"
   }
+}
   </script>
+  <script type="module" src="./musou/entry.js?v=a959c33101"></script>
 </head>
 <body>
-<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol><symbol id="i-controls" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M5 9h1m3 0h1m3 0h1m3 0h1M5 12h1m3 0h1m3 0h1m3 0h1m-10 3h8"/></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></symbol><symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 4 6 8H3v8h3l5 4zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol><symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="m17 10 4-3v10l-4-3z"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></symbol><symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 8h16m-4-4 4 4-4 4M21 16H5m4-4-4 4 4 4"/></symbol><symbol id="i-boost" viewBox="0 0 24 24"><path d="m3 10 7-6v5l7-5v5l4-3-4 9-7 5v-5l-7 5z"/></symbol><symbol id="i-rise" viewBox="0 0 24 24"><path d="m5 13 7-7 7 7M12 6v14M5 3h14"/></symbol><symbol id="i-fall" viewBox="0 0 24 24"><path d="m5 11 7 7 7-7m-7 7V4M5 21h14"/></symbol><symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2m-9-11-3 3"/></symbol><symbol id="i-interact" viewBox="0 0 24 24"><path d="M9 12V5a2 2 0 0 1 4 0v5l2-1 4 2v5l-3 5H9l-5-7 2-2z"/></symbol><symbol id="i-brake" viewBox="0 0 24 24"><path d="M3 5v14m5-6 11 6V5z"/></symbol><symbol id="i-hold" viewBox="0 0 24 24"><path d="M3 12h18m-14-4 3-3 3 3m-6 8 3 3 3-3"/></symbol><symbol id="i-hp" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5z"/></symbol><symbol id="i-charge" viewBox="0 0 24 24"><path d="m14 2-10 12h7l-1 8L21 9h-8z"/></symbol><symbol id="i-weapon" viewBox="0 0 24 24"><path d="M3 9h13l2-2h4v3l-5 2H9l-2 4H4l1-4H2z"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol></defs></svg>
-  <main id="stage" data-phase="ready" aria-label="기동전사 건담 일년전쟁 캠페인">
-    <canvas id="scene" tabindex="0" aria-label="건담 전투 장면"></canvas>
-    <div id="cockpit-frame" aria-hidden="true"><i></i><i></i><b></b></div>
-    <div class="vignette" aria-hidden="true"></div>
-    <nav class="stage-tools" aria-label="게임 메뉴">
-      <button id="gallery-toggle" hidden type="button" class="gallery-toggle" data-gallery aria-haspopup="dialog"><img src="./assets/icons/rotate-3d.svg" width="18" height="18" alt="">모델링</button>
-      <button id="pause-toggle" hidden class="pause-toggle" type="button" aria-label="일시 정지 및 조작 메뉴" aria-haspopup="dialog" aria-controls="pause-dialog" title="일시 정지"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"/></svg></button>
-    </nav>
-    <p id="gallery-error" role="status" hidden>기체 뷰어를 열 수 없습니다. 모델링 버튼을 눌러 다시 시도하세요.</p>
-    <div class="stage-orders">
-      <section id="assault-hud" class="play-hud" aria-label="전역 돌파 진행 상황" hidden>
-        <canvas id="assault-radar" width="192" height="192" role="img" aria-label="적 위치 레이더"></canvas>
-        <div class="assault-readout">
-          <div class="assault-heading">
-            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg>
-            <div><strong id="assault-sector"></strong><span id="assault-count" aria-live="polite" aria-atomic="true"></span></div>
-          </div>
-          <div id="assault-boss" hidden>
-            <div class="assault-boss-heading"><span>강적</span><strong id="assault-boss-name"></strong></div>
-            <progress id="assault-boss-fill" max="100" value="100" aria-label="강적 내구도" aria-describedby="assault-boss-name"></progress>
-          </div>
-        </div>
-      </section>
-      <div id="objective-toast" class="play-hud mission-objective" role="status" hidden><span id="objective"></span><strong id="objective-progress"></strong></div>
-      <div class="play-hud combat-news"><span id="battle-note" role="status"></span></div>
-    </div>
-    <div id="mission-marker" aria-hidden="true" hidden><span>◇</span><small></small></div>
-    <svg id="crosshair" class="play-hud reticle" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <defs><path id="aim-ticks" d="M24 4v9m0 22v9M4 24h9m22 0h9"/><path id="hit-ticks" d="m8 8 6 6m20 20 6 6M40 8l-6 6M14 34l-6 6"/></defs>
-      <g stroke-linecap="round"><use href="#aim-ticks" stroke="#101921" stroke-width="5.5"/><use href="#aim-ticks" stroke="#fffdf2" stroke-width="2.5"/></g>
-      <circle cx="24" cy="24" r="3" fill="#ffe489" stroke="#101921" stroke-width="1.8"/>
-      <g class="hit-marker" stroke-linecap="round"><use href="#hit-ticks" stroke="#241510" stroke-width="5.5"/><use href="#hit-ticks" stroke="#ffc168" stroke-width="2.8"/></g>
-    </svg>
-    <span id="lock-on" class="play-hud" aria-hidden="true" hidden></span>
-    <div id="duel-cue" class="play-hud" hidden><strong></strong><i></i></div>
-    <section id="radio" aria-live="polite" aria-atomic="true" hidden><div class="radio-face"><img alt=""></div><div><strong id="speaker"></strong><p id="dialogue"></p></div></section>
-    <section class="play-hud flight-deck" aria-label="기체 내구도와 추진 잔량">
-      <div class="meter-row" title="내구도"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hp"/></svg><span class="sr-only">내구도</span><div class="meter hp-bar" aria-hidden="true"><i></i></div><b id="hp">100</b></div>
-      <div class="meter-row" title="추진 잔량"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-charge"/></svg><span class="sr-only">추진 잔량</span><div class="meter energy-bar" aria-hidden="true"><i></i></div><b id="energy">100</b></div>
-    </section>
-    <div class="play-hud weapon-readout" aria-label="선택 무장과 잔탄"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-weapon"/></svg><span id="weapon-name">빔 라이플</span><strong id="weapon-stock"></strong><span id="weapon-state"></span></div>
-    <span id="time-status" class="play-hud" hidden></span>
-    <div class="play-hud touch-controls" aria-label="터치 조종"><div class="dpad"><button type="button" data-key="KeyW" class="move-up" aria-label="앞으로" title="앞으로"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-up"/></svg></button><button type="button" data-key="KeyA" class="move-left" aria-label="왼쪽으로" title="왼쪽으로"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg></button><button type="button" data-key="KeyS" class="move-down" aria-label="뒤로" title="뒤로"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-down"/></svg></button><button type="button" data-key="KeyD" class="move-right" aria-label="오른쪽으로" title="오른쪽으로"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button></div><div class="touch-bank"><button type="button" data-key="KeyC" class="" aria-label="시간 집중" title="시간 집중"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-focus"/></svg></button><button type="button" data-key="KeyR" class="" aria-label="상호작용·보급" title="상호작용·보급"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-interact"/></svg></button><button type="button" data-key="KeyK" class="" aria-label="무장 전환" title="무장 전환"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-swap"/></svg></button><button type="button" data-key="KeyH" class="" aria-label="고도 유지" title="고도 유지"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hold"/></svg></button><button type="button" data-key="KeyB" class="" aria-label="감속" title="감속"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-brake"/></svg></button><button type="button" data-key="ShiftLeft" class="" aria-label="부스트" title="부스트"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-boost"/></svg></button><button type="button" data-key="KeyX" class="" aria-label="하강·앉기" title="하강·앉기"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-fall"/></svg></button><button type="button" data-key="Space" class="" aria-label="상승" title="상승"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-rise"/></svg></button><button type="button" data-key="KeyJ" class="fire" aria-label="공격" title="공격"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cross"/></svg></button></div></div>
-    <section id="episode-report" aria-labelledby="report-title" aria-describedby="report-text" hidden>
-      <img id="episode-frame" alt=""><div class="report-copy"><span id="report-number"></span><h2 id="report-title" tabindex="-1"></h2><p id="report-text"></p>
-      <div class="report-actions"><button type="button" id="next-sortie" class="primary" hidden>다음 화 시작</button><button type="button" id="return-record">작전 메뉴</button></div></div>
-    </section>
-    <section id="defeat-panel" aria-labelledby="defeat-title"><h2 id="defeat-title">기체 대파</h2><button type="button" id="respawn" class="primary">다시 출격</button></section>
-    <div id="loading" role="status"><i></i><span id="loading-label">작전 구역 불러오는 중</span></div>
-  </main>
-  <dialog id="pause-dialog" aria-labelledby="pause-title">
-    <div class="pause-inner">
-      <header class="pause-head"><div><span id="episode-label"></span><h1 id="pause-title">일시 정지</h1></div>
-        <button type="button" id="resume" class="primary"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg>계속하기</button></header>
-      <p id="pause-objective"></p>
-      <button type="button" id="skip" class="skip-intro" hidden>출격 연출 건너뛰기 <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
-      <details id="operations"><summary>작전 모드와 출격 지점</summary><div class="operations-body">
-        <div class="operation-modes" role="group" aria-label="작전 모드">
-          <button type="button" id="mode-assault" aria-pressed="true" aria-controls="chapter-select"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cross"/></svg><span>전역 돌파</span></button>
-          <button type="button" id="mode-story" aria-pressed="false" aria-controls="chapter-select"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg><span>스토리 <small>전 43화</small></span></button>
-        </div>
-        <div class="fields"><label for="chapter-select"><span id="chapter-label">전역</span><select id="chapter-select"></select></label>
-        <label for="unit-select">기체 도색<select id="unit-select"><option value="rx78">RX-78-2 TV판 도색</option><option value="g3">RX-78-3 G-3 컬러</option></select></label></div>
-        <p id="briefing"></p><button id="launch" class="apply" type="button"><span id="launch-label">선택한 작전 시작</span></button></div>
-      </details>
-      <section aria-labelledby="controls-title" class="controls-section"><h2 id="controls-title">조작</h2>
-        <dl id="help-list">
-          <div><dt>이동 · 선회</dt><dd><kbd>WASD</kbd><span>/</span><kbd>Q</kbd><kbd>E</kbd></dd></div>
-          <div><dt>조준 · 시점 회전</dt><dd>마우스 이동 · 터치 드래그</dd></div>
-          <div><dt>시선 방향 비행</dt><dd>공중에서 <kbd>W</kbd></dd></div>
-          <div><dt>부스트</dt><dd><kbd>Shift</kbd><span>/</span><kbd>F</kbd></dd></div>
-          <div><dt>공격 · 사벨 연격</dt><dd>좌클릭<span>/</span><kbd>J</kbd></dd></div>
-          <div><dt>상승 · 하강/앉기</dt><dd><kbd>Space</kbd><span>/</span><kbd>X</kbd></dd></div>
-          <div><dt>무장 전환</dt><dd>우클릭<span>/</span><kbd>K</kbd></dd></div>
-          <div><dt>감속 · 고도 유지</dt><dd><kbd>B</kbd><span>/</span><kbd>H</kbd></dd></div>
-          <div><dt>무장 직접 선택</dt><dd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dd></div>
-          <div><dt>시간 집중</dt><dd><kbd>C</kbd></dd></div>
-          <div><dt>상호작용 · 보급</dt><dd><kbd>R</kbd></dd></div>
-          <div><dt>시점 전환 · 지도</dt><dd><kbd>V</kbd><span>/</span><kbd>M</kbd></dd></div>
-          <div><dt>일시 정지 · 재개</dt><dd><kbd>Esc</kbd></dd></div>
-        </dl>
-        <p class="service-help">전투 화면을 클릭하면 마우스로 계속 돌아볼 수 있습니다. <kbd>Esc</kbd>로 커서를 풀고 메뉴를 엽니다. 공중에서 아래를 보며 <kbd>W</kbd>를 누르면 그쪽으로 하강합니다.</p>
-        <p class="service-help">작전 표식에서 <kbd>R</kbd>을 눌러 상호작용합니다. 출격 지점이나 아군 함선 옆에 정지해 <kbd>R</kbd>을 2.5초 누르면 보급됩니다.</p>
-      </section>
-      <nav class="pause-tools" aria-label="화면과 소리">
-        <button id="view" type="button"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-camera"/></svg><span id="view-label">후방 시점</span></button>
-        <button id="open-gallery" type="button" data-gallery aria-haspopup="dialog"><img src="./assets/icons/rotate-3d.svg" width="16" height="16" alt="">모델링</button>
-        <button id="open-map" type="button" aria-haspopup="dialog"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg>전역 지도</button>
-        <button id="sound" type="button" aria-pressed="false" aria-label="효과음 끄기"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound"/></svg><span>효과음</span></button>
-        <button id="fullscreen" type="button"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-fullscreen"/></svg>전체 화면</button>
-      </nav>
-      <details class="credit-details"><summary>제작 정보 · 라이선스</summary>    <p class="credits">3D 모델 <a href="https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad" target="_blank" rel="noopener noreferrer">Gundam RX-78 · Davix</a> · <a href="https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863" target="_blank" rel="noopener noreferrer">Red Zaku · wintrez</a> · <a href="https://sketchfab.com/3d-models/gundam-dom-e8a7b9e09b9e4b61afa6affd4e0263a6" target="_blank" rel="noopener noreferrer">Dom · Nommoc</a> · <a href="https://sketchfab.com/3d-models/whitebase-91fa594e224d44d193cb17463581a34c" target="_blank" rel="noopener noreferrer">Whitebase · Colus.Lo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)<br>게임용 경량화, 관절·동작, 광학 센서와 도색 수정 · <a href="./assets/gouf-CREDIT.txt" target="_blank" rel="noopener">구프 · Kunihiro Ando (MIT)</a> · <a href="./assets/ms05-hardware-CREDIT.txt" target="_blank" rel="noopener">자쿠 I</a> · <a href="./assets/rx77-hands-CREDIT.txt" target="_blank" rel="noopener">건캐논</a> · <a href="./assets/zeong-CREDIT.txt" target="_blank" rel="noopener">지옹 · Kunihiro Ando (MIT)</a> · <a href="./assets/classic-zeon-CREDIT.txt" target="_blank" rel="noopener">즈고크 · 걍 · 겔구그</a><br>작품·인물 원화·TV 장면 © 創通・サンライズ · <a href="https://gundam-official.com/series/mobile-suit-gundam" target="_blank" rel="noopener noreferrer">기동전사 건담 공식 자료</a> · <a href="https://gundam-official.com/mecha/qdecwpa9xw0xtloz6awdxz59" target="_blank" rel="noopener noreferrer">건탱크 설정화</a> · <a href="https://gundam-official.com/mecha/lqncfgpee52rnn2ma40fcux1" target="_blank" rel="noopener noreferrer">건캐논 설정화</a><br>에피소드별 교신은 게임을 위해 쓴 대사입니다.<br>비행 조작 참고 <a href="https://leejuhan-1214.github.io/roadster/" target="_blank" rel="noopener noreferrer">Roadster</a> · 조준 조작 참고 <a href="https://leejuhan-1214.github.io/levi-odm-game/" target="_blank" rel="noopener noreferrer">Levi ODM</a></p></details>
-    </div>
-  </dialog>
-  <dialog id="map-dialog" aria-labelledby="map-title">
-    <div class="dialog-head"><div><i class="icon map-icon"></i><h2 id="map-title">전역 작전 지도</h2></div><button id="close-map" type="button" aria-label="지도 닫기"><i class="icon close"></i></button></div>
-    <canvas id="world-map" width="800" height="560" aria-label="내 기체, 적 기체와 구역 위치를 표시하는 전역 지도"></canvas>
-    <div class="nav-tray"><span id="map-nav-info">지도를 눌러 목적지를 지정하세요.</span><button type="button" id="clear-waypoint">목적지 해제</button></div>
-    <div class="map-key"><span><i class="own-dot"></i>내 기체</span><span><i class="enemy-dot"></i>적 기체</span><span><i class="waypoint-dot"></i>목적지</span></div>
-  </dialog>
-  <script type="module" src="./game.js?v=1a1fb6fd5"></script>
+  <div id="boot-message" role="status"><div class="spinner"></div><p>Preparing Side 7…</p></div>
+  <noscript>This game requires JavaScript.</noscript>
 </body>
 </html>
