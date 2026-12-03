@@ -1,13 +1,194 @@
-// Show the matching unit card in the boss gauge. The stage supplies the original
-// shared commander model for Denim and Gene in both solo and co-op play.
-import {Commanders as NativeCommanders} from 'dwg-original/src/game/commander.js?native';
+// Melee, falls, death, navigation, allied capture and scoring use the published commander system.
+// Extra models use its ordinary net snapshots, including their limb poses and switched weapon nodes.
+import * as T from 'three';
+import {Commander as Officer,Commanders as Officers} from 'dwg-original/src/game/commander.js?native';
+import {poseFrom,lerpPose,P} from 'dwg-original/src/core/rig.js';
+import {localizedOfficer} from './mission.js';
 export * from 'dwg-original/src/game/commander.js?native';
 
-export class Commanders extends NativeCommanders {
-  add(config) {
-    if (['denim', 'gene', 'captain'].includes(config.name)) {
-      return super.add({...config, unit:config.name});
+const heavySocket={part:'gun',point:[0,.31,1.2],axis:[0,0,1]};
+const tactics={
+  gouf:{shots:5,interval:.095,windup:.67,cool:5.4,near:11,far:27,damage:1.28,flash:0xffb859,
+    shoulder:'uArmL',socket:{part:'fArmL',point:[.282495,-.891596,.031474],axis:[.132554,-.990516,-.036153]},attacks:[['N1','N2'],['N3','N4']]},
+  zgok:{shots:2,interval:.28,windup:.69,cool:4.6,near:8,far:21,damage:2.40,flash:0x8de4ff,
+    shoulder:'uArmR',socket:{part:'hand',point:[-.023686,-.207372,.006452],axis:[0,-1,0]},attacks:[['N1','N2'],['N3']]},
+  dom:{shots:1,interval:0,windup:.92,cool:4.1,near:8,far:35,damage:5.1,flash:0xff984c,
+    shoulder:'uArmR',socket:heavySocket,attacks:[['N3'],['N2','N3']]},
+  rickdom:{shots:2,interval:.44,windup:.82,cool:3.7,near:8,far:42,damage:3.9,flash:0xffb44e,
+    shoulder:'uArmR',socket:heavySocket,attacks:[['N1','N3'],['N3','N4']]}
+};
+
+const steady=poseFrom({
+  y:-.11,torso:[.04,-.12,0],head:[-.04,.10,0],
+  uArmR:[-1.43,-.03,-.12],fArmR:[-.08,0,0],hand:[1.50,.04,0],
+  uArmL:[-.62,.14,.22],fArmL:[-.71,0,0],
+  thighR:[-.19,0,-.12],shinR:[.27,0,0],thighL:[-.15,0,.14],shinL:[.23,0,0]
+});
+const finger=poseFrom({torso:[.10,.25,0],head:[-.05,-.22,0],uArmL:[-1.39,0,.08],fArmL:[-.09,0,0],
+  uArmR:[-.34,0,-.41],fArmR:[-.68,0,0],hand:[0,0,0]},steady);
+const claw=poseFrom({torso:[.15,-.25,0],uArmR:[-1.48,0,-.13],hand:[0,0,0],
+  uArmL:[-.72,0,.37],fArmL:[-.75,0,0]},steady);
+
+class AssaultOfficer extends Officer{
+  constructor(game,cfg){
+    super(game,cfg);
+    this.tactics=tactics[cfg.name];
+    this.salvo=0;
+    this.muzzle=new T.Vector3();
+    this.bearing=new T.Vector3();
+    this.aimPoint=new T.Vector3();
+    this.fireAxis=new T.Vector3();
+    this.targetQuaternion=new T.Quaternion();
+    this.jointQuaternion=new T.Quaternion();
+    this.parentQuaternion=new T.Quaternion();
+    this.weaponShots=[];
+    const collisionEdge=cfg.def.enemySockets?.melee;
+    if(collisionEdge){
+      // The engine supplies the native saber grip to the trail. Follow the real rod/claw
+      // endpoint instead, once per simulated frame, including replicated guests.
+      const push=this.trail.push.bind(this.trail);
+      this.trail.push=(base,tip,active)=>{
+        const n=this.rig.nodes[collisionEdge.part];
+        if(n&&active){
+          this.animateGear(this.bladeReach||0);
+          tip.fromArray(collisionEdge.point);n.localToWorld(tip);
+          base.fromArray(collisionEdge.axis).transformDirection(n.matrixWorld).multiplyScalar(-.25).add(tip);
+        }
+        push(base,tip,active);
+      };
     }
-    return super.add(config);
+  }
+
+  setState(state){
+    super.setState(state);
+    if(state==='aim'){this.fired=0;this.aimLocked=false;}
+  }
+
+  startCombo(){
+    const combos=this.tactics.attacks;
+    this.combo=combos[this.salvo++%combos.length];
+    this.comboIdx=0;
+    this.startComboStep();
+  }
+
+  walkPose(target,dt,post){
+    super.walkPose(target,dt,post);
+    if(this.name!=='dom'&&this.name!=='rickdom')return;
+    // Hover skirts glide level above the street while the lower legs absorb small changes of direction.
+    for(const node of ['thighR','thighL','shinR','shinL'])target[P[node]*3]*=.23;
+  }
+
+  muzzleSocket(){
+    return this.cfg.def.enemySockets?.muzzle||this.tactics.socket;
+  }
+
+  aimGun(socket,dir){
+    const rig=this.rig,n=rig.nodes[socket.part],shoulder=rig.nodes[this.tactics.shoulder];
+    rig.root.updateMatrixWorld(true);
+    this.fireAxis.fromArray(socket.axis).transformDirection(n.matrixWorld);
+    this.targetQuaternion.setFromUnitVectors(this.fireAxis,dir);
+    shoulder.getWorldQuaternion(this.jointQuaternion);
+    shoulder.parent.getWorldQuaternion(this.parentQuaternion).invert();
+    shoulder.quaternion.copy(this.parentQuaternion.multiply(this.targetQuaternion).multiply(this.jointQuaternion)).normalize();
+    const p=P[this.tactics.shoulder]*3;
+    this.pose[p]=shoulder.rotation.x;this.pose[p+1]=shoulder.rotation.y;this.pose[p+2]=shoulder.rotation.z;
+    shoulder.updateWorldMatrix(false,true);
+    n.localToWorld(this.muzzle.fromArray(socket.point));
+  }
+
+  fire(dt,hero){
+    const g=this.game,a=this.tactics,rig=this.rig,socket=this.muzzleSocket();
+    this.t+=dt;this.invuln=Math.max(0,this.invuln-dt);this.flash=Math.max(0,this.flash-5*dt);
+    this.vel.x=0;this.vel.z=0;this.pos.y=Math.max(0,this.pos.y-dt*10);
+    this.x=this.pos.x;this.y=this.pos.y;this.z=this.pos.z;
+    if(!this.aimLocked){
+      this.aimPoint.copy(hero.pos);this.aimPoint.y+=hero.npc?1.25:1.55;
+      const desired=Math.atan2(this.aimPoint.x-this.pos.x,this.aimPoint.z-this.pos.z);
+      const diff=Math.atan2(Math.sin(desired-this.heading),Math.cos(desired-this.heading));
+      this.heading+=diff*(1-Math.exp(-dt*12));
+    }
+    const goal=this.name==='gouf'?finger:this.name==='zgok'?claw:steady;
+    lerpPose(this.pose,this.prev,goal,Math.min(1,this.t/.20));
+    rig.root.position.copy(this.pos);rig.root.rotation.y=this.heading;rig.applyPose(this.pose);
+    rig.nodes.gun.visible=true;rig.nodes.hawk.visible=false;rig.setFlash(this.flash,0xffffff);
+    rig.root.updateMatrixWorld(true);
+    const n=rig.nodes[socket.part];n.localToWorld(this.muzzle.fromArray(socket.point));
+    this.bearing.subVectors(this.aimPoint,this.muzzle).normalize();
+    this.aimGun(socket,this.bearing);
+    // After the wind-up the line stays fixed, leaving room to evade before the projectile arrives.
+    if(!this.aimLocked&&this.t>=.26){
+      this.aimLocked=true;
+      if(!hero.npc)g.fx.aimLine(this.muzzle,this.aimPoint,a.windup-.26+a.interval*(a.shots-1));
+    }
+    if(this.t>=a.windup+this.fired*a.interval&&this.fired<a.shots){
+      this.bearing.subVectors(this.aimPoint,this.muzzle).normalize();
+      const rounds=g.projectiles.bullets,count=rounds.length;
+      g.projectiles.enemyBullet(this.muzzle,this.bearing,a.damage);
+      if(this.name!=='gouf'&&rounds.length>count)this.weaponShots.push({round:rounds[count],last:this.muzzle.clone(),next:0});
+      g.fx.muzzle(this.muzzle,this.bearing,a.flash,this.name==='gouf'?.54:this.name==='zgok'?.89:1.42);
+      if(this.name==='dom'||this.name==='rickdom')g.audio.play('bazooka',{vol:.68,at:this.muzzle});
+      this.fired++;
+    }
+    this.trailOn=false;this.trail.mesh.visible=false;
+    if(this.t>a.windup+(a.shots-1)*a.interval+.36){
+      this.setState('idle');this.cd=.84;this.nextShot=g.time+a.cool/g.difficulty.aggression;
+    }
+  }
+
+  animateGear(melee){
+    this.cfg.def.animateEnemyArmor?.(this.rig,{melee,aimYaw:this.pose[P.head*3+1],time:this.game.time});
+  }
+
+  roundEffects(dt){
+    const g=this.game,beam=this.name==='zgok';
+    for(let i=this.weaponShots.length-1;i>=0;i--){
+      const shot=this.weaponShots[i],round=shot.round,live=g.projectiles.bullets.includes(round);
+      shot.next-=dt;
+      if(!live||shot.next<=0){
+        if(beam)g.fx.streak(shot.last,round.p,0xa8ecff);
+        else if(live)g.fx.puff(round.p,1,.43,.60,.38,.15);
+        else if(round.life<round.max){g.fx.sparks(round.p,11,0xffaf64,8);g.fx.puff(round.p,3,.42,.76,1.1,.7);}
+        shot.last.copy(round.p);shot.next=beam?.08:.13;
+      }
+      if(!live)this.weaponShots.splice(i,1);
+    }
+  }
+
+  update(dt){
+    const g=this.game,a=this.tactics;
+    this.roundEffects(dt);
+    const hero=this.npcTarget?.alive?this.npcTarget:g.players[this.targetIdx||0]||g.hero;
+    const away=this.home&&Math.hypot(hero.pos.x-this.home.x,hero.pos.z-this.home.z)>(this.cfg.leash||30);
+    const range=Math.hypot(hero.pos.x-this.pos.x,hero.pos.z-this.pos.z);
+    if(this.state==='idle'&&!away&&hero.alive&&hero.state!=='intro'&&this.cd<=0&&g.time>=this.nextShot&&range>=a.near&&range<a.far){
+      this.setState('aim');
+    }
+    if(this.state==='aim'&&hero.alive)this.fire(dt,hero);
+    else{
+      if(this.state==='aim'){this.setState('idle');this.cd=.4;}
+      super.update(dt);
+    }
+    const melee=this.state==='combo'?Math.max(0,Math.sin(Math.min(1,this.moveT/.48)*Math.PI)):0;
+    this.animateGear(melee);
+    this.bladeReach=melee;
+  }
+
+  netState(){return {...super.netState(),blade:this.bladeReach||0};}
+
+  applyNet(snapshot,dt){
+    super.applyNet(snapshot,dt);
+    this.trailOn=snapshot.tr;
+    this.bladeReach=snapshot.blade||0;
+    this.animateGear(this.bladeReach);
+  }
+}
+
+export class Commanders extends Officers{
+  add(config){
+    if(!Object.hasOwn(tactics,config.name))return super.add(localizedOfficer(config));
+    const c=new AssaultOfficer(this.game,config);
+    c.netId=config.netId??++this.serial;
+    this.list.push(c);
+    return c;
   }
 }

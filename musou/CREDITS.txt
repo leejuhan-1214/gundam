@@ -19,5 +19,15 @@ CC BY 4.0에 따라 게임용으로 조정했습니다. 자세한 변경 내역�
 https://www.thingiverse.com/thing:4859271
 https://creativecommons.org/licenses/by/4.0/
 
+구프와 즈고크 · Kunihiro Ando (kxkx5150)
+기존 게임에서 관절을 나누고 실드와 광학 센서를 추가한 모델을 사이드 7의 전투 동작에 맞췄습니다. 원본은 MIT 라이선스이며 전문은 ../assets/gouf-CREDIT.txt와 ../assets/classic-zeon-CREDIT.txt에 있습니다.
+https://github.com/kxkx5150/Blender-Projects/blob/509d09c267dd7562969f619fe2efd50533c1b53d/MS/gouf.blend
+https://github.com/kxkx5150/Blender-Projects/blob/509d09c267dd7562969f619fe2efd50533c1b53d/MS/char_zgok.blend
+
+돔과 릭 돔 · Nommoc (kikumi)의 GUNDAM DOM
+CC BY 4.0에 따라 기존 게임 모델의 장갑과 바주카를 전투 관절에 맞추고, 지상형과 우주형의 추진 장치를 구분했습니다.
+https://sketchfab.com/3d-models/gundam-dom-e8a7b9e09b9e4b61afa6affd4e0263a6
+https://creativecommons.org/licenses/by/4.0/
+
 기체 선택 화면의 그림은 게임에서 사용하는 3D 모델로 렌더링했습니다.
 기동전사 건담의 등장인물과 원작 디자인의 권리는 소츠와 선라이즈에 있습니다.

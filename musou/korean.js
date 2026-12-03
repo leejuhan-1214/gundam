@@ -1,4 +1,4 @@
-import {koreanFieldText, translateField} from './korean-field.js';
+import {translateField} from './korean-field.js';
 
 const labels = {
   'Gundam Musou: Side 7':'건담무쌍 · 사이드 7', 'サイド7':'사이드 7', 'SIDE 7 · U.C. 0079':'사이드 7 · 우주세기 0079',
@@ -54,7 +54,7 @@ const labels = {
   'Hyper Bazooka':'하이퍼 바주카', 'Shield':'실드', 'Gundam Hammer':'건담 해머', '240mm Cannons':'240mm 캐논',
   '180mm Recoilless Cannon':'180mm 무반동포', 'Manipulator Arms':'작업용 매니퓰레이터', 'Beam Spray Gun':'빔 스프레이 건',
   'Grenade Launcher':'그레네이드 런처', 'Beam Cannon':'빔 캐논', 'Beam Launcher':'빔 런처',
-  'Beam Saber & Beam Zanber':'빔 사벨 · 빔 잔버', 'Buster Gun':'버스터 건', 'Brand Marker':'브랜드 마커', 'Screw Whip':'스크류 웹', 'Heat Dagger':'히트 대거',
+  'Beam Saber & Beam Zanber':'빔 사벨 · 빔 잔버', 'Buster Gun':'버스터 건', 'Brand Marker':'브랜드 마커', 'Screw Whip':'스크류 휩', 'Heat Dagger':'히트 대거',
   'Beam Tomahawk & Beam Saber':'빔 토마호크 · 빔 사벨','Beam Shot Rifle':'빔 샷 라이플','Funnel':'판넬','Missile':'미사일',
   'Mega Particle Cannon':'메가 입자포','4-tube Missile Launchers':'4연장 미사일 런처','120mm Cannons':'120mm 캐논'
 };
@@ -64,10 +64,6 @@ const units = [
   ['RX-77-2 GUNCANNON','GUNCANNON','ガンキャノン','건캐논','KAI SHIDEN','カイ・シデン','카이 시덴'],
   ['RB-79 BALL','BALL','ボール','볼','BALL LEADER','ボール隊長','볼 소대장'],
   ['RGM-79 GM','GM','ジム','짐','GM TEAM LEADER','ジム小隊長','짐 소대장'],
-  ['MSN-001A1 DELTA PLUS','DELTA PLUS','デルタプラス','델타 플러스','RIDDHE MARCENAS','リディ・マーセナス','리디 마세나스'],
-  ['F91 GUNDAM F91','GUNDAM F91','ガンダムF91','건담 F91','SEABOOK ARNO','シーブック・アノー','시북 아노'],
-  ['XM-X1 CROSSBONE GUNDAM X1 KAI','X1 KAI','クロスボーン・ガンダムX1改','크로스본 건담 X1 개','TOBIA ARRONAX','トビア・アロナクス','토비아 아로낙스'],
-  ['MSN-04 SAZABI','SAZABI','サザビー','사자비','CHAR AZNABLE','シャア・アズナブル','샤아 아즈나블'],
   ['RX-75 GUNTANK','GUNTANK','ガンタンク','건탱크','HAYATO KOBAYASHI','ハヤト・コバヤシ','하야토 코바야시']
 ];
 const names = new Map();
@@ -78,23 +74,9 @@ for (const [full, short, jp, ko, pilot, pilotJp, pilotKo] of units) {
     [short+' · '+pilot.split(' ')[0]]:ko+' · '+pilotKo});
   names.set(pilot.split(' ')[0],pilotKo.split(' ')[0]);
 }
-Object.assign(labels, {'BRIGHT NOA':'브라이트 노아','DENIM':'데님','デニム':'데님','GENE':'진','ジーン':'진',
+Object.assign(labels, {'BRIGHT NOA':'브라이트 노아','DENIM':'데님','デニム':'데님','GENE':'진','ジーン':'진','CHAR AZNABLE':'샤아 아즈나블','シャア・アズナブル':'샤아 아즈나블',
   'SQUAD LEADER':'소대장','小隊長':'소대장','GM SQUAD LEADER':'짐 소대장','ZAKU II':'자쿠 II','ZAKU II S':'샤아 전용 자쿠 II',
   'ALPHA':'알파(A)', 'BRAVO':'브라보(B)', 'CHARLIE':'찰리(C)', 'PLAZA':'광장'});
-
-const roleDescriptions = [
-  '긴 리치의 빔 사벨과 원거리 라이플을 갖춘 범용기. 차지 공격마다 다른 무장을 꺼낸다.',
-  '근접 격투도 가능한 포격기. 주먹과 발로 싸우거나 적을 붙잡아 휘두른다. 어깨의 쌍포로 전방을 제압한다.',
-  '양산형 우주 작업 포드. 작업팔로 적에게 파고들고, 멀리서는 포격하거나 편대의 지원을 부른다.',
-  '자쿠에 맞서 개발한 연방군 양산기. 분홍색 빔 사벨과 단거리 빔 스프레이 건, 긴 실드를 갖췄다. 성능은 건담보다 한 단계 낮다.',
-  '후기에 등장한 대형 가변기. 웨이브 라이더로 변형해 적진에 돌입하고 실드의 그레네이드 런처로 잔적을 제압한다.',
-  '포뮬러 계획의 고속 기체. 장갑은 얇지만 빔 사벨, 라이플, 빔 런처와 등 뒤의 베스바 두 문을 두루 갖췄다.',
-  '우주 해적의 에이스기. 스크류 웹으로 적을 끌어당긴 뒤 양손 빔 검으로 공격한다. 장갑이 얇아 강타에 약하다.',
-  '붉은 혜성이 타는 네오 지온의 주력기. 크고 느리지만 빔 토마호크, 빔 샷 라이플, 판넬 6기와 복부 메가 입자포의 위력이 뛰어나다.',
-  '협동 전용 지원기. 후방에서 유도 미사일과 곡사포로 아군을 지원한다.'
-];
-const roles = ['All-rounder.','Artillery brawler.','Pride of mass production. A space pod','Pride of mass production. The Federation',
-  'Transformable ace machine.','Formula-project speedster.','Space-pirate ace.',"The Red Comet's Neo Zeon flagship.",'Co-op support.'];
 
 const dictionary = new Map(Object.entries(labels).map(([text,ko])=>[text.toLowerCase(),ko]));
 function nameOf(text) {return dictionary.get(text.toLowerCase()) || names.get(text.toUpperCase()) || text;}
@@ -121,8 +103,8 @@ function template(text) {
   if ((m=/^THE (.+) HAS FALLEN$/.exec(text))) return nameOf(m[1])+' 격추';
   if ((m=/^(.+): (SP ATTACK|FULL BURST)!$/.exec(text))) return nameOf(m[1])+' · '+(m[2]==='FULL BURST'?'일제 사격!':'SP 필살기!');
   if (text.includes(' · ')) {
-    const parts=text.split(' · ').map(nameOf);
-    if(parts.some((part,i)=>part!==text.split(' · ')[i]))return parts.filter((part,i)=>part!==parts[i-1]).join(' · ');
+    const source=text.split(' · '),parts=source.map(nameOf);
+    if(parts.some((part,i)=>part!==source[i]))return parts.filter((part,i)=>part!==parts[i-1]).join(' · ');
   }
   return null;
 }
@@ -130,12 +112,10 @@ function template(text) {
 function lookup(text) {
   const native = text.trim().replace(/\s+/g,' ');
   if (!native || !/[A-Za-z\u3040-\u30ff\u3400-\u9fff]/.test(native)) return null;
-  const exact = dictionary.get(native.toLowerCase()) || koreanFieldText[native];
+  const exact = dictionary.get(native.toLowerCase());
   if (exact) return exact;
   const field = translateField(native);
   if (field && field !== native) return field;
-  const role = roles.findIndex(prefix=>native.startsWith(prefix));
-  if (role >= 0) return roleDescriptions[role];
   if (/^(?:earlier games|Reborn) ·$/.test(native)) return nameOf(native.slice(0,-2))+' ·';
   if (native==='NEW') return '창작';
   if (/\b(?:hold|tap|air|dash|jump|boost|mash|press|ATK|CHG)\b/i.test(native) && /^[A-Z0-9 ×()+.,/·*-]+$/i.test(native)) {
@@ -170,7 +150,7 @@ function translatesAttributes(el) {
   for(const attr of ['title','aria-label','alt','placeholder']) {
     const source=el.getAttribute(attr);
     if(!source)continue;
-    const value=lookup(source);
+    const value=attr==='aria-label'&&source==='SP'?'SP 필살기':lookup(source);
     if(value && value!==source)el.setAttribute(attr,value);
   }
 }
@@ -196,7 +176,7 @@ export function installKorean(app) {
   const enter=help.querySelector('b');
   help.replaceChildren(enter,' 또는 클릭으로 시작 · 게임패드 지원');
   app.querySelector('#a2hs').innerHTML='아이폰에서는 <b>공유</b> → <b>홈 화면에 추가</b>를 선택한 뒤 홈 화면에서 실행하면 전체 화면으로 플레이할 수 있습니다.';
-  app.querySelector('.combo-guide').innerHTML='진 건담무쌍의 기체가 등장합니다. 아무로의 <b>RX-78-2 건담</b>, 카이의 <b>건캐논</b>, 양산기 <b>볼</b>과 <b>짐</b>, 리디의 가변기 <b>델타 플러스</b>, 시북의 <b>건담 F91</b>, 토비아의 <b>크로스본 건담 X1 개</b>, 샤아의 <b>사자비</b> 중 하나를 고르세요. <b>K</b>를 단독으로 누르거나 <b>J</b>를 1~5회 누른 뒤 <b>K</b>를 눌러 서로 다른 차지 공격을 펼칩니다. 부스트 중 <b>J</b> 또는 <b>K</b>를 누르면 대시 공격이 나갑니다.';
+  app.querySelector('.combo-guide').innerHTML='출격 기체는 <b>RX-78-2 건담</b>, <b>건캐논</b>, <b>볼</b>, <b>짐</b> 중에서 고르세요. 협동 방에 참가하면 후방 지원기 <b>건탱크</b>도 조종할 수 있습니다. <b>K</b>를 단독으로 누르거나 <b>J</b>를 1~5회 누른 뒤 <b>K</b>를 누르면 차지 공격이 달라집니다. 부스트 중 <b>J</b> 또는 <b>K</b>를 누르면 대시 공격이 나갑니다.';
   const credits=app.querySelector('#title .credit');
   const links=[...credits.querySelectorAll('a')];
   credits.replaceChildren('팬이 제작한 헌정 게임입니다. 소츠, 선라이즈, 반다이 남코와 제휴 관계가 없습니다. 영감을 준 작품 ',links[0],' · ',links[1],' · ',links[2]);

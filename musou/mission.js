@@ -1,0 +1,125 @@
+// These encounters are additions to the Side 7 game's crossover mission.
+import {Stage as SideSeven, officerCfg as originalOfficer, setTimeoutGame} from 'dwg-original/src/game/stage.js?native';
+import {commanderDef,CMD_COLORS} from 'dwg-original/src/models/zaku.js';
+import {LZ_SITES} from 'dwg-original/src/game/bases.js';
+import {ARENA} from 'dwg-original/src/world/world.js';
+export * from 'dwg-original/src/game/stage.js?native';
+
+const enemies = {
+  gouf:    {title:'구프 · 강습소대', jp:'MS-07B', hp:460, speed:7.5, dmg:32, strafe:1, trail:0xffa555},
+  zgok:    {title:'즈고크 · 상륙소대', jp:'MSM-07', hp:480, speed:6.8, dmg:36, strafe:-1, trail:0x82d7f3, leash:38},
+  dom:     {title:'돔 · 기갑소대', jp:'MS-09', hp:560, speed:8.2, dmg:37, strafe:1, trail:0xe8b447, leash:38},
+  rickdom: {title:'릭 돔 · 우주돌격대', jp:'MS-09R', hp:720, speed:9.0, dmg:42, strafe:-1, trail:0xf5bd55}
+};
+const originalNames = {
+  denim: {title:'데님 · 자쿠 II 지휘관기', jp:'MS-06F', unit:'denim'},
+  gene: {title:'진 · 자쿠 II', jp:'MS-06F', unit:'gene'},
+  captain: {title:'자쿠 소대장', jp:'MS-06F', unit:'captain'},
+  char: {title:'샤아 아즈나블 · 전용 자쿠 II', jp:'MS-06S', unit:'zaku2s'}
+};
+const paint = {
+  gouf:{DG:0x285477,LG:0x609ac8},zgok:{DG:0x394b64,LG:0x7b91a8},
+  dom:{DG:0x42394c,LG:0x8269a3},rickdom:{DG:0x343040,LG:0x786397}
+};
+const fieldLeaders = {ALPHA:'zgok', BRAVO:'dom'};
+const definitions = new Map();
+let skeleton;
+
+export function localizedOfficer(cfg){
+  const label=originalNames[cfg.name];return label?{...cfg,...label}:cfg;
+}
+
+export function officerCfg(name){
+  if(!Object.hasOwn(enemies,name))return localizedOfficer(originalOfficer(name));
+  if(!definitions.has(name)){
+    skeleton??=commanderDef();
+    const parts=Object.fromEntries(Object.entries(skeleton.parts).map(([joint,part])=>[joint,{...part,pivot:part.pivot.slice()}]));
+    definitions.set(name,{...skeleton,parts,armorId:name,_geoms:undefined,_order:undefined});
+  }
+  const kind=name==='zgok'||name==='dom'?'captain':'officer';
+  return {...enemies[name],name,unit:name,kind,colors:{...CMD_COLORS,...paint[name]},def:definitions.get(name)};
+}
+
+export class Stage extends SideSeven {
+  reset(){
+    super.reset();
+    this.gouf=null;
+    this.rickDom=null;
+    this.plazaHeld=false;
+  }
+
+  addOfficer(which,at=null){
+    let name=which;
+    if(which==='captain'&&at){
+      const zone=LZ_SITES.find(site=>Math.hypot(site.x+3.5-at.x,site.z+3.5-at.z)<1);
+      name=fieldLeaders[zone?.name]||which;
+    }
+    if(!Object.hasOwn(enemies,name))return super.addOfficer(name,at);
+    const g=this.game,hero=g.hero.pos;
+    let x=at?.x,z=at?.z;
+    if(!at){
+      const yaw=g.hero.heading||0;
+      for(const turn of [.28,-.58,.97,-1.29,1.70,-2.20,2.70,Math.PI]){
+        const theta=yaw+turn;
+        x=Math.max(-ARENA+5,Math.min(ARENA-5,hero.x+Math.sin(theta)*18));
+        z=Math.max(-ARENA+5,Math.min(ARENA-5,hero.z+Math.cos(theta)*18));
+        if(!g.world.blocked(x,z,1.8))break;
+      }
+      [x,z]=g.world.resolve(x,z,1.8,[x,z]);
+    }
+    const cfg={...officerCfg(name),x,z,drop:true,yaw:Math.atan2(hero.x-x,hero.z-z)};
+    if(at)cfg.home={x,z};
+    const c=g.commanders.add(cfg);
+    if(!at){g.showcase(c,2.2);this.rally(name==='gouf'?12:16);}
+    return c;
+  }
+
+  onKill(enemy){
+    if(this.phase==='plaza'&&!this.gouf&&this.plazaKos+1>=16)this.gouf=this.addOfficer('gouf');
+    super.onKill(enemy);
+  }
+
+  startBases(){
+    if(this.phase!=='plaza')return;
+    if(this.gouf?.alive){
+      this.plazaHeld=true;
+      this.game.hud.setObjective('광장 돌파를 저지하라 · 구프 격파');
+      return;
+    }
+    this.plazaHeld=false;
+    super.startBases();
+  }
+
+  startChar(){
+    if(this.phase!=='prechar')return;
+    if(!this.rickDom){
+      this.phase='rickdom';
+      this.game.hud.setObjective('우주돌격대 요격 · 릭 돔 격파');
+      this.game.audio.play('alarm');
+      this.rickDom=this.addOfficer('rickdom');
+      return;
+    }
+    if(!this.rickDom.alive)super.startChar();
+  }
+
+  onCommanderDefeated(c){
+    if(c.name==='gouf'){
+      if(this.phase==='plaza'&&this.plazaHeld)this.startBases();
+    }else if(c.name==='zgok'||c.name==='dom'){
+      if(this.phase==='bases'&&c.lz&&c.lz.captain===c)this.onZoneTaken(c.lz,c.byNpc);
+    }else if(c.name!=='rickdom'){
+      super.onCommanderDefeated(c);
+    }
+  }
+
+  onCommanderExploded(c){
+    if(!Object.hasOwn(enemies,c.name))return super.onCommanderExploded(c);
+    if(c===this.rickDom&&this.phase==='rickdom'){
+      this.phase='prechar';
+      const defeated=c;
+      setTimeoutGame(this.game,1.45,()=>{
+        if(this.phase==='prechar'&&this.rickDom===defeated)this.startChar();
+      });
+    }
+  }
+}

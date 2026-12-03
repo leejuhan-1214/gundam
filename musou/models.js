@@ -3,20 +3,27 @@ import {loadRxArmor} from './rx-armor.js';
 import {loadSupportArmor} from './support-armor.js';
 import {loadZeonArmor} from './zeon-armor.js';
 import {buildRosterGeometry} from './roster-armor.js';
+import {prepareCloseEnemies} from './legacy-amphibious.js';
+import {prepareHeavyEnemies} from './legacy-heavy.js';
 
 const makers = new Map();
 let prepared;
 
+async function loadModels() {
+  const [rx, support, zeon, close, heavy] = await Promise.all([
+    loadRxArmor(THREE), loadSupportArmor(THREE), loadZeonArmor(THREE),
+    prepareCloseEnemies(THREE), prepareHeavyEnemies(THREE)
+  ]);
+  makers.set('gundam', rx);
+  for (const id of ['guncannon','guntank']) makers.set(id, support);
+  for (const id of ['zaku','captain','commander','char']) makers.set(id, zeon);
+  for (const id of ['ball','gm']) makers.set(id, def => buildRosterGeometry(THREE, def, id));
+  for (const id of ['gouf','zgok']) makers.set(id, close);
+  for (const id of ['dom','rickdom']) makers.set(id, heavy);
+}
+
 export function prepareMusouModels() {
-  prepared ??= Promise.all([loadRxArmor(THREE), loadSupportArmor(THREE), loadZeonArmor(THREE)]).then(([rx, support, zeon]) => {
-    makers.set('gundam', rx);
-    for (const id of ['guncannon', 'guntank']) makers.set(id, support);
-    for (const id of ['zaku', 'captain', 'commander', 'char']) makers.set(id, zeon);
-    for (const id of ['ball', 'gm', 'deltaplus', 'f91', 'x1kai', 'sazabi']) {
-      makers.set(id, def => buildRosterGeometry(THREE, def, id));
-    }
-  });
-  return prepared;
+  return prepared ??= loadModels();
 }
 
 export function armorProvider(def) {
