@@ -3,6 +3,13 @@ import {armorProvider} from './models.js';
 export * from 'dwg-original/src/core/rig.js?native';
 
 const fitted = new WeakSet();
+function applyAtlas(def, material) {
+  const part = Object.values(def._geoms).find(section => section.solid?.userData.armorMap);
+  if (part) {
+    material.map = part.solid.userData.armorMap;
+    material.needsUpdate = true;
+  }
+}
 
 export function partGeoms(def) {
   const make = armorProvider(def);
@@ -31,6 +38,8 @@ export class RigObject extends NativeRig {
   constructor(def, options) {
     partGeoms(def);
     super(def, options);
+    applyAtlas(def, this.solidMat);
+    armorProvider(def)?.applyPaint?.(this);
   }
 }
 
@@ -38,5 +47,6 @@ export class InstancedRig extends NativeCrowd {
   constructor(def, max, scene) {
     partGeoms(def);
     super(def, max, scene);
+    applyAtlas(def, this.mat);
   }
 }

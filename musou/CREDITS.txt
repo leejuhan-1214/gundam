@@ -1,14 +1,23 @@
-건담무쌍 사이드 7 · 기체 디자인
-
-이 버전의 기체 외장과 선택 화면의 기체 그림은 게임용으로 새로 제작했습니다.
-손발과 무장의 위치는 전투 동작에 맞췄으며, 선택 화면의 그림은 실제 3D 기체를 렌더링했습니다.
+건담무쌍 사이드 7
 
 원본 게임 · 조너선 탄 (Jonathan Tan)
-전장, 전투 규칙, 애니메이션, 음악, 효과음, 적 인공지능, 협동 플레이
+전장, 전투, 음악, 효과음, 애니메이션과 협동 플레이
 https://jonathanjtan.github.io/dwg/
-https://github.com/jonathanjtan/dwg
-
-등장인물 초상화와 원본 자료의 개별 출처
 https://github.com/jonathanjtan/dwg#credits
 
-기동전사 건담의 기체 명칭, 등장인물과 원작 디자인의 권리는 소츠와 선라이즈에 있습니다.
+RX-78-2 건담 · Davix의 Gundam RX-78
+https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad
+
+자쿠 계열 · wintrez의 Red Zaku
+https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863
+
+두 모델의 라이선스는 CC BY 4.0입니다. 게임에 맞게 부품을 나누고 메시를 경량화했으며, 관절과 무장 장착점, 도색, 광학 센서를 조정했습니다.
+https://creativecommons.org/licenses/by/4.0/
+
+건캐논의 손 · Shawn Rains(Spiderpiggie)의 1/144 Gundam Hand
+CC BY 4.0에 따라 게임용으로 조정했습니다. 자세한 변경 내역은 ../assets/rx77-hands-CREDIT.txt에 있습니다.
+https://www.thingiverse.com/thing:4859271
+https://creativecommons.org/licenses/by/4.0/
+
+기체 선택 화면의 그림은 게임에서 사용하는 3D 모델로 렌더링했습니다.
+기동전사 건담의 등장인물과 원작 디자인의 권리는 소츠와 선라이즈에 있습니다.

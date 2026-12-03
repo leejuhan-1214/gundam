@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {voxelMesh as nativeMesh, VoxMat} from 'dwg-original/src/core/voxel.js?native';
 import {equipmentProvider} from './models.js';
+import {formShell} from './roster-surface.js';
 export * from 'dwg-original/src/core/voxel.js?native';
 
 const shapes = new WeakMap();
@@ -8,11 +9,13 @@ const shapes = new WeakMap();
 export function voxelMesh(model, options = {}) {
   if (!model.armorEquipment) return nativeMesh(model, options);
   const {id, part} = model.armorEquipment;
-  let shape = shapes.get(model);
+  const scale = options.scale ?? .1;
+  let dimensions = shapes.get(model);
+  if (!dimensions) shapes.set(model, dimensions = new Map());
+  let shape = dimensions.get(scale);
   if (!shape) {
-    shape = equipmentProvider(id)?.(part);
-    if (!shape) return nativeMesh(model, options);
-    shapes.set(model, shape);
+    shape = equipmentProvider(id)?.(part) ?? formShell(THREE, model, scale, 2);
+    dimensions.set(scale, shape);
   }
   const group = new THREE.Group();
   group.name = id + ' ' + part;

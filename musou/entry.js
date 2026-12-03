@@ -67,6 +67,8 @@ function bridgeAssetOrigin() {
 async function start() {
   await mountInterface();
   bridgeAssetOrigin();
+  const { prepareMusouModels } = await import('./models.js');
+  await prepareMusouModels();
   await import('dwg-original/src/main.js');
 }
 
