@@ -1,4 +1,6 @@
 import {createAceDuel} from './duels.js';
+import {createShotGeometry} from './shot-geometry.js';
+import {RIFLE_MUZZLE,VULCAN_EYELET} from './weapon-aim.js';
 // Arcade encounter for the RX-78-2 simulator. World distances are in metres.
 export function createCombat(THREE, scene, world, units, initialEncounter) {
   const clamp = THREE.MathUtils.clamp;
@@ -20,9 +22,14 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
   const rounds = [];
   const effects = [];
   const unitY = v(0, 1, 0);
-  const cameraRay = v(), endpoint = v(), from = v(), toward = v(), scratch = v();
+  const endpoint = v(), from = v(), toward = v(), scratch = v();
   const startOfRound = v(), next = v();
-  const barrelTip = v(.023, -5.41, 5.265);
+  const barrelTip = v().fromArray(RIFLE_MUZZLE);
+  const geometry = createShotGeometry(THREE,world);
+  let friendlies=[];
+  const sightRay = new THREE.Raycaster(), shotRay = new THREE.Ray();
+  const centerNdc = new THREE.Vector2(), worldAim = v(), cachedRay = new THREE.Ray();
+  let hullEpoch=0, aimEpoch=-1, aimGroup, aimRange=-1, sceneryHit=Infinity, explicitAim=false;
   const cylinder = new THREE.CylinderGeometry(1, 1, 1, 8);
   const sphere = new THREE.IcosahedronGeometry(1, 1);
   const bladeRay = new THREE.Raycaster();
@@ -63,6 +70,7 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
 
   function changeEncounter(configuration, repair) {
     clearTransient();
+    hullEpoch++;aimEpoch=-1;aimRange=-1;explicitAim=false;
     for(const e of enemies) {
       detach(e.unit.group);detach(e.chargeGlow);glowPool.push(e.chargeGlow);
       if(!unitPool.has(e.kind))unitPool.set(e.kind,[]);
@@ -131,29 +139,61 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     return true;
   }
 
-  function selectTarget(frame) {
-    locked = null;
-    lockScreen = null;
-    const camera = frame.camera;
-    if (!camera) return;
-    camera.updateMatrixWorld();
-    let best = Infinity;
-    for (const e of enemies) {
-      if (e.hp <= 0) continue;
-      const p = e.unit.group.position;
-      const distance = p.distanceTo(frame.actor.position);
-      if (distance > 255) continue;
-      endpoint.set(p.x, p.y + e.height*.54, p.z);
-      const projected = scratch.copy(endpoint).project(camera);
-      if (projected.z < -1 || projected.z > 1) continue;
-      const error = Math.hypot(projected.x * camera.aspect, projected.y);
-      if (error > .69 || Math.abs(projected.x) > .95 || Math.abs(projected.y) > .92) continue;
-      const score = error + distance / 1400;
-      if (score >= best) continue;
-      from.copy(frame.actor.position); from.y += frame.fighter?1:10;
-      if (!clearSight(from, endpoint)) continue;
-      best = score; locked = e; lockScreen = {x: projected.x * .5 + .5, y: .5 - projected.y * .5};
+  function setFriendlySurfaces(roots=[]) {
+    friendlies=roots.filter(root=>root?.isObject3D).map(group=>({unit:{group},dynamicMembership:true}));
+    hullEpoch++;aimEpoch=-1;
+  }
+
+  function coverDistance(ray,limit,except=null,cameraSample=false){
+    let cover=Infinity;
+    for(const surface of friendlies){
+      const t=geometry.armorDistance(surface,ray,Math.min(limit,cover),hullEpoch*2+Number(cameraSample),except);
+      if(t<cover)cover=t;
     }
+    return cover;
+  }
+
+  // One world point serves the reticle, weapon pose and physical muzzle direction.
+  // The HUD only identifies armor actually intersected by that exact camera ray.
+  function aim(frame=lastFrame, internal=false) {
+    if(!frame?.actor)return worldAim;
+    if(!internal)explicitAim=true;
+    const ndc=frame.aimNdc || centerNdc;
+    const camera=frame.camera, ray=sightRay.ray;
+    let near=0,far=1200;
+    if(camera){
+      camera.updateWorldMatrix(true,false);
+      sightRay.setFromCamera(ndc,camera);
+      const depth=ray.direction.dot(camera.getWorldDirection(scratch));
+      near=Math.max(0,camera.near/depth);
+      far=(Number.isFinite(camera.far)?camera.far:5000)/depth-near;
+      ray.origin.addScaledVector(ray.direction,near);
+    }else{
+      ray.origin.copy(frame.actor.position);ray.origin.y+=frame.fighter?1:10;
+      ray.direction.set(Math.sin(frame.yaw||0),0,Math.cos(frame.yaw||0));
+    }
+    const group=world.group;
+    const sameRay=group===aimGroup && far===aimRange && ray.origin.equals(cachedRay.origin) &&
+      ray.direction.equals(cachedRay.direction);
+    if(sameRay && aimEpoch===hullEpoch)return worldAim;
+    if(!sameRay||!group){
+      sceneryHit=geometry.sceneryDistance(ray,far);
+      cachedRay.copy(ray);aimGroup=group;aimRange=far;
+    }
+    aimEpoch=hullEpoch;
+    const cover=coverDistance(ray,Math.min(far,sceneryHit),null,true);
+    let best=Math.min(far,sceneryHit,cover);
+    locked=null;
+    for(const enemy of enemies){
+      const distance=geometry.armorDistance(enemy,ray,best,hullEpoch);
+      if(distance<best){best=distance;locked=enemy;}
+    }
+    // With empty sky there is no surface depth. Zero both the shoulder camera
+    // and the muzzle at normal engagement range so their parallel offset stays small.
+    const noSurface=!locked && sceneryHit===Infinity && cover===Infinity;
+    ray.at(noSurface?Math.max(0,Math.min(far,115-near)):best,worldAim);
+    lockScreen=locked?{x:ndc.x*.5+.5,y:.5-ndc.y*.5}:null;
+    return worldAim;
   }
 
   function mesh(geometry, material, position) {
@@ -191,7 +231,7 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     }
   }
 
-  function addRound(source, direction, friendly, damage, weapon='rifle') {
+  function addRound(source, direction, friendly, damage, weapon='rifle', emitter=null) {
     const vulcan=weapon==='vulcan', ace=weapon==='ace', support=weapon==='support';
     const object=new THREE.Group();object.position.copy(source);
     const length=vulcan?1.85:support?3.6:ace?8.7:friendly?7.3:4.5;
@@ -207,7 +247,7 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     }
     object.quaternion.setFromUnitVectors(unitY,direction);layer.add(object);
     const speed=vulcan?265:support?138:ace?149:friendly?225:94;
-    rounds.push({object,friendly,damage,weapon,direction:direction.clone(),speed,age:0,
+    rounds.push({object,friendly,damage,weapon,emitter,direction:direction.clone(),speed,age:0,
       lifetime:vulcan?.46:support?1.55:friendly?1.35:2.0});
     flash(source,vulcan||support?false:friendly,vulcan?.32:ace?1.5:support?.60:friendly?.78:.55);
   }
@@ -262,26 +302,12 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     if(vulcan){
       const side=shooterSide;shooterSide=-shooterSide;
       if(frame.fighter)return frame.actor.localToWorld(from.set(side*.65,.3,3.4));
-      if(headJoint)return headJoint.localToWorld(from.set(side*.51,.92,.59));
+      if(headJoint)return headJoint.localToWorld(from.set(side*VULCAN_EYELET.x,VULCAN_EYELET.y,VULCAN_EYELET.z));
       return from.set(side*.51,16.35,1.02).applyAxisAngle(unitY,frame.yaw||0).add(frame.actor.position);
     }
     if (rifleJoint) return rifleJoint.localToWorld(from.copy(barrelTip));
     from.set(-2.3, 9.5, 2.8).applyAxisAngle(unitY, frame.yaw || 0).add(frame.actor.position);
     return from;
-  }
-
-  function cameraTarget(frame, start) {
-    if (locked && locked.hp > 0) {
-      endpoint.copy(locked.unit.group.position); endpoint.y += locked.height*.54;
-    } else if (frame.camera) {
-      // Unproject viewport centre to respect asymmetric projection / shoulder view.
-      frame.camera.getWorldPosition(scratch);
-      cameraRay.set(0, 0, .5).unproject(frame.camera).sub(scratch).normalize();
-      endpoint.copy(scratch).addScaledVector(cameraRay, 290);
-    } else {
-      endpoint.set(Math.sin(frame.yaw || 0), .01, Math.cos(frame.yaw || 0)).multiplyScalar(275).add(start);
-    }
-    return endpoint;
   }
 
   function playerFire(mode, supplied) {
@@ -294,26 +320,29 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     if((!frame.fighter && frame.saber?.state.active) || !['rifle','vulcan'].includes(mode))return false;
     const vulcan=mode==='vulcan';
     if(time-lastPlayerShot<(vulcan?.065:.29))return false;
-    if(frame.camera)selectTarget(frame);
+    const target=aim(frame,true);
     const start=playerOrigin(frame,vulcan);
     if(vulcan)vulcanTime=time;else rifleTime=time;
     lastPlayerShot=time;
-    toward.copy(cameraTarget(frame,start)).sub(start).normalize();
-    if(vulcan){
-      toward.x+=.0038*Math.sin(time*131);toward.y+=.0033*Math.cos(time*91);toward.normalize();
-    }
+    toward.subVectors(target,start).normalize();
     addRound(start,toward,true,vulcan?4:29,mode);
     return true;
   }
 
   // Allied guns supply a world-space muzzle and aim direction. Their shots share
   // the enemy/terrain sweeps and never enter the branch that damages the player.
-  function supportFire(muzzle,direction) {
+  function supportFire(muzzle,direction,emitter=null) {
     if(!lastFrame?.active || health<=0 || kills+withdrawn>=wave.length || !muzzle || !direction) return false;
     if(![muzzle.x,muzzle.y,muzzle.z,direction.x,direction.y,direction.z].every(Number.isFinite)) return false;
     toward.copy(direction);
     if(toward.lengthSq()<.000001) return false;
-    addRound(muzzle,toward.normalize(),true,5,'support');
+    if(!emitter){
+      for(const surface of friendlies){
+        emitter=geometry.emittingBranch(surface,muzzle,hullEpoch*2);
+        if(emitter)break;
+      }
+    }
+    addRound(muzzle,toward.normalize(),true,5,'support',emitter);
     return true;
   }
 
@@ -592,24 +621,19 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
       const p=r.object.position;
       startOfRound.copy(p);
       next.copy(p).addScaledVector(r.direction, r.speed*dt);
-      // Sweep between frames so beams cannot tunnel through a wall during a slow frame.
-      const samples = Math.ceil(r.speed*dt/1.5);
-      let wallT = Infinity, enemy = null, hitT = Infinity;
-      for (let s=1; s<=samples; s++) {
-        const t=s/samples;
-        scratch.lerpVectors(startOfRound,next,t);
-        if (obstructed(scratch.x,scratch.y,scratch.z) || scratch.y < ground(scratch.x,scratch.z)+.08) {
-          wallT=t;
-          break;
+      const length=r.speed*dt;
+      shotRay.set(startOfRound,r.direction);
+      const terrain=geometry.sceneryDistance(shotRay,length);
+      const obstruction=Math.min(terrain,coverDistance(shotRay,Math.min(length,terrain),r.emitter));
+      const wallT=obstruction/length;
+      let enemy=null,hitT=Infinity;
+      if(r.friendly){
+        let best=Math.min(length,obstruction);
+        for(const e of enemies){
+          const distance=geometry.armorDistance(e,shotRay,best,hullEpoch);
+          if(distance<=best && distance<obstruction){best=distance;hitT=distance/length;enemy=e;}
         }
-      }
-      if (r.friendly) {
-        for (const e of enemies) {
-          if (e.hp<=0) continue;
-          const t=hitAt(startOfRound,next,e.unit.group.position,e.hitRadius,e.height);
-          if (t<hitT) { hitT=t; enemy=e; }
-        }
-      } else if (health > 0) {
+      }else if(health>0){
         hitT=hitAt(startOfRound,next,frame.actor.position,frame.fighter?2.2:3.7,frame.fighter?2.5:17.5,frame.fighter?-.5:.7);
       }
       if (hitT < wallT) {
@@ -649,7 +673,7 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
     lastFrame=frame;
     if (!frame?.actor || frame.active===false || !Number.isFinite(dt) || dt<=0) return;
     dt=Math.min(dt,.10);
-    time+=dt;
+    time+=dt;hullEpoch++;
     if (health > 0 && kills+withdrawn<wave.length) {
       for(const e of enemies) {
         if(e.withdrawing){
@@ -662,12 +686,13 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
         }else stepEnemy(e,dt,frame);
       }
       sweepSaber(frame);
-      selectTarget(frame);
     } else {
       for(const e of enemies) e.chargeGlow.visible=false;
     }
     stepRounds(dt,frame);
     stepEffects(dt);
+    if(!explicitAim)aim(frame,true);
+    explicitAim=false;
   }
 
   function getHud() {
@@ -698,5 +723,5 @@ export function createCombat(THREE, scene, world, units, initialEncounter) {
       commander:e.commander,locked:e===locked}));
   }
   reset(initialEncounter);
-  return {update,reset,setEncounter,playerFire,supportFire,getHud,getBlips};
+  return {update,reset,setEncounter,setFriendlySurfaces,aim,playerFire,supportFire,getHud,getBlips};
 }

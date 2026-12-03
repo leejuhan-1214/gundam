@@ -1,0 +1,11 @@
+Whitebase by Colus.Lo
+https://sketchfab.com/3d-models/whitebase-91fa594e224d44d193cb17463581a34c
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+The source mesh was obtained from the Allen Institute for AI's Objaverse v1 distribution.
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-100/91fa594e224d44d193cb17463581a34c.glb
+
+This game adaptation adds a Federation livery, original texture atlas, hull markings,
+bridge glazing, turret details, and an opened starboard bow with a fitted hangar.
+The exterior was rescaled and optimized. The original author does not endorse this adaptation.

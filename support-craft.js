@@ -1,77 +1,66 @@
-// All craft face local +Z, matching the mobile suit and the tactical map.
+// All craft face local +Z. Mission rings stay at campaign coordinates independently of each airframe.
+import {createWhiteBase} from './white-base.js';
+import {createAirframes} from './support-airframes.js';
+
+function rescueParty(T){
+  const root=new T.Group();
+  root.name='Evacuation party';
+  const suit=new T.MeshStandardMaterial({color:0xffffff,roughness:.83});
+  const shell=new T.SphereGeometry(.5,10,8),form=new T.CapsuleGeometry(.5,1,3,8);
+  const buckets=new Map([[shell,[]],[form,[]]]);
+  const add=(shape,color,x,y,z,w,h,d,rx=0,rz=0)=>buckets.get(shape).push({color,x,y,z,w,h,d,rx,rz});
+  [[-.85,.87,0xd5b990],[-.08,-.68,0x637b88],[.94,.21,0xc7c5b8],[.91,1.55,0xa87862]].forEach(([x,z,color],i)=>{
+    const h=i===1?.84:1;
+    add(shell,0xb99074,x,1.59*h,z,.32*h,.41*h,.33*h);
+    add(shell,i%2?0x51515a:0x594e48,x,1.71*h,z-.035,.34*h,.24*h,.34*h);
+    add(form,color,x,1.06*h,z,.48*h,.28*h,.34*h);
+    for(const s of [-1,1]){
+      add(form,0x52616b,x+s*.11*h,.47*h,z,.19*h,.39*h,.22*h,0,-s*.05);
+      const wave=!i&&s===1;
+      add(form,color,x+s*(wave?.32:.25)*h,(wave?1.47:1.04)*h,z,.14*h,.22*h,.16*h,wave?.18:0,wave?-.62:s*.11);
+      add(shell,0xb99074,x+s*(wave?.44:.28)*h,(wave?1.74:.83)*h,z+.025,.11*h,.15*h,.13*h);
+    }
+  });
+  const dummy=new T.Object3D(),paint=new T.Color();
+  for(const [geometry,parts] of buckets){
+    const batch=new T.InstancedMesh(geometry,suit,parts.length);
+    parts.forEach((p,i)=>{
+      dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,0,p.rz);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();
+      batch.setMatrixAt(i,dummy.matrix);batch.setColorAt(i,paint.setHex(p.color));
+    });
+    batch.castShadow=true;root.add(batch);
+  }
+  return root;
+}
+
 export function createSupportCraft(T) {
-  const paint=new Map(), box=new T.BoxGeometry(1,1,1), cone=new T.ConeGeometry(1,1,16), sphere=new T.SphereGeometry(1,20,14);
-  const white=0xe1e2d9,blue=0x244983,red=0xa53c31,gray=0x465360,yellow=0xe2a82e;
-  function part(root,geo,color,x,y,z,w,h,d) {
-    if(!paint.has(color))paint.set(color,new T.MeshStandardMaterial({color,metalness:.28,roughness:.54}));
-    const m=new T.Mesh(geo,paint.get(color));m.position.set(x,y,z);m.scale.set(w,h,d);
-    m.castShadow=true;m.receiveShadow=true;root.add(m);return m;
-  }
-  function wing(root,color,coords,thick){
-    const shape=new T.Shape();coords.forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));shape.closePath();
-    const geo=new T.ExtrudeGeometry(shape,{depth:thick,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.08,bevelThickness:.08});geo.rotateX(-Math.PI/2);
-    return part(root,geo,color,0,0,0,1,1,1);
-  }
-  function fighter(){
-    const g=new T.Group();g.name='FF-X7 Core Fighter';
-    part(g,sphere,blue,0,.1,.3,.88,.69,3.8);
-    const nose=part(g,cone,white,0,.13,3.55,.63,2.9,.64);nose.rotation.x=Math.PI/2;
-    part(g,sphere,0x76aec4,0,.61,1.78,.51,.44,1.15);
-    for(const s of [-1,1]){
-      wing(g,blue,[[s*.55,1.35],[s*3.85,-1.9],[s*3.82,-2.53],[s*.56,-2.15]],.22);
-      wing(g,red,[[s*3.85,-1.9],[s*4.23,-2.19],[s*4.16,-2.64],[s*3.82,-2.53]],.21);
-      part(g,sphere,red,s*.56,-.02,-1.54,.59,.51,1.72);
-      const jet=part(g,cone,0x80d6ff,s*.57,-.02,-3.33,.28,1.2,.28);jet.rotation.x=-Math.PI/2;
-    }
-    const fin=wing(g,red,[[0,-.3],[1.48,-2.67],[0,-2.28]],.15);fin.rotation.z=Math.PI/2;
-    return g;
-  }
-  function whiteBase(){
-    const g=new T.Group();g.name='SCV-70 White Base';
-    part(g,sphere,white,0,1,-2,4.2,3.3,13);
-    part(g,box,red,0,-.4,-4,7.5,2.2,13);part(g,box,blue,0,2.5,-2,6,2,6.8);
-    part(g,box,white,0,4.7,-2.4,2.3,5.3,3);part(g,box,white,0,7.2,-1,3.8,1.5,4.4);
-    part(g,box,0x335765,0,7.3,1.16,3.2,.6,.21);
-    for(const s of [-1,1]){
-      part(g,box,white,s*5.7,.1,5,4.4,3.4,19);
-      part(g,box,red,s*5.7,-1.42,5.4,4.4,.7,18.6);part(g,box,gray,s*5.7,.05,14.54,3.7,2.68,.13);
-      for(const j of [-1,1])part(g,box,0x687682,s*5.7+j*1.3,.05,14.65,.10,2.3,.1);
-      part(g,box,yellow,s*4.55,2.1,.7,.6,.82,3.4);
-      wing(g,white,[[s*2.4,-.4],[s*13.7,-7],[s*15.2,-10.2],[s*3.1,-7.6]],.65);
-      part(g,sphere,red,s*10.7,.18,-8.8,1.55,1.4,4.1);
-    }
-    g.scale.setScalar(2.15);return g;
-  }
-  function transport(medea){
-    const g=new T.Group(),c=medea?0x465e45:0xc6c4b7;
-    part(g,sphere,c,0,1,0,2,1.5,5);part(g,sphere,0x52818f,0,1.7,2.9,1.25,.65,1.4);
-    for(const s of [-1,1]){
-      wing(g,c,[[s*.8,1.4],[s*6.8,-.6],[s*6.2,-2],[s*.9,-1.5]],.3);
-      part(g,sphere,gray,s*2.65,.4,-.9,.62,.62,1.72);
-    }
-    if(medea){part(g,box,c,0,-.1,-1.8,3.6,1.6,6.1);g.scale.setScalar(2.3);}
-    return g;
-  }
-  const models={'white-base':whiteBase(),shuttle:transport(false),medea:transport(true)};
-  const survivors=new T.Group();
-  for(let i=0;i<4;i++){
-    const x=i%2*1.4,z=(i>>1)*1.7;
-    part(survivors,sphere,0xc39c78,x,1.55,z,.21,.25,.21);part(survivors,box,i%2?gray:0xd9d5b9,x,.9,z,.49,.88,.34);
-    for(const s of [-1,1])part(survivors,box,blue,x+s*.13,.26,z,.16,.55,.22);
-  }
-  models.survivors=survivors;
+  const {fighter,medea,shuttle}=createAirframes(T);
+  const carrier=createWhiteBase(T);
+  const models={'white-base':carrier.ship,shuttle,medea,survivors:rescueParty(T)};
   const marker=new T.Group();marker.name='Mission objective';
   const ring=new T.Mesh(new T.RingGeometry(5.6,5.9,56),new T.MeshBasicMaterial({color:0xf2c77c,transparent:true,opacity:.8,side:T.DoubleSide,depthWrite:false}));
-  ring.rotation.x=-Math.PI/2;marker.add(ring);
-  for(const m of Object.values(models)){marker.add(m);m.visible=false;}
+  ring.rotation.x=-Math.PI/2;
+  ring.raycast=()=>{};
+  marker.add(ring);
+  for(const model of Object.values(models)){model.visible=false;marker.add(model);}
   function setObjective(stage,world){
     marker.visible=Boolean(stage?.point);
-    for(const m of Object.values(models))m.visible=false;
+    for(const model of Object.values(models))model.visible=false;
     if(!marker.visible)return;
-    const p=stage.point;marker.position.set(p.x,(world.navigationSurfaceAt?.(p.x,p.z)??world.heightAt(p.x,p.z))+.24,p.z);
-    const chosen=models[stage.landmark];if(!chosen)return;
-    chosen.visible=true;chosen.position.set(0,world.isSpace?7:0,0);
-    if(chosen===models['white-base'])chosen.position.y=world.isSpace?15:10;
+    const p=stage.point,ground=world.navigationSurfaceAt?.(p.x,p.z)??world.heightAt(p.x,p.z);
+    marker.position.set(p.x,ground+.24,p.z);
+    const chosen=models[stage.landmark];
+    if(!chosen)return;
+    chosen.visible=true;
+    if(chosen===carrier.ship){carrier.place(world,p,ground);return;}
+    if(chosen===models.survivors){chosen.position.set(0,world.isSpace?1:0,0);return;}
+    // Park beside the rendezvous so pilots can approach on foot or in a mobile suit.
+    const yaw=Math.atan2(-p.x,-p.z||.001)+.57;
+    const clearance=chosen===medea?24:11;
+    const dx=-clearance*Math.sin(yaw),dz=-clearance*Math.cos(yaw);
+    const parking=world.navigationSurfaceAt?.(p.x+dx,p.z+dz)??world.heightAt(p.x+dx,p.z+dz);
+    chosen.position.set(dx,world.isSpace?2:parking-ground,dz);
+    chosen.rotation.y=yaw;
   }
-  return {fighter:fighter(),marker,setObjective};
+  return {fighter,marker,setObjective,ready:carrier.ready};
 }

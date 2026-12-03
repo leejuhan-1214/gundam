@@ -1,130 +1,138 @@
-// Garma's atmospheric assault carrier. Local +Z points toward its three launch mouths.
-// One merged, vertex-colored body keeps a distant pass inexpensive even on mobile.
-function assaultCarrier(T) {
-  const root=new T.Group(),positions=[],normals=[],colors=[],windows=[],lights=[];
-  const top=0x526448,side=0x3f5146,edge=0x6b7858,belly=0x384844,dark=0x253339,liner=0x19272b;
-  const ribs=0x7a8170,ramp=0x59635a,mark=0xc7b984,accent=0x9d7959;
-  const color=new T.Color(),matrix=new T.Matrix4(),rotation=new T.Quaternion();
-  const euler=new T.Euler(),normalMatrix=new T.Matrix3(),v=new T.Vector3(),nv=new T.Vector3();
-  const cube=new T.BoxGeometry(1,1,1),turbine=new T.CylinderGeometry(.5,.5,1,24),globe=new T.SphereGeometry(.5,16,10);
-  function addGeo(geo,tint,x=0,y=0,z=0,w=1,h=1,d=1,rx=0,ry=0,rz=0){
-    matrix.compose(new T.Vector3(x,y,z),rotation.setFromEuler(euler.set(rx,ry,rz)),new T.Vector3(w,h,d));
-    normalMatrix.getNormalMatrix(matrix);color.set(tint);
-    const p=geo.attributes.position,n=geo.attributes.normal,idx=geo.index;
-    for(let j=0;j<(idx?idx.count:p.count);j++){
-      const i=idx?idx.getX(j):j;
-      v.fromBufferAttribute(p,i).applyMatrix4(matrix);nv.fromBufferAttribute(n,i).applyMatrix3(normalMatrix).normalize();
-      positions.push(v.x,v.y,v.z);normals.push(nv.x,nv.y,nv.z);colors.push(color.r,color.g,color.b)
+function flightDeckTexture(T){
+  const cv=document.createElement('canvas');cv.width=cv.height=512;
+  const c=cv.getContext('2d');
+  c.fillStyle='#f1f1ec';c.fillRect(0,0,512,512);
+  let seed=1243;const random=()=>((seed=Math.imul(1664525,seed)+1013904223|0)>>>0)/4294967296;
+  for(let col=0;col<4;col++)for(let row=-1;row<4;row++){
+    const x=col*128,y=row*146+((col%2)*62);
+    const tint=232+Math.floor(random()*16);
+    c.fillStyle='rgb('+tint+','+tint+','+(tint-3)+')';
+    c.fillRect(x+1,y+1,127,145);
+    c.strokeStyle='#b5b9b4';c.lineWidth=1;
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+74,y);c.lineTo(x+83,y+6);c.lineTo(x+127,y+6);c.stroke();
+    c.fillStyle='#acb3ad';for(let j=0;j<4;j++){c.fillRect(x+7+j*32,y+9,1.5,1.5);c.fillRect(x+7+j*32,y+140,1.5,1.5)}
+  }
+  for(let i=0;i<600;i++){c.fillStyle=i%2?'rgba(66,62,54,.038)':'rgba(255,255,241,.16)';c.fillRect(random()*512,random()*512,random()*1.6+.4,random()*4+.4)}
+  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=2;return tex;
+}
+// TV series artwork shows a rounded lilac carrier with a glazed scarlet brow and four slotted nacelles.
+// https://gundam-official.com/series/mobile-suit-gundam (ガウ攻撃空母)
+function assaultCarrier(T){
+  const root=new T.Group(),points=[],normals=[],tints=[],uv=[];
+  const violet=0x8f70bd,light=0xa68acb,shadow=0x6a4d91,seam=0x584371,lining=0x2f293d;
+  const red=0xa34948,redlight=0xd66b5a,glass=0x29444b,ochre=0xf6ba55;
+  const c=new T.Color(),ab=new T.Vector3(),ac=new T.Vector3(),normal=new T.Vector3();
+  const vec=(x,y,z)=>new T.Vector3(x,y,z);
+  function face(a,b,d,color,na,nb,nd){
+    normal.crossVectors(ab.subVectors(b,a),ac.subVectors(d,a)).normalize();c.setHex(color);
+    for(const [p,n] of [[a,na],[b,nb],[d,nd]]){
+      const v=n||normal;points.push(p.x,p.y,p.z);normals.push(v.x,v.y,v.z);tints.push(c.r,c.g,c.b);
+      if(Math.abs(v.y)>=Math.abs(v.x)&&Math.abs(v.y)>=Math.abs(v.z))uv.push(p.x/45,p.z/45);
+      else if(Math.abs(v.x)>Math.abs(v.z))uv.push(p.z/45,p.y/45);
+      else uv.push(p.x/45,p.y/45);
     }
   }
-  function face(a,b,c,tint){
-    const n=new T.Vector3().crossVectors(new T.Vector3().subVectors(b,a),new T.Vector3().subVectors(c,a)).normalize();
-    color.set(tint);
-    for(const p of [a,b,c]){positions.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);colors.push(color.r,color.g,color.b)}
-  }
-  function quad(a,b,c,d,tint){face(a,b,c,tint);face(a,c,d,tint)}
-  function box(col,x,y,z,w,h,d,rx=0,ry=0,rz=0){addGeo(cube,col,x,y,z,w,h,d,rx,ry,rz)}
-  function ring(x,y,z,w,h){
-    // Chamfered upper shoulders and a flatter keel give the aircraft its armored cross section.
-    return [[-.65,.5],[.65,.5],[.96,.3],[1,-.14],[.69,-.49],[-.69,-.49],[-1,-.14],[-.96,.3]].map(([a,b])=>new T.Vector3(x+a*w*.5,y+b*h,z))
-  }
-  function hull(sections,x=0,tint=top){
-    let prev=null;
-    for(const [z,y,w,h] of sections){
-      const next=ring(x,y,z,w,h);
-      if(prev){
-        for(let k=0;k<8;k++)quad(prev[k],prev[(k+1)%8],next[(k+1)%8],next[k],k===0?tint:k===3||k===4||k===5?belly:k===1||k===7?edge:side)
-      }else for(let k=1;k<next.length-1;k++)face(next[0],next[k],next[k+1],belly);
-      prev=next
+  function quad(a,b,d,e,color){face(a,b,d,color);face(a,d,e,color)}
+  // Elliptical loft stations [z, vertical centre, half beam, upper depth, lower depth].
+  function pod(cx,rows,colors,count=40){
+    const rings=rows.map(([z,y,rx,high,low],j)=>{
+      const before=rows[Math.max(0,j-1)],after=rows[Math.min(j+1,rows.length-1)];
+      return Array.from({length:count},(_,i)=>{
+        const a=2*Math.PI*i/count,co=Math.cos(a),si=Math.sin(a),ry=si>0?high:low;
+        const dx=(after[2]-before[2])*co,dy=after[1]-before[1]+(after[si>0?3:4]-before[si>0?3:4])*si;
+        const tangent=vec(dx,dy,after[0]-before[0]),arc=vec(-rx*si,ry*co,0);
+        return {p:vec(cx+rx*co,y+ry*si,z),n:new T.Vector3().crossVectors(arc,tangent).normalize()};
+      });
+    });
+    for(let j=1;j<rings.length;j++)for(let i=0;i<count;i++){
+      const k=(i+1)%count,a=rings[j-1][i],b=rings[j-1][k],d=rings[j][k],e=rings[j][i];
+      const tone=colors(Math.sin(Math.PI*(2*i+1)/count),j);
+      face(a.p,b.p,d.p,tone,a.n,b.n,d.n);face(a.p,d.p,e.p,tone,a.n,d.n,e.n);
     }
-    for(let k=1;k<prev.length-1;k++)face(prev[0],prev[k+1],prev[k],side)
   }
-  function wing(stations){
-    // Each station has a swept leading edge, trailing edge and cambered section.
+  function wing(stations,color=violet){
     let prev;
     for(const [x,lead,trail,y,h] of stations){
-      const chord=lead-trail;
-      const row=[[lead,y],[lead-chord*.20,y+h*.62],[lead-chord*.57,y+h*.67],[trail,y+.03],[lead-chord*.48,y-h*.35],[lead-chord*.12,y-h*.34]].map(([z,yy])=>new T.Vector3(x,yy,z));
-      if(prev)for(let i=0;i<6;i++)quad(prev[i],row[i],row[(i+1)%6],prev[(i+1)%6],i<3?i===1?top:edge:belly);
-      prev=row
+      const d=lead-trail,section=[[0,0],[.065,.44],[.20,.78],[.48,.8],[.79,.42],[1,0],[.62,-.52],[.19,-.65]];
+      const row=section.map(([u,v])=>vec(x,y+v*h,lead-u*d));
+      if(prev)for(let i=0;i<row.length;i++){
+        const j=(i+1)%row.length,tone=i<5?color:shadow;quad(prev[i],row[i],row[j],prev[j],tone);
+      }
+      prev=row;
     }
   }
-  function vane(x,y,z,w,h,d,sweep){
-    const a=new T.Vector3(x-w*.5,y,z+d*.5),b=new T.Vector3(x-w*.5,y,z-d*.5),c=new T.Vector3(x-w*.5,y+h,z-d*.5-sweep),e=new T.Vector3(x-w*.5,y+h,z+d*.11-sweep);
-    const right=p=>p.clone().add(new T.Vector3(w,0,0));
-    quad(a,b,c,e,side);quad(right(e),right(c),right(b),right(a),top);quad(a,e,right(e),right(a),edge);quad(c,b,right(b),right(c),belly);quad(e,c,right(c),right(e),edge)
+  function fin(points,w,color,outline){
+    const a=points.map(([y,z])=>vec(-w/2,y,z)),b=points.map(([y,z])=>vec(w/2,y,z));
+    for(let i=1;i<a.length-1;i++){face(a[0],a[i],a[i+1],color);face(b[0],b[i+1],b[i],color)}
+    for(let i=0;i<a.length;i++){const j=(i+1)%a.length;quad(a[i],a[j],b[j],b[i],outline)}
   }
-  function strip(list,x,y,z,w,h,d,color){list.push({x,y,z,w,h,d,color})}
-  function mouth(x,y,z,w,h){
-    // Thick brow, recessed aperture, recessed deck and segmented door tracks.
-    box(liner,x,y,z,w,h,.35);
-    box(edge,x,y+h*.53,z+.35,w+1.0,1.12,1.29);
-    box(belly,x,y-h*.51,z+.66,w+1.18,.97,1.63);
-    for(const s of [-1,1]){
-      box(side,x+s*w*.514,y,z+.34,.85,h,.88,0,0,s*.05);
-      box(dark,x+s*w*.43,y,z+.55,.25,h*.81,.58);
-      for(let i=0;i<3;i++)strip(lights,x+s*w*.43,y-h*.27+i*h*.24,z+.9,.19,.22,.10,0xedbd6e)
+  const rows=[[-78,-2,.15,.20,.25],[-72,-1,2.8,2.2,2.2],[-62,-1.0,5.9,5.0,4.1],[-47,-.75,8.4,7.1,6.4],[-29,-.32,10.8,9.7,8.6],[-9,-.55,15,13.8,15.4],[6,-1.9,18.1,17.5,20.7],[19,-2.95,19.2,19.7,22.0],[31,-3.35,18.7,19.4,21.2],[43,-4,16.7,17.8,19.1],[53,-5.7,13.1,14.6,15.1],[61,-6.9,9.0,10.1,10.7],[66,-6.7,4.7,5.4,6.4],[68.8,-6.2,.12,.22,.16]];
+  pod(0,rows,(sin,j)=>sin<-.23?shadow:sin<-.08?0x7d5da9:j>10?0x9476bc:violet,52);
+  function topY(row,x){return row[1]+row[3]*Math.sqrt(Math.max(.01,1-(x/row[2])**2));}
+  function interpolate(z){
+    let j=1;while(j<rows.length-1&&z>rows[j][0])j++;
+    const a=rows[j-1],b=rows[j],t=(z-a[0])/(b[0]-a[0]);return a.map((v,k)=>v+(b[k]-v)*t);
+  }
+  function roof(x,z,bias=.12){return vec(x,topY(interpolate(z),x)+bias,z)}
+  // The scarlet forehead follows the compound curvature of the nose, narrowing into a pointed chin seam.
+  const cockpit=[[31,3.9],[36,5.6],[43,5.85],[49,5.1],[54,3.8],[58,1.35],[62.8,.17],[65,.06]];
+  for(let j=1;j<cockpit.length;j++){
+    const [za,wa]=cockpit[j-1],[zb,wb]=cockpit[j];
+    for(let k=0;k<6;k++){
+      const aa=k/3-1,bb=(k+1)/3-1;
+      quad(roof(aa*wa,za,.20),roof(bb*wa,za,.20),roof(bb*wb,zb,.20),roof(aa*wb,zb,.20),j===1?red:0xc25b50);
     }
-    box(ramp,x,y-h*.31,z+.46,w*.75,.34,1.25);
-    for(let i=-2;i<=2;i++)box(0x58635a,x+i*w*.134,y+h*.175,z+.24,.12,h*.35,.11)
+    if(j<6){
+      const zn=za+.37;
+      quad(roof(-wa,za,.26),roof(wa,za,.26),roof(wa,zn,.26),roof(-wa,zn,.26),seam);
+    }
   }
-  hull([[-34,-.8,3,2.2],[-27,0,11,7],[-17,1.2,19.8,11.8],[1,1.8,24.1,13.9],[15,1.1,23.7,13.2],[26,.2,18.7,9.8],[30.8,.1,16,7.2]]);
-  mouth(0,.27,30.98,13.5,5.75);
-  hull([[-10,8,5.2,2.7],[-3,9,10,4.8],[6,9.8,11.2,6.4],[14,8.7,6.9,4.6],[17,7.7,4.6,1.9]],0,0x637354);
-  // Wrapped bridge glazing under the raised command brow.
   for(const s of [-1,1]){
-    box(dark,s*2.43,10.8,13.45,3.9,1.39,.56,-.12,s*.21);
-    strip(windows,s*2.34,10.91,13.8,3.10,.71,.16,0x8cb8b4)
+    // Slim translucent observation blister on the side of the command section.
+    const a=vec(s*17.60,4.65,3),b=vec(s*18.76,3.50,13),d=vec(s*19.04,.25,18),e=vec(s*18.04,1.0,1.0);
+    quad(a,b,d,e,glass);
+    for(const z of [50.3,52.2,54]){const x=s*2.72;quad(roof(x-.39,z,.33),roof(x+.39,z,.33),roof(x+.32,z+.8,.34),roof(x-.32,z+.8,.34),ochre);}
+    wing([[s*6,20,-46,1,7],[s*19,20,-43,1.1,6.5],[s*32,16,-39,1.5,5.9],[s*49,9,-31,1.5,5],[s*62,2,-23,1.17,3.4],[s*73,-5,-16,.9,1.63],[s*79.7,-10.5,-12,.8,.26]]);
+    wing([[s*2,-45,-77,-3.5,2.2],[s*10,-55,-74,-4.3,1.6],[s*21,-70,-73,-6.0,.4]],0x7f60ad);
+    for(const [cx,cz,r,h] of [[s*34,0,10.6,7.2],[s*58,-6,9.8,6.1]]){
+      // Upper and lower fan cowls protrude through the lifting plane, leaving the horizontal wing tongue intact.
+      const centerY=1.1,len=23.5;
+      const ns=[[-1,0,0.04],[-.88,.32,.48],[-.63,.72,.86],[-.22,.96,1],[.18,1,.97],[.52,.95,.87],[.78,.75,.68],[.95,.39,.33],[1,.04,.03]];
+      const local=ns.map(([u,w,hh])=>[cz+u*len,centerY,r*Math.max(.015,w),h*Math.max(.015,hh),h*Math.max(.015,hh)]);
+      pod(cx,local,(sin)=>sin<-.07?shadow:0x9272bb,32);
+      function profile(z){
+        const a=(z-cz)/len;let i=1;while(i<ns.length-1&&a>ns[i][0])i++;
+        const l=ns[i-1],n=ns[i],t=(a-l[0])/(n[0]-l[0]);return [r*(l[1]+(n[1]-l[1])*t),h*(l[2]+(n[2]-l[2])*t)];
+      }
+      // Recessed fan slots wrap around each nacelle's front shoulders (five on each face).
+      for(const sign of [-1,1])for(let slot=-2;slot<=2;slot++){
+        const theta=slot*.37,w=.131,first=cz+len*(.17+Math.abs(slot)*.021),last=cz+len*.89;
+        function rotor(a,z){
+          const [rx,ry]=profile(z);
+          return vec(cx+(rx+.09)*Math.sin(a),centerY+sign*(ry+.21)*Math.cos(a),z);
+        }
+        for(let n=0;n<5;n++){
+          const t=n/5,v=(n+1)/5,prev=first+(last-first)*t,next=first+(last-first)*v;
+          const va=theta+.12*t,vb=theta+.12*v;
+          quad(rotor(va-w*(1-.48*t),prev),rotor(va+w*(1-.48*t),prev),rotor(vb+w*(1-.48*v),next),rotor(vb-w*(1-.48*v),next),n===0?0x4e405e:lining);
+        }
+      }
+    }
   }
-  for(const s of [-1,1]){
-    wing([[s*6,15,-27,2,8.9],[s*17,13,-21,2.7,6.7],[s*29,6,-22,3.1,4.8],[s*41,-1,-24,3.6,3.9],[s*53,-10,-25.5,4.25,2.3],[s*63,-17.9,-24.9,5.1,.84]]);
-    hull([[-31,-.9,3.3,3],[-25,.1,7.8,7.3],[-12,1.5,11,9.7],[4,2,12.6,10],[14,1.6,12.4,9.1],[21.6,1.1,10,6.8]],s*22,0x59694d);
-    mouth(s*22,1.0,21.8,8.7,5.15);
-    // Dorsal walkway and paired maintenance lines follow the actual crown of the launch pods.
-    for(const dx of [-2.7,2.7])box(mark,s*22+dx,7.04,4.5,.19,.075,10.5,-.013);
-    for(const zz of [-13,-9.7,-6.4])box(dark,s*22,6.65+(zz+13)*.035,zz,4.4,.21,.39,-.06);
-    // Recessed fuel hatches and split flaps remain visible in the watchtower fly-by.
-    for(const dx of [34,41,47]){
-      const wingY=6.25;
-      box(ribs,s*dx,wingY,-13.6,4.9,.18,2.45,0,s*.06);
-      box(top,s*dx,wingY+.12,-13.6,4.54,.1,2.09,0,s*.06);
-    }
-    for(const dx of [45.6,47.0])box(mark,s*dx,6.45,-15.9,.43,.12,7.7,-.02,s*.20);
-    // Paired engine fairings under each wing end in dark rings and turbine blades.
-    for(const dx of [31.3,36.6]){
-      hull([[-26,0,3.2,3.2],[-22,.45,4.9,4.8],[-8,1.2,5.4,5.2],[-2,1.2,4.8,4.7]],s*dx,0x4c5f4e);
-      addGeo(turbine,dark,s*dx,1.2,-1.86,3.8,.25,3.8,Math.PI/2);
-      for(let i=0;i<6;i++)box(ribs,s*dx,1.2,-1.68,.17,3.28,.1,0,0,i*Math.PI/6);
-      addGeo(globe,accent,s*dx,1.2,-1.56,.82,.82,.5)
-    }
-    vane(s*20,4.1,-19.8,1.17,9.7,8.8,4.0);
-    wing([[s*3, -21,-34,3.5,3.2],[s*14,-25,-35,4.2,1.85],[s*30,-30,-35.4,5.3,.8]]);
-    // Recessed maintenance markings on the two straight flight-deck shoulders.
-    for(const dx of [19.8,24]){
-      box(mark,s*dx,6.76,-.6,.24,.09,9.7);
-      box(ribs,s*dx,6.52,-8.7,.19,.10,2.3)
-    }
-    for(let i=0;i<4;i++)box(dark,s*8.3,7.35,-10.3-i*1.05,2.45,.20,.38,-.03);
-    strip(lights,s*61.0,5.24,-22.7,.66,.26,.60,s>0?0x80b09d:0xd18c72)
+  fin([[1,-22],[8,-32],[19,-43],[33,-52],[38,-57],[38.8,-59.9],[35.6,-61.8],[-2,-64.5],[-3,-40]],2.6,violet,light);
+  // The red segmented rudder reaches the top of the single tall tail.
+  for(const side of [-1,1])for(let j=0;j<9;j++){
+    const y0=2.3+j*4.05,y1=y0+3.5,z=-64.3+(y0/38)*4.15;
+    quad(vec(side*1.37,y0,z),vec(side*1.37,y0,z+3.23),vec(side*1.37,y1,z+3.54),vec(side*1.37,y1,z+.38),j===8?redlight:red);
   }
-  // Armor-plate join lines and flight control glazing on the command fairing.
-  for(const ss of [-1,1]){
-    for(const zz of [-3.7,-1,1.7]){
-      box(dark,ss*4.73,10.18,zz,.24,1.19,1.95);
-      strip(windows,ss*4.88,10.24,zz,.13,.63,1.41,0x7ea4a4);
-    }
-    for(const zz of [7.2,8.6,10.0])box(0x344a40,ss*7.75,8.09,zz,2.1,.13,.28,-.02,ss*.15);
-  }
-  vane(0,3.9,-24.5,1.7,10.5,9.8,5.7);
-  box(dark,0,8.56,2.9,5.8,.28,6.1);box(top,0,8.78,2.9,5.3,.18,5.5);
-  cube.dispose();turbine.dispose();globe.dispose();
-  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  const armor=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.73,metalness:.18,side:T.DoubleSide}));armor.castShadow=true;armor.receiveShadow=true;root.add(armor);
-  const fixtures=[...windows,...lights],g=new T.BoxGeometry(1,1,1),m=new T.MeshBasicMaterial({toneMapped:false});
-  const batch=new T.InstancedMesh(g,m,fixtures.length),o=new T.Object3D();fixtures.forEach((p,i)=>{o.position.set(p.x,p.y,p.z);o.scale.set(p.w,p.h,p.d);o.updateMatrix();batch.setMatrixAt(i,o.matrix);batch.setColorAt(i,new T.Color(p.color))});root.add(batch);
-  root.name='가우 공격항모';return root
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(tints,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  const armor=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:flightDeckTexture(T),roughness:.62,metalness:.17,side:T.DoubleSide}));
+  armor.castShadow=true;armor.receiveShadow=true;root.add(armor);root.name='가우 공격항모';return root;
 }
 export function createStoryShips(THREE,scene,world){
+  const group=new THREE.Group();group.name='Story aircraft';scene.add(group);
   let carrier=null,chapterId=0,stageIndex=-1,t=0,fall=null,smoke=null;
   function wreck(chapter,index){return chapter===11&&index>=1||chapter===10&&index>=2}
   function wreckSmoke(){
@@ -147,9 +155,9 @@ export function createStoryShips(THREE,scene,world){
       if(fall)f=Math.min(1,(t-fall.time)/3.3);
       const u=f*f*(3-2*f),yaw=chapterId===11?-1.05:.67;
       if(fall&&f<1){
-        carrier.position.set(fall.p.x+(x-fall.p.x)*u,fall.p.y+(y+3-fall.p.y)*f*f,fall.p.z+(z-fall.p.z)*u);
+        carrier.position.set(fall.p.x+(x-fall.p.x)*u,fall.p.y+(y+12-fall.p.y)*f*f,fall.p.z+(z-fall.p.z)*u);
         carrier.rotation.set(-.093*u-.2*Math.sin(f*Math.PI),fall.yaw+Math.atan2(Math.sin(yaw-fall.yaw),Math.cos(yaw-fall.yaw))*u,-.27*u);
-      }else{carrier.position.set(x,y+3,z);carrier.rotation.set(-.093,yaw,-.27)}
+      }else{carrier.position.set(x,y+12,z);carrier.rotation.set(-.093,yaw,-.27)}
       if(!smoke)smoke=wreckSmoke();if(smoke.parent!==scene)scene.add(smoke);
       smoke.visible=f>.75;
       smoke.position.copy(carrier.position);
@@ -162,10 +170,10 @@ export function createStoryShips(THREE,scene,world){
     }
     // Slow, continuous arcs keep the aircraft in the local action area across long holds.
     const phase=t*(chapterId===10?.040:.028)+(chapterId===9?.72:0);
-    const x=chapterId===10?Math.sin(phase)*151:Math.sin(phase+.30)*180+16;
-    const z=chapterId===10?-121+Math.cos(phase)*88:138+Math.cos(phase)*70;
-    const y=chapterId===9?91:chapterId===11?62:chapterId===10?62:58;
-    const dx=Math.cos(phase+(chapterId===10?0:.30))*(chapterId===10?151:180),dz=-Math.sin(phase)*(chapterId===10?88:70);
+    const x=chapterId===10?Math.sin(phase)*151:Math.sin(phase+.30)*192+48;
+    const z=chapterId===10?-121+Math.cos(phase)*88:188+Math.cos(phase)*72;
+    const y=chapterId===9?145:chapterId===11?114:chapterId===10?125:142;
+    const dx=Math.cos(phase+(chapterId===10?0:.30))*(chapterId===10?151:192),dz=-Math.sin(phase)*(chapterId===10?88:72);
     carrier.position.set(x,y+Math.sin(phase*.9)*3.1,z);carrier.rotation.set(.012,Math.atan2(dx,dz),.048*Math.cos(phase))
   }
   function set(chapter,stage,index=0){
@@ -177,7 +185,7 @@ export function createStoryShips(THREE,scene,world){
     if(id!==chapterId)t=0;
     if(smoke&&!wreck(id,index)){smoke.visible=false;smoke.removeFromParent()}
     chapterId=id;stageIndex=index;carrier.visible=true;
-    if(carrier.parent!==scene)scene.add(carrier);update(0)
+    if(carrier.parent!==group)group.add(carrier);update(0)
   }
-  return {set,update,clear}
+  return {group,set,update,clear}
 }

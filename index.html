@@ -33,7 +33,7 @@
       <button type="button" id="launch" class="primary"><span id="launch-label">작전 시작</span><kbd>ENTER</kbd></button>
     </section>
     <div class="opening-corner" aria-hidden="true"><div class="corner-line"></div><b id="opening-place">SIDE 7</b><span>U.C. 0079</span></div>
-    <button id="skip" type="button" class="float-button">출격 연출 건너뛰기<i class="icon right-icon"></i></button>
+    <button id="skip" type="button" class="float-button">출격 연출 건너뛰기 · Enter<i class="icon right-icon"></i></button>
 
     <div class="play-hud sector"><div class="small-label"><i></i>작전 구역</div><strong id="zone">사이드 7</strong></div>
     <div class="play-hud mission-objective"><span id="objective"></span><strong id="objective-progress"></strong></div>
@@ -72,18 +72,22 @@
   </main>
   <footer class="control-rail" aria-label="빠른 조작 안내">
     <span class="rail-title"><i class="icon gamepad"></i>조종</span>
-    <span><kbd>WASD</kbd> 이동</span><span><kbd>F</kbd> 부스트</span><span><kbd>SPACE</kbd> 상승</span><span><kbd>C</kbd> 하강</span><i class="rail-divider"></i><span><kbd>좌클릭</kbd> 공격</span><span><kbd>우클릭</kbd> 무장</span><span><kbd>V</kbd> 시점</span><span><kbd>M</kbd> 지도</span>
+    <span><kbd>WASD</kbd> 이동</span><span><kbd>F</kbd> 부스트</span><span><kbd>SPACE</kbd> 상승</span><span><kbd>C</kbd> 하강</span><i class="rail-divider"></i><span><kbd>좌클릭</kbd> 공격</span><span><kbd>우클릭</kbd> 무장</span><span><kbd>V</kbd> 시점</span><span><kbd>M</kbd> 지도</span><span><kbd>Esc</kbd> 일시 정지</span>
   </footer>
+  <dialog id="pause-dialog" aria-labelledby="pause-title">
+    <div class="dialog-head"><h2 id="pause-title">일시 정지</h2></div>
+    <div class="pause-actions"><button type="button" id="resume" class="primary">계속 조종하기</button><button type="button" id="pause-help" class="float-button">조작 가이드</button><button type="button" id="pause-hangar" class="float-button">작전 선택</button></div>
+  </dialog>
   <dialog id="help-dialog" aria-labelledby="help-title">
     <div class="dialog-head"><div><i class="icon keyboard"></i><h2 id="help-title">조작 가이드</h2></div><button id="close-help" type="button" aria-label="닫기"><i class="icon close"></i></button></div>
     <dl class="help-list">
       <div><dt>기체 이동</dt><dd><kbd>W A S D</kbd> / 방향키</dd></div><div><dt>기체 선회</dt><dd><kbd>Q</kbd> 왼쪽 · <kbd>E</kbd> 오른쪽</dd></div>
       <div><dt>부스트</dt><dd><kbd>F</kbd> 또는 <kbd>Shift</kbd> + 이동</dd></div><div><dt>감속 / 고도 유지</dt><dd><kbd>B</kbd> / <kbd>H</kbd></dd></div>
       <div><dt>상승 / 하강</dt><dd><kbd>Space</kbd> / <kbd>C</kbd></dd></div><div><dt>지상에서 앉기</dt><dd><kbd>C</kbd> 길게 누르기</dd></div>
-      <div><dt>선택한 무장 공격</dt><dd>좌클릭 / <kbd>J</kbd></dd></div><div><dt>무장 순환</dt><dd>우클릭 / <kbd>K</kbd></dd></div><div><dt>라이플 · 사벨 · 발칸 선택</dt><dd><kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd></dd></div><div><dt>후방 / 조종석 시점</dt><dd><kbd>V</kbd></dd></div><div><dt>시선 조작</dt><dd>마우스 이동 · 터치는 드래그</dd></div><div><dt>빔 사벨 연격</dt><dd>연계 표시가 켜질 때 다시 클릭</dd></div>
+      <div><dt>선택한 무장 공격</dt><dd>좌클릭 / <kbd>J</kbd></dd></div><div><dt>무장 순환</dt><dd>우클릭 / <kbd>K</kbd></dd></div><div><dt>라이플 · 사벨 · 발칸 선택</dt><dd><kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd></dd></div><div><dt>후방 / 조종석 시점</dt><dd><kbd>V</kbd></dd></div><div><dt>시선 조작</dt><dd>마우스로 시선과 조준점 이동 · 터치는 드래그</dd></div><div><dt>일시 정지 · 마우스 해제</dt><dd><kbd>Esc</kbd></dd></div><div><dt>빔 사벨 연격</dt><dd>연계 표시가 켜질 때 다시 클릭</dd></div>
       <div><dt>전역 지도 / 닫기</dt><dd><kbd>M</kbd> / <kbd>Esc</kbd></dd></div><div><dt>기동 / 재출격</dt><dd><kbd>Enter</kbd></dd></div>
     </dl>
-    <p class="credits">3D 모델 <a href="https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad" target="_blank" rel="noopener noreferrer">Gundam RX-78 · Davix</a> · <a href="https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863" target="_blank" rel="noopener noreferrer">Red Zaku · wintrez</a> · <a href="https://sketchfab.com/3d-models/gundam-gouf-ac8c7d2d3fcc468dabb3ac0dc6e8fe76" target="_blank" rel="noopener noreferrer">Gouf</a> · <a href="https://sketchfab.com/3d-models/gundam-dom-e8a7b9e09b9e4b61afa6affd4e0263a6" target="_blank" rel="noopener noreferrer">Dom · Nommoc</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)<br>게임용 경량화, 관절·동작, 광학 센서와 도색 수정<br>작품·인물 원화·TV 장면 © 創通・サンライズ · <a href="https://gundam-official.com/series/mobile-suit-gundam" target="_blank" rel="noopener noreferrer">기동전사 건담 공식 자료</a><br>에피소드별 교신은 게임을 위해 쓴 대사입니다.<br>비행 조작 참고 <a href="https://leejuhan-1214.github.io/roadster/" target="_blank" rel="noopener noreferrer">Roadster</a></p>
+    <p class="credits">3D 모델 <a href="https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad" target="_blank" rel="noopener noreferrer">Gundam RX-78 · Davix</a> · <a href="https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863" target="_blank" rel="noopener noreferrer">Red Zaku · wintrez</a> · <a href="https://sketchfab.com/3d-models/gundam-gouf-ac8c7d2d3fcc468dabb3ac0dc6e8fe76" target="_blank" rel="noopener noreferrer">Gouf · Nommoc</a> · <a href="https://sketchfab.com/3d-models/gundam-dom-e8a7b9e09b9e4b61afa6affd4e0263a6" target="_blank" rel="noopener noreferrer">Dom · Nommoc</a> · <a href="https://sketchfab.com/3d-models/whitebase-91fa594e224d44d193cb17463581a34c" target="_blank" rel="noopener noreferrer">Whitebase · Colus.Lo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)<br>게임용 경량화, 관절·동작, 광학 센서와 도색 수정<br>작품·인물 원화·TV 장면 © 創通・サンライズ · <a href="https://gundam-official.com/series/mobile-suit-gundam" target="_blank" rel="noopener noreferrer">기동전사 건담 공식 자료</a> · <a href="https://gundam-official.com/mecha/qdecwpa9xw0xtloz6awdxz59" target="_blank" rel="noopener noreferrer">건탱크 설정화</a> · <a href="https://gundam-official.com/mecha/lqncfgpee52rnn2ma40fcux1" target="_blank" rel="noopener noreferrer">건캐논 설정화</a><br>에피소드별 교신은 게임을 위해 쓴 대사입니다.<br>비행 조작 참고 <a href="https://leejuhan-1214.github.io/roadster/" target="_blank" rel="noopener noreferrer">Roadster</a> · 조준 조작 참고 <a href="https://leejuhan-1214.github.io/levi-odm-game/" target="_blank" rel="noopener noreferrer">Levi ODM</a></p>
   </dialog>
   <dialog id="map-dialog" aria-labelledby="map-title">
     <div class="dialog-head"><div><i class="icon map-icon"></i><h2 id="map-title">전역 작전 지도</h2></div><button id="close-map" type="button" aria-label="지도 닫기"><i class="icon close"></i></button></div>

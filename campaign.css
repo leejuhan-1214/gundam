@@ -3,7 +3,7 @@
 #briefing{max-width:34em;margin:0 0 17px;color:#edf2f0;font-size:14px;line-height:1.65;word-break:keep-all;text-shadow:0 1px 4px #10202a}
 #launch-panel .loadout{margin-bottom:7px}.loadout label{min-width:4em}.loadout select{max-width:100%;min-width:155px}
 #launch{margin-top:6px}
-#stage[data-phase=play] #scene{cursor:crosshair}
+#stage[data-phase=play] #scene{cursor:none}
 .mission-objective{top:clamp(79px,11vh,112px);left:var(--inset);max-width:min(430px,52%);align-items:flex-start;flex-direction:column;color:#fff;text-shadow:0 1px 4px #020a10,0 0 8px #071019;font-size:14px;font-weight:650;word-break:keep-all;pointer-events:none}.mission-objective strong{font:600 12px var(--mono);color:#ffdc8f;margin-top:3px}
 .target{top:clamp(136px,18vh,177px)}
 .weapon-row{margin-top:8px;display:flex;justify-content:space-between;gap:7px;color:#f8d293;font-size:12px}.weapon-row strong{font-size:11px;color:#a9e7d7}
@@ -39,3 +39,6 @@
 @media(min-width:761px) and (min-height:550px){#stage[data-camera=cockpit] #radio{bottom:clamp(91px,15%,135px)}}
 #stage[data-foot-duel=true] :is(.flight-deck,.minimap,.reticle,.target,.heading,#lock-on,#view,#cockpit-frame,.dpad,.touch-bank button:not(.fire)){display:none!important}
 #stage[data-foot-duel=true] #duel-cue{top:auto;bottom:23%;white-space:normal;max-width:80%;min-width:min(260px,76%);text-align:center;background:#142330ee}
+#pause-dialog{width:min(340px,90vw)}
+.pause-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:18px}
+.pause-actions .primary{min-width:138px;height:38px}

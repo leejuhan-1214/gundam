@@ -1,5 +1,6 @@
 import { enemyMotion } from './enemy-motion.js';
-import { sculptedCampaignSuit, createZakrello } from './campaign-suits.js';
+import { sculptedCampaignSuit, attachFieldEquipment, loadSurfaceBake } from './campaign-suits.js';
+import { applyZeonMarkings } from './zeon-markings.js';
 import { createSpaceEnemy } from './space-enemies.js';
 
 // Red Zaku by wintrez, CC BY 4.0. Game adaptation includes field paint, mobile optics and articulated hard-surface parts.
@@ -12,6 +13,8 @@ export function preloadZaku(THREE, loader) {
   const otherSuits = ['dom','gouf'].map(async kind => {
     try {
       const result = await loader.loadAsync(new URL('./assets/'+kind+'.glb',import.meta.url).href);
+      attachFieldEquipment(THREE,result.scene,kind);
+      applyZeonMarkings(THREE,result.scene,kind);
       campaignModels.set(kind,result.scene);
     } catch (error) { console.warn('Mobile suit mesh unavailable: '+kind,error); }
   });
@@ -26,6 +29,8 @@ export function preloadZaku(THREE, loader) {
       if (node.material.name === 'Hose') cable = node.material;
     });
     if (!green || !cable || !gltf.scene.getObjectByName('MonoEyeScanner')) throw new Error('Incomplete MS-06 optics or paint');
+    applyZeonMarkings(THREE,gltf.scene,'zaku');
+    green.vertexColors=true;
     const greenCable = cable.clone();
     greenCable.color.setRGB(.23,.31,.18);
     zakuArt = {scene:gltf.scene,green,greenCable,
@@ -37,7 +42,7 @@ export function preloadZaku(THREE, loader) {
     loading=undefined;
     return false;
   });
-  loading=Promise.all([primary,...otherSuits]).then(([ready])=>{if(!ready)loading=undefined;return ready;});
+  loading=Promise.all([primary,loadSurfaceBake(),...otherSuits]).then(([ready])=>{if(!ready)loading=undefined;return ready;});
   return loading;
 }
 
@@ -287,7 +292,7 @@ export function createUnits(T) {
 
   }
   const heights={'zaku':17.5,'char-zaku':17.5,gouf:18.2,dom:18.6,'rick-dom':18.6,zgok:16.8,'char-zgok':16.8,gelgoog:19.2,'char-gelgoog':19.2,gyan:19.9,elmeth:20,zeong:17.3,'big-zam':59.6,'brau-bro':40.2,adzam:25,grabro:26,bigro:24,zakrello:14};
-  const spaceKinds=new Set(['elmeth','zeong','big-zam','brau-bro','adzam','grabro','bigro']);
+  const spaceKinds=new Set(['elmeth','zeong','big-zam','brau-bro','adzam','grabro','bigro','zakrello']);
   const alias={green:'zaku',red:'char-zaku',commander:'char-zaku','zaku-ii':'zaku','zaku2':'zaku'};
   function namedRig(group) {
     const names=['Hip','Chest','Head','MonoEyeScanner','LArm','RArm','LForearm','RForearm','LHand','RHand','LThigh','RThigh','LShin','RShin','LFoot','RFoot','Gun','Muzzle','MeleeSocket'];
@@ -333,8 +338,7 @@ export function createUnits(T) {
     const kind=alias[key]||key;
     if(!Object.hasOwn(heights,kind))throw new Error('Unknown mobile suit: '+kind);
     let unit;
-    if(kind==='zakrello')unit=createZakrello(T);
-    else if(spaceKinds.has(kind))unit=createSpaceEnemy(T,kind,spec);
+    if(spaceKinds.has(kind))unit=createSpaceEnemy(T,kind,spec);
     else if(kind==='zaku'||kind==='char-zaku')unit=createZaku(kind==='zaku'?'green':'commander');
     else if(['gouf','dom','rick-dom'].includes(kind)){
       const source=campaignModels.get(kind==='rick-dom'?'dom':kind);
@@ -352,10 +356,11 @@ export function createUnits(T) {
       }
     }else{
       const built=sculptedCampaignSuit(T,kind);
+      applyZeonMarkings(T,built.group,kind);
       if(kind.includes('zgok'))built.muzzle.rotation.x=Math.PI/2;
       unit={group:built.group,muzzle:built.muzzle,meleeSocket:built.meleeSocket,update:enemyMotion(built.joint,kind,built.jets)};
     }
-    unit.kind=kind;unit.height=unit.height||heights[kind];unit.hover=(spaceKinds.has(kind)&&kind!=='big-zam')||kind==='zakrello';
+    unit.kind=kind;unit.height=unit.height||heights[kind];unit.hover=spaceKinds.has(kind)&&kind!=='big-zam';
     Object.assign(unit.group.userData,{kind,height:unit.height,hover:unit.hover});
     return unit;
   }
