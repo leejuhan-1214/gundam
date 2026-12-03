@@ -1,5 +1,5 @@
 /** One continuous, metre-scale settlement inside the Side 3 cylinder. */
-export function createWorld(THREE, scene) {
+export function createWorld(THREE, scene, colonyNumber=3) {
   const bounds = 610
   const zones = [
     {name:'제7 발진장',x:0,z:0}, {name:'상업 지구',x:245,z:0},
@@ -8,7 +8,7 @@ export function createWorld(THREE, scene) {
     {name:'북부 정비창',x:245,z:-245}, {name:'남부 녹지',x:0,z:470}
   ]
   const root=new THREE.Group()
-  root.name='Side 3 colony'
+  root.name='Side '+colonyNumber+' colony'
   scene.add(root)
   let seed=447791
   function random() {
@@ -484,7 +484,7 @@ export function createWorld(THREE, scene) {
   box(body,0xd1ccae,cx,13.87,cz,17,.75,12.9)
   box(steel,0x7f8a81,cx-3.1,14.68,cz-1.5,5.8,.9,4.2)
   beam(steel,0x97a09a,[cx+4.1,14,cz-2],[cx+4.1,20.4,cz-2],.19,.19,cylinder)
-  sign('07  FLIGHT LINE|LAUNCH CONTROL / SIDE 3',cx,10.51,cz+6.1,12.6,1.96)
+  sign('07  FLIGHT LINE|LAUNCH CONTROL / SIDE '+colonyNumber,cx,10.51,cz+6.1,12.6,1.96)
   for(const sz of [-1,1]){
     const z=cz+sz*6.92
     box(steel,ochre,cx,10.66,z,17.6,.085,.085)
@@ -537,7 +537,7 @@ export function createWorld(THREE, scene) {
     for(let x=-23;x<23;x+=4.25)beam(steel,0x97a392,[x,25.7,z],[x+4.1,27.7,z],.28)
   }
   box(body,0x48626a,0,26.7,62.1,22,2.37,.38)
-  sign('SIDE 3   /   TRANSIT',0,26.7,61.84,20,2.12,false,Math.PI)
+  sign('SIDE '+colonyNumber+'   /   TRANSIT',0,26.7,61.84,20,2.12,false,Math.PI)
   solid(0,64,47,4.3,28.4,25.0)
   // Eight-sided office plates have clipped corners, shallow reveals and a sheltered podium.
   function clippedPlate() {
@@ -809,7 +809,7 @@ export function createWorld(THREE, scene) {
     solid(x,z,5.5,5.5,h,0,true);footprint(x,z,5.5,5.5,'power')
   }
   warehouse(-194,80,48,37,17,0x8b9e93)
-  sign('ENERGY WORKS|SIDE 3 • DISTRICT W2',-194,12.8,98.78,21,5.2)
+  sign('ENERGY WORKS|SIDE '+colonyNumber+' • DISTRICT W2',-194,12.8,98.78,21,5.2)
   for(const [x,z] of [[-358,69],[-387,72],[-381,101],[-295,-144]]){
     pod(body,0xc6c5b0,x,6.5,z,21,13)
     shape(sphere,steel,0xbec2b5,x,13.1,z,20.9,3.6,20.9)

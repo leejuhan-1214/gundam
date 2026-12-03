@@ -74,7 +74,28 @@ export function createLaunch(THREE, actor, suit) {
     if (i >= 0) hipOrigin.setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert());
   });
   const eye = new THREE.Vector3(), focus = new THREE.Vector3(), foot = new THREE.Vector3();
-  const cue = { camera:eye, target:focus };
+  const headPosition=new THREE.Vector3(), torsoPosition=new THREE.Vector3();
+  const cue = { camera:eye, target:focus, fov:45, shot:'berth' };
+  // These are the two amber optical lenses in the bundled RX-78-2 armor atlas.
+  // Use their original triangles so they disappear naturally behind the helmet visor.
+  const opticMaterial=new THREE.MeshBasicMaterial({color:0xffda69,transparent:true,opacity:0,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,toneMapped:false});
+  suit.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh)return;
+    const positions=mesh.geometry.attributes.position, headIndex=mesh.skeleton.bones.indexOf(head);
+    if(headIndex<0||positions.count<=16997)return;
+    const corners=[16976,16977,16978,16979,16980,16977,16980,16978,16977,
+      16993,16994,16995,16996,16997,16994,16994,16997,16995];
+    const points=[],v=new THREE.Vector3();
+    for(const index of corners){
+      v.fromBufferAttribute(positions,index).applyMatrix4(mesh.bindMatrix)
+        .applyMatrix4(mesh.skeleton.boneInverses[headIndex]);
+      points.push(v.x,v.y,v.z+.003);
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    const lenses=new THREE.Mesh(geometry,opticMaterial);lenses.name='Twin optical sensors';head.add(lenses);
+  });
   let previous = -1;
 
   function pose(progress) {
@@ -116,13 +137,37 @@ export function createLaunch(THREE, actor, suit) {
     if (t === 1) actor.position.set(0, deckHeight, 0);
     actor.updateWorldMatrix(true,true);
 
-    // The front-quarter opening frames the prone suit against the colony, then
-    // arcs down to an eye-level three-quarter view as the pilot stands up.
-    const eased = t*t*(3-2*t);
-    focus.set(0,mix(5,10.3,eased),mix(-5,.2,eased));
-    const azimuth=mix(-2.12,Math.atan2(15,29.8),eased);
-    const radius=mix(28.6,Math.hypot(15,29.8),eased);
-    eye.set(Math.sin(azimuth)*radius,mix(16.8,12.5,eased),focus.z+Math.cos(azimuth)*radius);
+    const smooth=(a,b)=>THREE.MathUtils.smoothstep(t,a,b);
+    opticMaterial.opacity=t===0?0:.92*smooth(.045,.095)*(1-.16*Math.sin(t*196)*Math.exp(-Math.max(0,t-.05)*39));
+    if(t===0){
+      cue.shot='berth';cue.fov=45;
+      focus.set(0,5,-5);
+      eye.set(Math.sin(-2.12)*28.6,16.8,-5+Math.cos(-2.12)*28.6);
+    }else if(t<.228){
+      cue.shot='optics';cue.fov=37;
+      const u=smooth(0,.228);
+      head.localToWorld(focus.set(0,.62,.79));
+      head.localToWorld(eye.set(mix(.31,.11,u),mix(-.26,-.09,u),mix(4.85,4.16,u)));
+    }else if(t<.386){
+      cue.shot='grip';cue.fov=41;
+      const hand=legs[1].wrist,u=smooth(.228,.386);
+      hand.localToWorld(focus.set(0,-.16,.54));
+      eye.copy(focus);eye.x-=mix(5.7,4.9,u);eye.y+=mix(3.8,3.35,u);eye.z+=3.6;
+    }else if(t<.555){
+      cue.shot='contact';cue.fov=43;
+      const u=smooth(.386,.555);
+      legs[0].foot.getWorldPosition(focus);focus.y+=1.0;focus.z-=.25;
+      eye.copy(focus);eye.x+=mix(8.8,7.3,u);eye.y=deckHeight+mix(2.25,2.55,u);eye.z+=mix(4.7,6.15,u);
+    }else{
+      cue.shot='rise';cue.fov=45;
+      const u=smooth(.555,1);
+      head.getWorldPosition(headPosition);chest.getWorldPosition(torsoPosition);
+      focus.copy(torsoPosition).lerp(headPosition,.22);
+      focus.y=mix(focus.y,10.3,u);focus.z=mix(focus.z,.2,u);
+      const azimuth=mix(.27,.36,u),radius=mix(24.6,33.34,u);
+      eye.set(Math.sin(azimuth)*radius,mix(4.3,11.4,u),focus.z+Math.cos(azimuth)*radius);
+    }
+    eye.y=Math.max(deckHeight+.58,eye.y);
     return cue;
   }
   function clear() {
@@ -155,25 +200,31 @@ function exhaustGeometry(THREE) {
 
 function exhaustMaterial(THREE, inner) {
   return new THREE.ShaderMaterial({
-    transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    transparent:true, depthWrite:false, side:THREE.BackSide,
+    blending:inner?THREE.NormalBlending:THREE.AdditiveBlending,
     uniforms:{uTime:{value:0},uHot:{value:0},uInner:{value:inner ? 1 : 0}},
     vertexShader:`
-      varying vec2 vUV; uniform float uTime;
+      varying vec2 vUV; varying float shell; uniform float uTime;
       void main(){
         vUV=uv;
         vec3 p=position;
         p.xz*=1.+.045*sin(uv.y*46.-uTime*24.)*uv.y;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        vec3 radial=normalize(normalMatrix*vec3(p.x,0.,p.z));
+        shell=abs(dot(radial,normalize(-mv.xyz)));
+        gl_Position=projectionMatrix*mv;
       }`,
     fragmentShader:`
-      varying vec2 vUV; uniform float uTime; uniform float uHot; uniform float uInner;
+      varying vec2 vUV; varying float shell; uniform float uTime; uniform float uHot; uniform float uInner;
       void main(){
         float t=vUV.y;
-        float waves=.5+.5*cos(t*35.-uTime*19.);
-        vec3 outer=mix(vec3(.17,.60,1.),vec3(.24,.20,.94),t);
-        vec3 core=mix(vec3(1.,1.,1.),vec3(.29,.94,1.),smoothstep(.05,.85,t));
-        vec3 color=mix(outer*(.85+.15*waves),core,uInner);
-        float opacity=mix(.48, .98, uInner) * (1.-smoothstep(.32,1.,t)) * uHot;
+        float waves=.5+.5*cos(t*38.+1.15*sin(vUV.x*6.2832+uTime*3.)-uTime*6.);
+        float knots=pow(waves,3.5)*(1.-t);
+        float depth=smoothstep(.025,.86,shell);
+        vec3 outer=mix(vec3(.075,.37,.94),vec3(.15,.16,.75),t)+knots*vec3(.06,.14,.20);
+        vec3 core=mix(vec3(.98,.99,1.),vec3(.26,.69,1.),smoothstep(.055,.73,t));
+        vec3 color=mix(outer,core,uInner);
+        float opacity=mix(.51+.16*knots,.95,uInner)*(.10+.90*depth)*(1.-smoothstep(.18,1.,t))*uHot;
         gl_FragColor=vec4(color,opacity);
       }`
   });
@@ -181,10 +232,16 @@ function exhaustMaterial(THREE, inner) {
 
 export function createThrusters(THREE,actor,suit) {
   const shared = exhaustGeometry(THREE);
-  const joints = ['Chest','Chest','LeftFoot','RightFoot'];
+  // Mouth centroids and outward normals from the forward-facing triangle rings of
+  // the four jet bells in the bundled armor mesh, in chest-bone bind coordinates.
+  const sources=[
+    [.67385,.59343,-2.64806, -.50000,-.8660254,.31],
+    [-.67385,.59343,-2.64806,-.50000,-.8660254,.31],
+    [.68225,.24069,-1.49166, -.90782,-.41936,.198],
+    [-.68225,.24069,-1.49166,-.90782,-.41936,.198]
+  ];
   const units = [];
-  const up = new THREE.Vector3(0,1,0), direction = new THREE.Vector3();
-  const actorRotation = new THREE.Quaternion(), parentInverse = new THREE.Quaternion();
+  const up=new THREE.Vector3(0,1,0),direction=new THREE.Vector3();
   const particleCount=13;
   const stroke = new THREE.BufferGeometry();
   stroke.setAttribute('position',new THREE.Float32BufferAttribute(
@@ -194,11 +251,14 @@ export function createThrusters(THREE,actor,suit) {
     }).flat(),3));
   for (let i=0;i<4;i++) {
     const pack = i<2;
-    const on=suit.getObjectByName(joints[i]);
+    const on=suit.getObjectByName('Chest');
+    const [x,y,z,ny,nz,mouthRadius]=sources[i];
     const pivot = new THREE.Group();
     pivot.name = pack ? (i?'RightMainExhaust':'LeftMainExhaust') : (i===2?'LeftVernier':'RightVernier');
-    if (pack) pivot.position.set((i?-1:1)*.68,.60,-1.82);
-    else pivot.position.set(0,-1.62,-.15);
+    if(!pack)pivot.name=i===2?'LeftAuxiliaryExhaust':'RightAuxiliaryExhaust';
+    direction.set(0,ny,nz).normalize();
+    pivot.position.set(x,y,z).addScaledVector(direction,-.035);
+    pivot.quaternion.setFromUnitVectors(up,direction);
     on.add(pivot);
     const outerMaterial=exhaustMaterial(THREE,false);
     const coreMaterial=exhaustMaterial(THREE,true);
@@ -225,7 +285,7 @@ export function createThrusters(THREE,actor,suit) {
     });
     const sparks=new THREE.Points(stroke,sparksMaterial); sparks.renderOrder=6;
     pivot.add(outer,core,sparks);pivot.visible=false;
-    units.push({on,pivot,pack,outerMaterial,coreMaterial,sparksMaterial});
+    units.push({pivot,pack,mouthRadius,outerMaterial,coreMaterial,sparksMaterial});
   }
   let clock=0, throttle=0;
   function update(dt,{ power=0, vertical=0, speed=0, forward=0, airborne=false }={}) {
@@ -233,21 +293,17 @@ export function createThrusters(THREE,actor,suit) {
     clock+=dt;
     const demand=Math.max(clamp01(power),airborne ? .28 : 0);
     throttle+=(demand-throttle)*(1-Math.exp(-(demand>throttle ? 13 : 8)*dt));
-    actor.getWorldQuaternion(actorRotation);
     for (let i=0;i<units.length;i++) {
-      const {on,pivot,pack,outerMaterial,coreMaterial,sparksMaterial}=units[i];
+      const {pivot,pack,mouthRadius,outerMaterial,coreMaterial,sparksMaterial}=units[i];
       pivot.visible=throttle>.015;
       if (!pivot.visible) continue;
       const intensity=clamp01(throttle*(pack?1:(airborne?.82:.54)) + .22*Math.max(0,vertical)*throttle);
       const flicker=1+.035*Math.sin(clock*56+i*3)+.023*Math.sin(clock*37+i);
-      const radius=(pack?.74:.54)*(.56+.50*intensity);
-      const length=(pack?8.4:4.5)*intensity*flicker;
-      // Nozzles vector aft on a boost; in a vertical hover they push downward.
-      const aft=(pack?.62:.18)+(pack?1.3:.72)*Math.max(0,forward)*clamp01(speed);
-      direction.set((i%2 ? -.035:.035), -1-.75*Math.max(0,vertical), -aft).normalize().applyQuaternion(actorRotation);
-      on.getWorldQuaternion(parentInverse).invert();
-      direction.applyQuaternion(parentInverse);
-      pivot.quaternion.setFromUnitVectors(up,direction);
+      const forwardDemand=Math.max(0,forward)*clamp01(speed);
+      const liftDemand=Math.max(0,vertical);
+      const radius=mouthRadius/.57*(.88+.11*intensity);
+      // Fixed bells retain the measured exit vector; axial/lift pairs vary in power.
+      const length=(pack?6.8+2.4*forwardDemand:3.6+2.1*liftDemand)*intensity*flicker;
       pivot.scale.set(radius,length,radius);
       const hot=THREE.MathUtils.smoothstep(intensity,.015,.30);
       for (const mat of [outerMaterial,coreMaterial,sparksMaterial]) {

@@ -1,10 +1,21 @@
+import { enemyMotion } from './enemy-motion.js';
+import { sculptedCampaignSuit, createZakrello } from './campaign-suits.js';
+import { createSpaceEnemy } from './space-enemies.js';
+
 // Red Zaku by wintrez, CC BY 4.0. Game adaptation includes field paint, mobile optics and articulated hard-surface parts.
 let zakuArt;
 let loading;
+const campaignModels = new Map();
 
 export function preloadZaku(THREE, loader) {
   if (loading) return loading;
-  loading = loader.loadAsync(new URL('./assets/zaku.glb', import.meta.url).href).then(async gltf => {
+  const otherSuits = ['dom','gouf'].map(async kind => {
+    try {
+      const result = await loader.loadAsync(new URL('./assets/'+kind+'.glb',import.meta.url).href);
+      campaignModels.set(kind,result.scene);
+    } catch (error) { console.warn('Mobile suit mesh unavailable: '+kind,error); }
+  });
+  const primary = loader.loadAsync(new URL('./assets/zaku.glb', import.meta.url).href).then(async gltf => {
     const variants = gltf.parser.json.materials;
     const green = await gltf.parser.getDependency('material', variants.findIndex(m => m.name === 'ArmorGreen'));
     let cable;
@@ -26,6 +37,7 @@ export function preloadZaku(THREE, loader) {
     loading=undefined;
     return false;
   });
+  loading=Promise.all([primary,...otherSuits]).then(([ready])=>{if(!ready)loading=undefined;return ready;});
   return loading;
 }
 
@@ -51,52 +63,8 @@ function createDetailedZaku(T, red) {
     plume.position.y=-.77;plume.rotation.z=Math.PI;plume.renderOrder=3;plume.userData.combatFx=true;
     socket.add(plume);jets.push(socket);socket.visible=false;
   }
-  const hipY=joint.Hip.position.y;
-  const clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x));
-  let t=0,phase=0,pace=0,air=0,boost=0,aim=.65;
-  function update(dt,s={}) {
-    const step=clamp(dt||0,0,.12), ease=1-Math.exp(-step*8);
-    t+=step;pace+=(clamp(Math.abs(s.speed||0)/6)-pace)*ease;
-    air+=(clamp(Number(s.airborne)||0)-air)*ease;
-    boost+=(clamp(Number(s.boost)||0)-boost)*ease;
-    const targetAim=typeof s.aim==='object'?1:s.aim===undefined ? .65 : Number(s.aim);
-    aim+=(clamp(targetAim)-aim)*ease;
-    phase+=step*(1.8+3.8*pace);
-    const gait=pace*(1-air),walk=Math.sin(phase),lift=Math.cos(phase);
-    const hit=clamp(Number(s.hit)||0),land=clamp(Number(s.land)||0);
-    const strafe=clamp(Number(s.strafe)||0,-1,1),turn=clamp(Number(s.turn)||0,-1,1);
-    const vertical=clamp(Number(s.vertical)||0,-1,1);
-    joint.Hip.position.y=hipY-.10*gait*(1-Math.abs(lift))-.26*land;
-    joint.Hip.rotation.z=.034*gait*walk-.06*strafe*(air+gait);
-    joint.Chest.rotation.x=.075*gait+.16*boost+.06*vertical*air+.1*land-.12*hit;
-    joint.Chest.rotation.y=-walk*.064*gait+turn*.095;
-    let yaw=typeof s.aim==='object'?clamp(s.aim.yaw||0,-.8,.8):0;
-    const pitch=typeof s.aim==='object'?clamp(s.aim.pitch||0,-.65,.65):0;
-    joint.Head.rotation.y=yaw*.48+turn*.25+Math.sin(t*.66)*(.095-.045*aim);
-    joint.Head.rotation.x=-.09*boost-.04*vertical*air-.11*pitch;
-    // The original camera sits on a rounded rail inside the helmet, slightly to starboard at rest.
-    joint.MonoEyeScanner.rotation.y=-.19+yaw*.42+turn*.15+Math.sin(t*(aim>.6?1.20:.72))*(.13+.13*(1-aim));
-    for (const [side,k] of [['L',1],['R',-1]]) {
-      const thigh=joint[side+'Thigh'],shin=joint[side+'Shin'],foot=joint[side+'Foot'];
-      thigh.rotation.x=-walk*k*.36*gait-(.21+k*.12)*air-.17*land;
-      thigh.rotation.z=strafe*.05*(gait+air);
-      shin.rotation.x=(.04+.52*Math.max(0,-lift*k))*gait+(.47+k*.12)*air+.34*land;
-      foot.rotation.x=-(thigh.rotation.x+shin.rotation.x)*(.80-.35*air);
-    }
-    joint.LArm.rotation.x=walk*.24*gait-.09*boost-.07*air;
-    joint.LForearm.rotation.x=-.10-.22*Math.max(0,-walk)*gait-.3*air;
-    joint.RArm.rotation.x=.17*(1-aim)-.09*aim-.14*walk*gait+hit*.11-.06*air;
-    joint.RForearm.rotation.x=.15*(1-aim)-.04*aim+.07*hit;
-    joint.Gun.rotation.x=-(joint.RArm.rotation.x+joint.RForearm.rotation.x+joint.Chest.rotation.x)*aim-.65*pitch;
-    joint.Gun.rotation.y=-joint.Chest.rotation.y*aim;
-    for (let i=0;i<jets.length;i++){
-      const power=clamp(boost+.25*air);
-      jets[i].visible=power>.06;
-      jets[i].scale.set(.55+.5*power,(.32+power*1.2)*(1+.09*Math.sin(t*48+i*2)),.55+.5*power);
-    }
-  }
-  update(0);
-  return {group,muzzle:joint.Muzzle,update};
+  return {group,muzzle:joint.Muzzle,meleeSocket:joint.LHand,update:enemyMotion(joint,red?'char-zaku':'zaku',jets)};
+
 }
 
 // Original MS-06 exterior and rigid animation rig. Geometry is shared between units of each color.
@@ -314,37 +282,82 @@ export function createUnits(T) {
     const eye=new T.Mesh(primitive.sphere,eyeLight);eye.scale.set(.20,.17,.095);eye.position.z=1.045;eyeMount.add(eye);
     const glint=new T.Mesh(primitive.sphere,eyeCore);glint.scale.set(.105,.078,.065);glint.position.set(-.018,0,1.104);eyeMount.add(glint);
     const muzzle=new T.Object3D();muzzle.name='Muzzle';muzzle.position.set(0,.24,4.25);joints.Gun.add(muzzle);
-    let phase=0,time=0,velocity=0,raised=.6;
-    function update(dt,state={}) {
-      dt=Math.min(.12,Math.max(0,dt||0));time+=dt;
-      const target=Math.max(0,Math.min(1,Math.abs(state.speed||0)/6));
-      velocity+=(target-velocity)*(1-Math.exp(-dt*8));
-      phase+=dt*(1.65+velocity*4.0);const walk=Math.sin(phase),lift=Math.cos(phase);
-      const aiming=state.aim===undefined ? .65 : typeof state.aim==='object'?1:Number(state.aim);
-      raised+=(Math.min(1,Math.max(0,aiming))-raised)*(1-Math.exp(-dt*8));
-      const hit=state.hit===true ? .7 : Math.max(0,Math.min(1,Number(state.hit)||0));
-      joints.Hip.position.y=9.1+velocity*(.14*Math.abs(lift)-.05);
-      joints.Hip.rotation.z=walk*.035*velocity;joints.Chest.rotation.y=-walk*.08*velocity;
-      joints.Chest.rotation.x=.045*velocity-hit*.12;
-      joints.Head.rotation.y=Math.sin(time*.9)*.12+(typeof state.aim==='object'?(state.aim.yaw||0)*.32:0);
-      eyeMount.rotation.y=Math.sin(time*1.45)*.30;
-      for(const [s,k] of [['L',1],['R',-1]]){
-        const t=walk*k, bend=Math.max(0,-lift*k);
-        joints[s+'Thigh'].rotation.x=-t*.42*velocity;
-        joints[s+'Shin'].rotation.x=(.04+bend*.60)*velocity;
-        joints[s+'Foot'].rotation.x=-(joints[s+'Thigh'].rotation.x+joints[s+'Shin'].rotation.x)*.77;
-      }
-      joints.LArm.rotation.x=walk*.32*velocity-.11;
-      joints.LForearm.rotation.x=-.13-.18*Math.max(0,-walk)*velocity;
-      joints.RArm.rotation.x=-.22-.45*raised-walk*.13*velocity-hit*.10;
-      joints.RForearm.rotation.x=-.30-.74*raised;
-      joints.RHand.rotation.x=-.08;
-      // Counterrotate the beamline into a level firing posture as the torso sways.
-      joints.Gun.rotation.x=-(joints.RArm.rotation.x+joints.RForearm.rotation.x+joints.RHand.rotation.x)
-        +.21*(1-raised)-(typeof state.aim==='object'?state.aim.pitch||0:0);
-    }
-    update(0);
-    return {group,muzzle,update};
+    joints.MonoEyeScanner=eyeMount;
+    return {group,muzzle,meleeSocket:joints.LHand,update:enemyMotion(joints,red?'char-zaku':'zaku')};
+
   }
-  return {createZaku};
+  const heights={'zaku':17.5,'char-zaku':17.5,gouf:18.2,dom:18.6,'rick-dom':18.6,zgok:16.8,'char-zgok':16.8,gelgoog:19.2,'char-gelgoog':19.2,gyan:19.9,elmeth:20,zeong:17.3,'big-zam':59.6,'brau-bro':40.2,adzam:25,grabro:26,bigro:24,zakrello:14};
+  const spaceKinds=new Set(['elmeth','zeong','big-zam','brau-bro','adzam','grabro','bigro']);
+  const alias={green:'zaku',red:'char-zaku',commander:'char-zaku','zaku-ii':'zaku','zaku2':'zaku'};
+  function namedRig(group) {
+    const names=['Hip','Chest','Head','MonoEyeScanner','LArm','RArm','LForearm','RForearm','LHand','RHand','LThigh','RThigh','LShin','RShin','LFoot','RFoot','Gun','Muzzle','MeleeSocket'];
+    return Object.fromEntries(names.map(name=>[name,group.getObjectByName(name)]));
+  }
+  let heatSword, spacePack;
+  function attachRickDomPacks(joint) {
+    if(!spacePack){
+      spacePack=new T.Group();
+      const metal=new T.MeshStandardMaterial({color:0x42434b,metalness:.61,roughness:.42});
+      const lip=new T.MeshStandardMaterial({color:0x8b839a,metalness:.66,roughness:.37});
+      const liner=new T.MeshStandardMaterial({color:0x191925,roughness:.68});
+      const bell=new T.Mesh(new T.CylinderGeometry(.51,.86,1.32,28),metal);
+      const rim=new T.Mesh(new T.TorusGeometry(.79,.085,9,30),lip);rim.rotation.x=Math.PI/2;rim.position.y=-.65;
+      const throat=new T.Mesh(new T.CylinderGeometry(.64,.71,.09,24),liner);throat.position.y=-.69;
+      spacePack.add(bell,rim,throat);
+    }
+    const jets=[];
+    for(const side of [-1,1]){
+      const housing=spacePack.clone(true);housing.name='RickDomBoosterHousing';housing.position.set(side*1.22,.37,-1.35);
+      housing.rotation.x=.44;joint.Chest.add(housing);
+      if(zakuArt){
+        const flame=new T.Group();flame.name='RickDomExhaust';flame.userData.combatFx=true;housing.add(flame);
+        const mesh=new T.Mesh(zakuArt.nozzle,zakuArt.flame);mesh.rotation.z=Math.PI;mesh.position.y=-1.61;mesh.userData.combatFx=true;flame.add(mesh);jets.push(flame);
+      }
+    }
+    return jets;
+  }
+  function attachHeatSword(hand){
+    if(!heatSword) {
+      heatSword=new T.Group();heatSword.name='Type D heat sword';
+      const grip=new T.Mesh(new T.CylinderGeometry(.13,.14,1.05,12),new T.MeshStandardMaterial({color:0x4d5255,metalness:.6,roughness:.48}));
+      const guard=new T.Mesh(new T.BoxGeometry(1.0,.18,.26),new T.MeshStandardMaterial({color:0x6a7281,metalness:.65,roughness:.42}));
+      guard.position.y=.48;heatSword.add(grip,guard);
+      const profile=new T.Shape();profile.moveTo(-.20,.5);profile.lineTo(.20,.5);profile.bezierCurveTo(.19,1.9,.08,4.3,-.44,5.22);profile.lineTo(-.72,5.76);profile.bezierCurveTo(-.49,4.16,-.28,2.42,-.20,.5);
+      const burn=new T.Mesh(new T.ExtrudeGeometry(profile,{depth:.11,bevelEnabled:true,bevelSize:.045,bevelThickness:.039,bevelSegments:2,steps:1,curveSegments:12}),new T.MeshStandardMaterial({color:0xdd9e58,emissive:0xda6321,emissiveIntensity:.48,roughness:.43,metalness:.42}));
+      heatSword.add(burn);heatSword.rotation.x=1.1;
+    }
+    const sword=heatSword.clone(true);hand.add(sword);
+    const socket=new T.Object3D();socket.name='SwordContact';socket.position.set(-.47,4.45,.05);sword.add(socket);return socket;
+  }
+  function createEnemy(key='zaku',spec={}) {
+    const kind=alias[key]||key;
+    if(!Object.hasOwn(heights,kind))throw new Error('Unknown mobile suit: '+kind);
+    let unit;
+    if(kind==='zakrello')unit=createZakrello(T);
+    else if(spaceKinds.has(kind))unit=createSpaceEnemy(T,kind,spec);
+    else if(kind==='zaku'||kind==='char-zaku')unit=createZaku(kind==='zaku'?'green':'commander');
+    else if(['gouf','dom','rick-dom'].includes(kind)){
+      const source=campaignModels.get(kind==='rick-dom'?'dom':kind);
+      if(source){
+        const group=source.clone(true),joint=namedRig(group);
+        group.name=kind==='gouf'?'MS-07B Gouf':kind==='dom'?'MS-09 Dom':'MS-09R Rick Dom';
+        group.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
+        const meleeSocket=kind==='gouf'?attachHeatSword(joint.MeleeSocket||joint.RHand):(joint.MeleeSocket||joint.LHand);
+        const jets=kind==='rick-dom'?attachRickDomPacks(joint):[];
+        if(kind==='gouf')joint.Muzzle.rotation.x=Math.PI/2;
+        unit={group,muzzle:joint.Muzzle,meleeSocket,update:enemyMotion(joint,kind,jets)};
+      }else{
+        unit=createZaku('green');
+        unit.group.userData.fallback=true;
+      }
+    }else{
+      const built=sculptedCampaignSuit(T,kind);
+      if(kind.includes('zgok'))built.muzzle.rotation.x=Math.PI/2;
+      unit={group:built.group,muzzle:built.muzzle,meleeSocket:built.meleeSocket,update:enemyMotion(built.joint,kind,built.jets)};
+    }
+    unit.kind=kind;unit.height=unit.height||heights[kind];unit.hover=(spaceKinds.has(kind)&&kind!=='big-zam')||kind==='zakrello';
+    Object.assign(unit.group.userData,{kind,height:unit.height,hover:unit.hover});
+    return unit;
+  }
+  return {createZaku,createEnemy};
 }

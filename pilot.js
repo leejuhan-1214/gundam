@@ -9,7 +9,8 @@ export function createDrive(actor, world) {
     Object.assign(s,{yaw:0,vx:0,vz:0,vy:0,speed:0,energy:100,altitude:0,airborne:false,
       hold:false,holdHeight:0,boost:false,crouch:false,turn:0,reverse:false,
       exhausted:false,power:0,forward:0,lateral:0,status:'대기',braking:false});
-    actor.position.set(0,world.heightAt(0,0),0);
+    actor.position.set(0,world.heightAt(0,0)+(world.isSpace?12:0),0);
+    if(world.isSpace){s.airborne=true;s.altitude=12;}
     actor.rotation.set(0,0,0);
   }
   function toggleHold() {
@@ -21,33 +22,34 @@ export function createDrive(actor, world) {
   function step(dt, input) {
     const p=actor.position;
     const x=input.right,z=input.forward;
-    const wasAir=s.airborne;
+    const freeFlight=world.isSpace || Boolean(input.fighter);
+    const wasAir=s.airborne || freeFlight;
     const priorHeight=p.y;
     const lift=Boolean(input.lift) && !s.exhausted;
     s.crouch=input.lower && !wasAir && !lift;
     s.braking=input.brake;
     const pushing=input.boost && !s.exhausted && !input.brake && !s.crouch;
     let turn=0;
-    const manualYaw=input.yaw+(wasAir?0:-x);
+    const manualYaw=input.yaw+(wasAir||input.mouseLook?0:-x);
     if(manualYaw) turn=clamp(manualYaw,-1,1)*(wasAir?1.8:2.25)*dt;
-    else if(input.fire && !input.follow && input.aimYaw!=null && !pushing && Math.abs(z)<.1)
-      turn=clamp(deltaAngle(input.aimYaw,s.yaw),-2.5*dt,2.5*dt);
+    else if(input.mouseLook && Number.isFinite(input.aimYaw))
+      turn=clamp(deltaAngle(input.aimYaw,s.yaw),-3.5*dt,3.5*dt);
     s.yaw+=turn;
     s.turn+=(clamp(turn/Math.max(.0001,2.25*dt),-1,1)-s.turn)*response(8,dt);
 
     // Heading controls steer on the pavement; free lateral jets take over in flight.
     const throttle=s.crouch || input.brake?0:(z || (pushing?1:0));
-    const strafe=wasAir && !input.brake ? x : 0;
+    const strafe=(wasAir || input.mouseLook) && !input.brake ? x : 0;
     s.reverse=throttle<0;
     s.forward=throttle;
     s.lateral=strafe;
     s.boost=pushing && Boolean(throttle || strafe);
-    const top=s.boost?(wasAir?48:30):wasAir?19:7.2;
+    const top=s.boost?(wasAir?88:56):wasAir?38:16;
     const norm=Math.max(1,Math.hypot(throttle,strafe));
     const dx=(Math.sin(s.yaw)*throttle - Math.cos(s.yaw)*strafe)/norm;
     const dz=(Math.cos(s.yaw)*throttle + Math.sin(s.yaw)*strafe)/norm;
     // Jets spool up and retain momentum until the pilot brakes or turns.
-    const damping=input.brake?7.5:wasAir?((throttle||strafe)?1.65:.75):(throttle?3.0:6.0);
+    const damping=input.brake?7.5:wasAir?((throttle||strafe)?1.65:.75):(throttle||strafe?4.2:7.0);
     const k=response(damping,dt);
     s.vx+=(dx*top-s.vx)*k; s.vz+=(dz*top-s.vz)*k;
     const radius=2.25, walkStep=wasAir?.36:1.1;
@@ -59,18 +61,19 @@ export function createDrive(actor, world) {
     else s.vz=0;
     const floor=world.landingAt(p.x,p.z,priorHeight+walkStep);
     if(lift || input.lower || s.exhausted) s.hold=false;
-    if(lift) s.vy+=(21-s.vy)*response(2.2,dt);
-    else if(input.lower && wasAir) s.vy+=(-24-s.vy)*response(2.3,dt);
+    if(lift) s.vy+=(34-s.vy)*response(2.8,dt);
+    else if(input.lower && wasAir) s.vy+=(-36-s.vy)*response(2.5,dt);
     else if(s.hold) s.vy+=(clamp((s.holdHeight-p.y)*2.2,-9,9)-s.vy)*response(3.8,dt);
+    else if(freeFlight)s.vy*=Math.exp(-dt*.9);
     else s.vy=Math.max(-24,s.vy-11.5*dt);
-    p.y=clamp(p.y+s.vy*dt, floor, 175);
+    p.y=clamp(p.y+s.vy*dt, floor+(freeFlight?1.6:0), 175);
     if(p.y<=floor+.015 && !lift){p.y=floor;s.vy=0;s.hold=false;}
     if(p.y>=174.99 && s.vy>0) s.vy=0;
     s.altitude=Math.max(0,p.y-floor);
-    s.airborne=s.altitude>.09 || lift && s.vy>0.1;
+    s.airborne=freeFlight || s.altitude>.09 || lift && s.vy>0.1;
     s.power=clamp((lift?1:s.hold?.39:0)+(s.boost?.9:0)+(s.airborne && strafe?.19:0)+(s.airborne && input.brake?.22:0),0,1);
     const drain=(lift?4.2:0)+(s.boost?3.25:0)+(s.hold?1.65:0)+(s.airborne && strafe?1.15:0)+(s.airborne && input.brake?.7:0);
-    s.energy=clamp(s.energy+(drain?-drain:s.airborne?0:10)*dt,0,100);
+    s.energy=clamp(s.energy+(drain?-drain:freeFlight?7:s.airborne?0:10)*dt,0,100);
     if(s.energy<=.02){s.exhausted=true;s.hold=false;}
     else if(s.energy>12)s.exhausted=false;
     s.speed=Math.hypot(s.vx,s.vz);

@@ -5,7 +5,9 @@ const rackPoint = [-2.04, 16.56, -1.386];
 const rackAxis = [-.274, .962, 0];
 const emitterHeight = 1.42;
 const bladeLength = 10.2;
-const times = [0,.26,.43,.66,.89,1.05,1.26,1.44,1.72,1.92,2.16,2.45,2.76,3.02];
+// Measured vector from the original Mignolo (pinky) to Indice (index) cluster
+// in the right-hand bind frame. The emitter exits on the thumb/index side.
+const forwardGrip = [.099706, .302455, .947934];
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const smooth = t => t*t*(3-2*t);
 function interval(t,a,b) { return clamp((t-a)/(b-a),0,1); }
@@ -148,46 +150,96 @@ export function createSaber(THREE,actor,suit){
     return {solve:chainSolver(THREE,joint(s+'UpperLeg'),joint(s+'LowerLeg'),foot),
       foot,at:new THREE.Vector3(),rot:new THREE.Quaternion(),sign:i?-1:1};
   });
-  const state={active:false,stage:'idle',striking:false,attackId:0,
+  const state={equipped:false,active:false,stage:'idle',striking:false,attackId:0,combo:0,chainOpen:false,quality:'normal',
     hilt:new THREE.Vector3(),tip:new THREE.Vector3(),previousHilt:new THREE.Vector3(),previousTip:new THREE.Vector3()};
   const point=new THREE.Vector3(),p0=new THREE.Vector3(),p1=new THREE.Vector3(),dir=new THREE.Vector3();
   const rackAt=new THREE.Vector3(),axis=new THREE.Vector3(),naturalGrip=new THREE.Vector3();
   const actorQ=new THREE.Quaternion(),rackWorld=new THREE.Quaternion(),handQ=new THREE.Quaternion(),naturalQ=new THREE.Quaternion();
+  const mount=new THREE.Quaternion().setFromUnitVectors(up,new THREE.Vector3(...forwardGrip).normalize());
+  const unmount=mount.clone().invert();
   const helperQ=new THREE.Quaternion(),wrist=new THREE.Vector3(),pole=new THREE.Vector3();
   const leftArm=joint('LeftUpperArm'),leftElbow=joint('LeftLowerArm');
   const holsterPosition=new THREE.Vector3(-2.78,-.26,-1.57),holsterQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),1.15);
-  // Grip positions in body space. The right hand passes around the V-fin, then
-  // cuts from above the outside shoulder through centerline toward the left hip.
-  const path={
-    around:[-4.85,15.05,-.32],
-    chamber:[-4.8,15.85,2.1], mid:[-3.0,13.64,4.8],
-    end:[-.86,11.64,3.50], follow:[-.61,11.15,2.78],
-    guard:[-2.52,13.6,3.64]
-  };
-  const direction={
-    around:[-.38,.91,.1],chamber:[-.91,.4,-.10],
-    mid:[-.02,.11,1],end:[.87,-.32,.37],follow:[.69,-.64,.34],
-    guard:[.36,.83,.43]
-  };
-  let elapsed=0, held=false, stowed=false;
-  const sampleBody=(values,i,u)=>values[i]+(values[i+1]-values[i])*u;
-  const turn=[0,-.10,-.16,-.21,-.33,-.45,.06,.46,.53,.22,-.12,-.15,-.05,0];
-  const tilt=[0,-.04,.0,.03,-.09,-.11,.04,.19,.20,.06,0,.03,-.02,0];
-  const shift=[0,.06,.14,.18,.30,.40,-.16,-.53,-.56,-.28,.06,.13,.06,0];
+  const q0=new THREE.Quaternion(),q1=new THREE.Quaternion();
+  const bridgePosition=new THREE.Vector3(),bridgeRotation=new THREE.Quaternion();
 
+  // Each pose specifies the hand location in metres and the direction of the
+  // blade, followed by torso yaw, forward lean, lateral shift and lunge weight.
+  const poses={
+    natural:[null,null,0,0,0,0], holster:[null,null,-.10,-.035,.06,0],
+    around:[[-4.78,15.12,-.31],[-.38,.91,.1],-.17,.01,.14,0],
+    rack:[null,null,-.22,.03,.18,0], pull:[null,null,-.28,-.02,.24,0],
+    guard:[[-2.65,12.93,3.74],[.20,.53,.82],-.13,.035,.08,.27],
+    bridge:[null,null,0,0,0,0],
+    high:[[-4.75,15.79,2.09],[-.86,.48,-.16],-.49,-.11,.42,.13],
+    downCenter:[[-3.07,13.69,4.64],[-.04,.16,.99],.04,.10,-.14,.95],
+    lowInside:[[-.88,11.65,3.58],[.85,-.34,.40],.51,.17,-.53,.79],
+    lowWind:[[-.93,11.24,2.92],[.77,-.53,.36],.54,.14,-.5,.26],
+    upCenter:[[-2.66,12.64,4.72],[.1,-.03,.995],-.06,.15,.04,.89],
+    highOutside:[[-4.05,15.38,3.18],[-.69,.63,.36],-.46,-.04,.43,.64],
+    pointBack:[[-3.40,13.38,1.97],[.17,.055,.984],-.53,-.10,.45,.07],
+    pointOut:[[-2.56,13.24,5.02],[.11,.01,.994],.18,.25,-.25,1],
+    pointFull:[[-2.25,13.02,5.81],[.09,-.025,.995],.29,.28,-.43,1.22]
+  };
+  const transfer={times:[0,.24,.43,.64,.83,1.16], keys:['natural','holster','around','rack','pull','guard']};
+  const attacks=[
+    {times:[0,.17,.31,.45,.83],keys:['bridge','high','downCenter','lowInside','guard'],window:[.31,.49,.70],cancel:.62},
+    {times:[0,.14,.255,.40,.74],keys:['bridge','lowWind','upCenter','highOutside','guard'],window:[.27,.435,.64],cancel:.55},
+    {times:[0,.23,.34,.52,.98],keys:['bridge','pointBack','pointOut','pointFull','guard']}
+  ];
+  const maxDraw=transfer.times.at(-1);
+  let mode='rifle', drawTime=0, attackTime=0, clock=0, held=false, stowed=false;
+  let openingQueued=false, nextQuality=null;
+  const body=[0,0,0,0], bridgeBody=[0,0,0,0];
+
+  function equip(wantSaber){
+    const desired=Boolean(wantSaber);
+    if(state.equipped===desired)return;
+    state.equipped=desired;
+    if(!desired){openingQueued=false;nextQuality=null;state.chainOpen=false;}
+    if(mode==='rifle'&&desired || mode==='guard'&&!desired)mode='transfer';
+    if(mode==='transfer') {
+      state.active=true;state.stage=desired?'draw':'sheath';
+    }
+  }
+  function beginStrike(count,quality) {
+    actor.updateWorldMatrix(true,true);
+    hilt.getWorldPosition(bridgePosition);actor.worldToLocal(bridgePosition);
+    actor.getWorldQuaternion(actorQ);
+    bridgeRotation.copy(actorQ).invert().multiply(hilt.getWorldQuaternion(helperQ));
+    for(let i=0;i<4;i++)bridgeBody[i]=body[i];
+    mode='attack';attackTime=0;state.combo=count;state.attackId++;
+    state.stage='windup';state.quality=quality;state.chainOpen=false;state.striking=false;
+    nextQuality=null;ribbon.clear();
+  }
   function start(){
-    if(state.active)return false;
-    elapsed=0;state.active=true;state.striking=false;state.stage='stow';state.attackId++;
-    ribbon.clear();return true;
+    if(!state.equipped)return false;
+    if(mode==='transfer') {
+      if(openingQueued)return false;
+      openingQueued=true;return true;
+    }
+    if(mode==='guard'){beginStrike(1,'normal');return true;}
+    if(mode!=='attack'||!state.chainOpen||nextQuality)return false;
+    const window=attacks[state.combo-1].window;
+    const delta=Math.abs(attackTime-window[1]);
+    nextQuality=delta<=.066?'perfect':delta<=.14?'good':'normal';
+    state.chainOpen=false;
+    return true;
+  }
+  function rackHilt(){
+    rack.add(hilt);hilt.position.set(0,0,0);hilt.quaternion.identity();held=false;
+  }
+  function returnRifle(){
+    hand.add(rifle);rifle.position.copy(originalRiflePos);rifle.quaternion.copy(originalRifleRot);stowed=false;
   }
   function reset(){
-    if(held){rack.add(hilt);hilt.position.set(0,0,0);hilt.quaternion.identity();held=false;}
-    if(stowed){hand.add(rifle);rifle.position.copy(originalRiflePos);rifle.quaternion.copy(originalRifleRot);stowed=false;}
-    plasma.visible=false;state.active=false;state.striking=false;state.stage='idle';elapsed=0;ribbon.clear();
+    if(held)rackHilt();
+    if(stowed)returnRifle();
+    plasma.visible=false;ribbon.clear();
+    mode='rifle';drawTime=attackTime=0;openingQueued=false;nextQuality=null;
+    Object.assign(state,{equipped:false,active:false,stage:'idle',striking:false,combo:0,chainOpen:false,quality:'normal'});
   }
 
-  // Resolve each end of the grip curve in world space, including moving rack,
-  // waist and wrist sockets, so a running or airborne draw remains attached.
   function poseAt(key,out,q){
     if(key==='natural'){out.copy(naturalGrip);q.copy(naturalQ);return;}
     if(key==='holster'){
@@ -196,69 +248,98 @@ export function createSaber(THREE,actor,suit){
       return;
     }
     if(key==='rack'||key==='pull'){
-      out.copy(rackAt);q.copy(rackWorld);
-      if(key==='pull')out.addScaledVector(axis,.96);
+      out.copy(rackAt);q.copy(rackWorld).multiply(unmount);
+      if(key==='pull')out.addScaledVector(axis,.93);
       return;
     }
-    out.set(...path[key]);actor.localToWorld(out);
-    q.setFromUnitVectors(up,dir.set(...direction[key]).normalize()).premultiply(actorQ);
+    if(key==='bridge'){
+      out.copy(bridgePosition);actor.localToWorld(out);
+      q.copy(actorQ).multiply(bridgeRotation).multiply(unmount);return;
+    }
+    out.set(...poses[key][0]);
+    if(key==='guard'){
+      // Keep the guard connected to the live idle, run and flight cycles.
+      out.y+=.065*Math.sin(clock*2.5);
+      out.x+=.043*Math.sin(clock*1.38);
+    }
+    actor.localToWorld(out);
+    q.setFromUnitVectors(up,dir.set(...poses[key][1]).normalize()).premultiply(actorQ).multiply(unmount);
   }
-  const targets=['natural','holster','around','rack','pull','chamber','mid','end','follow','guard','pull','rack','holster','natural'];
-  const labels=['stow','reach','reach','draw','windup','strike','strike','follow','extinguish','sheath','sheath','recover','recover'];
-  const q0=new THREE.Quaternion(),q1=new THREE.Quaternion();
+
   function update(dt){
-    if(!state.active)return state;
-    elapsed=Math.min(times.at(-1),elapsed+clamp(dt,0,.1));
-    const t=elapsed;
-    let i=0;while(i<times.length-2 && t>=times[i+1])i++;
-    const progress=interval(t,times[i],times[i+1]);
-    // Maintain angular momentum through the center of a single continuous cut.
-    const u=i===5 ? progress*progress*(2-progress)
-      : i===6 ? progress+progress*progress*(1-progress) : smooth(progress);
-    state.stage=labels[i];state.striking=t>=1.05 && t<=1.44;
+    if(mode==='rifle')return state;
+    const step=clamp(dt,0,.1);clock+=step;
+    let track=transfer,t=drawTime,k=0,keyA='guard',keyB='guard',u=0;
+    if(mode==='transfer'){
+      drawTime=clamp(drawTime+(state.equipped?step:-step),0,maxDraw);t=drawTime;
+      state.stage=state.equipped?'draw':'sheath';
+    }else if(mode==='attack'){
+      track=attacks[state.combo-1];
+      attackTime=Math.min(track.times.at(-1),attackTime+step);t=attackTime;
+      state.striking=t>=track.times[1] && t<=track.times[3];
+      state.stage=state.striking?'strike':t<track.times[1]?'windup':'follow';
+      state.chainOpen=Boolean(state.equipped&&!nextQuality&&track.window && t>=track.window[0]&&t<=track.window[2]);
+    }
+    if(mode!=='guard'){
+      while(k<track.times.length-2&&t>=track.times[k+1])k++;
+      const p=interval(t,track.times[k],track.times[k+1]);
+      u=mode==='attack'&&k===1 ? p*p*(2-p) : mode==='attack'&&k===2 ? p+p*p*(1-p) : smooth(p);
+      keyA=track.keys[k];keyB=track.keys[k+1];
+    }
     actor.getWorldQuaternion(actorQ);
     hand.getWorldQuaternion(naturalQ);naturalGrip.copy(gripOffset);hand.localToWorld(naturalGrip);
     legs.forEach(l=>{l.foot.getWorldPosition(l.at);l.foot.getWorldQuaternion(l.rot);});
-    // Counter-rotate the chest and pelvis and plant the lead boot through impact.
-    const lead=Math.sin(Math.PI*interval(t,.91,1.90));
-    hip.position.x+=sampleBody(shift,i,u);
-    hip.position.z+=.42*lead;
-    hip.position.y-=.27*lead;
-    chest.rotation.y+=sampleBody(turn,i,u);chest.rotation.x+=sampleBody(tilt,i,u);
-    chest.rotation.z+=.058*lead;
-    head.rotation.y-=sampleBody(turn,i,u)*.51;
-    leftArm.rotation.x-=.12*lead;leftElbow.rotation.x-=.20*lead;
+    for(let j=0;j<4;j++){
+      const a=keyA==='bridge'?bridgeBody[j]:poses[keyA][j+2];
+      const b=keyB==='bridge'?bridgeBody[j]:poses[keyB][j+2];
+      body[j]=a+(b-a)*u;
+    }
+    const [turn,tilt,shift,lead]=body;
+    hip.position.x+=shift;hip.position.z+=.53*lead;hip.position.y-=.32*lead;
+    chest.rotation.y+=turn;chest.rotation.x+=tilt;chest.rotation.z+=.054*lead;
+    head.rotation.y-=turn*.52;
+    leftArm.rotation.x-=.14*lead;leftElbow.rotation.x-=.25*lead;
     actor.updateWorldMatrix(true,true);
     for(const l of legs){
-      const leadStep=l.sign===1 ? lead : 0;
-      l.at.add(pole.set(0,.18*Math.sin(leadStep*Math.PI),.61*leadStep).applyQuaternion(actorQ));
+      const footstep=l.sign===1?lead:0;
+      l.at.add(pole.set(0,.12*Math.sin(Math.PI*Math.min(1,footstep)),.75*footstep).applyQuaternion(actorQ));
       l.solve(l.at,pole.set(-l.sign*.16,-.02,1).applyQuaternion(actorQ));
       l.foot.parent.getWorldQuaternion(helperQ).invert();l.foot.quaternion.copy(helperQ.multiply(l.rot));
     }
     rack.getWorldPosition(rackAt);rack.getWorldQuaternion(rackWorld);axis.copy(up).applyQuaternion(rackWorld);
-    poseAt(targets[i],p0,q0);poseAt(targets[i+1],p1,q1);
+    poseAt(keyA,p0,q0);poseAt(keyB,p1,q1);
     point.lerpVectors(p0,p1,u);handQ.copy(q0).slerp(q1,u);
     wrist.copy(gripOffset).applyQuaternion(handQ).negate().add(point);
     armJoints.forEach((bone,j)=>restArm[j].copy(bone.quaternion));
-    arm(wrist,pole.set(-1,.02, t<.9?-.09:.24).applyQuaternion(actorQ));
+    arm(wrist,pole.set(-1,.025,mode==='transfer'&&drawTime<.84?-.10:.26).applyQuaternion(actorQ));
     hand.parent.getWorldQuaternion(helperQ).invert();hand.quaternion.copy(helperQ.multiply(handQ));
-    const armWeight=smooth(interval(t,0,.14))*(1-smooth(interval(t,2.84,3.02)));
-    if(armWeight<1) armJoints.forEach((bone,j)=>bone.quaternion.slerp(restArm[j],1-armWeight));
+    if(mode==='transfer' && drawTime<.14){
+      const weight=smooth(interval(drawTime,0,.14));
+      armJoints.forEach((bone,j)=>bone.quaternion.slerp(restArm[j],1-weight));
+    }
     hand.updateWorldMatrix(true,true);
-
-    if(!stowed && t>=.26 && t<2.76){hip.attach(rifle);stowed=true;}
-    if(!held && t>=.66 && t<2.45){hand.add(hilt);hilt.position.copy(gripOffset);hilt.quaternion.identity();held=true;}
-    if(held && t>=2.45){rack.add(hilt);hilt.position.set(0,0,0);hilt.quaternion.identity();held=false;}
-    if(stowed && t>=2.76){hand.add(rifle);rifle.position.copy(originalRiflePos);rifle.quaternion.copy(originalRifleRot);stowed=false;}
-    const extension=smooth(interval(t,.84,1.01))*(1-smooth(interval(t,1.72,1.92)));
-    plasma.visible=extension>.001;
-    plasma.scale.y=Math.max(.001,extension);
+    if(mode==='transfer'){
+      if(!stowed && drawTime>=.24){hip.attach(rifle);stowed=true;}
+      if(!held && drawTime>=.64){hand.add(hilt);hilt.position.copy(gripOffset);hilt.quaternion.copy(mount);held=true;}
+      if(held && drawTime<.64)rackHilt();
+      if(stowed && drawTime<.24)returnRifle();
+    }
+    const extension=mode==='transfer'?smooth(interval(drawTime,.79,1.06)):1;
+    plasma.visible=extension>.001;plasma.scale.y=Math.max(.001,extension);
     state.previousHilt.copy(state.hilt);state.previousTip.copy(state.tip);
     state.hilt.set(0,emitterHeight,0);hilt.localToWorld(state.hilt);
     state.tip.set(0,emitterHeight+extension*bladeLength,0);hilt.localToWorld(state.tip);
-    ribbon.update(t,state.striking,state.hilt,state.tip);
-    if(t>=times.at(-1))reset();
+    ribbon.update(clock,state.striking,state.hilt,state.tip);
+    if(mode==='attack' && nextQuality && t>=track.cancel){
+      const quality=nextQuality;beginStrike(state.combo+1,quality);
+    }else if(mode==='attack' && t>=track.times.at(-1) || mode==='transfer' && drawTime===maxDraw){
+      mode=state.equipped?'guard':'transfer';state.stage=state.equipped?'guard':'sheath';
+      state.combo=0;state.chainOpen=false;state.striking=false;state.quality='normal';
+      if(openingQueued&&state.equipped){openingQueued=false;beginStrike(1,'normal');}
+    }else if(mode==='transfer' && drawTime===0 && !state.equipped){
+      reset();
+    }
     return state;
   }
-  return {start,update,reset,state};
+  return {equip,start,update,reset,state};
 }

@@ -5,42 +5,51 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e1922">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23101c25'/%3E%3Cpath d='M17 17h35l-6 9H26l-3 5h22l-10 16H10l5-8h16l3-5H12z' fill='%23f4b54d'/%3E%3C/svg%3E">
-  <title>SIDE 3 · 건담, 대지에 서다</title>
+  <title>기동전사 건담 · U.C. 0079</title>
   <link rel="stylesheet" href="./ui.css">
+  <link rel="stylesheet" href="./campaign.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-wrap"><div class="brand"><i class="brandmark" aria-hidden="true"></i><span>SIDE <b>3</b></span></div><span class="product-label">기동전사 건담</span></div>
+    <div class="brand-wrap"><div class="brand"><i class="brandmark" aria-hidden="true"></i><span>U.C. <b>0079</b></span></div><span class="product-label">기동전사 건담</span></div>
     <nav class="tools" aria-label="도구">
       <button id="open-map" type="button" aria-haspopup="dialog" title="전역 지도 (M)"><i class="icon map-icon"></i><span>전역 지도</span></button>
       <button id="help" type="button" aria-haspopup="dialog" title="조작 가이드"><i class="icon keyboard"></i><span>조작 가이드</span></button>
+      <button id="sound" type="button" aria-pressed="false" aria-label="효과음 끄기" title="효과음 끄기"><i class="audio-icon" aria-hidden="true"></i></button>
       <button id="fullscreen" type="button" aria-label="전체화면" title="전체화면"><i class="icon maximize"></i></button>
     </nav>
   </header>
-  <main id="stage" data-phase="ready" aria-label="사이드 3 건담 전투 시뮬레이터">
+  <main id="stage" data-phase="ready" aria-label="기동전사 건담 일년전쟁 캠페인">
     <canvas id="scene" tabindex="0" aria-label="건담 전투 장면"></canvas>
+    <div id="cockpit-frame" aria-hidden="true"><i></i><i></i><b></b></div>
     <div class="vignette" aria-hidden="true"></div>
     <section id="launch-panel" aria-labelledby="launch-title">
-      <div class="small-label"><i></i>모빌슈트 기동 작전</div>
+      <div class="small-label"><i></i><span id="episode-label">제1화 · 사이드 7</span></div>
       <h1 id="launch-title">건담,<br>대지에 서다<span>.</span></h1>
-      <div class="loadout"><label for="unit-select">출격 기체</label><select id="unit-select"><option value="rx78">RX-78-2 퍼스트 건담</option><option value="g3">RX-78-3 G-3 컬러</option></select></div>
-      <button type="button" id="launch" class="primary"><i class="launch-arrow"></i>기체 기동<kbd>ENTER</kbd></button>
+      <p id="briefing"></p>
+      <div class="loadout"><label for="chapter-select">에피소드</label><select id="chapter-select" aria-label="에피소드 선택"></select></div>
+      <div class="loadout"><label for="unit-select">기체 도색</label><select id="unit-select"><option value="rx78">RX-78-2 TV판 도색</option><option value="g3">G-3 회색 도색</option></select></div>
+      <button type="button" id="launch" class="primary"><span id="launch-label">작전 시작</span><kbd>ENTER</kbd></button>
     </section>
-    <div class="opening-corner" aria-hidden="true"><div class="corner-line"></div><b>SIDE 3</b><span>U.C. 0079</span></div>
+    <div class="opening-corner" aria-hidden="true"><div class="corner-line"></div><b id="opening-place">SIDE 7</b><span>U.C. 0079</span></div>
     <button id="skip" type="button" class="float-button">출격 연출 건너뛰기<i class="icon right-icon"></i></button>
 
-    <div class="play-hud sector"><div class="small-label"><i></i>작전 구역</div><strong id="zone">사이드 3</strong></div>
+    <div class="play-hud sector"><div class="small-label"><i></i>작전 구역</div><strong id="zone">사이드 7</strong></div>
+    <div class="play-hud mission-objective"><span id="objective"></span><strong id="objective-progress"></strong></div>
+    <div id="mission-marker" hidden><span>◇</span><small></small></div>
     <div class="play-hud heading"><i></i><b id="heading">000°</b><i></i></div>
-    <div class="play-hud actions"><button id="view" type="button" class="float-button" title="카메라 시점 전환 (V)"><i class="icon orbit"></i><span id="view-label">추적 시점</span></button><button id="reset" class="float-button" type="button" aria-label="작전 처음부터 다시 시작" title="작전 처음부터 다시 시작"><i class="icon reset"></i></button></div>
+    <div class="play-hud actions"><button id="view" type="button" class="float-button" title="카메라 시점 전환 (V)"><i class="icon orbit"></i><span id="view-label">후방 시점</span></button><button id="reset" class="float-button" type="button" aria-label="작전 선택 화면으로 돌아가기" title="작전 선택 화면으로 돌아가기"><i class="icon reset"></i></button></div>
     <div class="play-hud reticle" id="crosshair" aria-hidden="true"><i></i></div>
-    <div class="play-hud combat-news"><span id="battle-note" role="status"></span><button type="button" id="next-sortie" hidden>다음 교전 <i class="icon right-icon"></i></button></div>
+    <div class="play-hud combat-news"><span id="battle-note" role="status"></span></div>
+    <div id="duel-cue" class="play-hud" hidden><strong></strong><i></i></div>
+    <section id="radio" aria-live="polite" aria-atomic="true" hidden><div class="radio-face"><img alt=""></div><div><strong id="speaker"></strong><p id="dialogue"></p></div></section>
     <span id="lock-on" class="play-hud" aria-hidden="true" hidden></span>
     <div class="play-hud target"><i class="icon crosshair"></i><span id="target">표적 없음</span></div>
 
     <section class="play-hud flight-deck" aria-label="기체 정보">
       <div class="unit-line"><i class="status-light"></i><strong id="unit-name">RX-78-2</strong><span id="mode">지상</span><b id="state">대기</b></div>
-      <div class="meters"><div class="meter-row"><span>내구도</span><div class="meter hp-bar"><i></i></div><b id="hp">100</b></div><div class="meter-row"><span>추진 잔량</span><div class="meter energy-bar"><i></i></div><b id="energy">100</b></div></div>
+      <div class="weapon-row"><span id="weapon-name">빔 라이플</span><strong id="weapon-state"></strong></div><div class="meters"><div class="meter-row"><span>내구도</span><div class="meter hp-bar"><i></i></div><b id="hp">100</b></div><div class="meter-row"><span>추진 잔량</span><div class="meter energy-bar"><i></i></div><b id="energy">100</b></div></div>
       <div class="instruments"><div><small>속도</small><span><strong id="speed">0</strong> km/h</span></div><div><small>고도</small><span><strong id="altitude">0</strong> m</span></div><div><small>격파</small><span><strong id="kills">0</strong> 기</span></div></div>
     </section>
     <div class="play-hud minimap">
@@ -50,14 +59,20 @@
     </div>
     <div class="play-hud touch-controls" aria-label="터치 조종">
       <div class="dpad"><button type="button" class="yaw-left" data-key="KeyQ" aria-label="왼쪽 선회">좌선회</button><button type="button" class="yaw-right" data-key="KeyE" aria-label="오른쪽 선회">우선회</button><button type="button" data-key="KeyW" class="up" aria-label="앞으로"><i class="icon up-icon"></i></button><button type="button" data-key="KeyA" class="left" aria-label="왼쪽"><i class="icon left-icon"></i></button><button type="button" data-key="KeyS" class="down" aria-label="뒤로"><i class="icon down-icon"></i></button><button type="button" data-key="KeyD" class="right" aria-label="오른쪽"><i class="icon right-icon"></i></button></div>
-      <div class="touch-bank"><button type="button" data-key="KeyH">고도 유지</button><button type="button" data-key="KeyB">감속</button><button type="button" data-key="ShiftLeft">부스트</button><button type="button" data-key="Space">상승</button><button type="button" data-key="KeyC">하강</button><button type="button" data-key="KeyK">빔 사벨</button><button type="button" data-key="KeyJ" class="fire">사격</button></div>
+      <div class="touch-bank"><button type="button" data-key="KeyH">고도 유지</button><button type="button" data-key="KeyB">감속</button><button type="button" data-key="ShiftLeft">부스트</button><button type="button" data-key="Space">상승</button><button type="button" data-key="KeyC">하강</button><button type="button" data-key="KeyK">무장 전환</button><button type="button" data-key="KeyJ" class="fire">공격</button></div>
     </div>
+    <section id="episode-report" hidden aria-labelledby="report-title">
+      <img id="episode-frame" alt="">
+      <div class="report-copy"><div class="small-label"><i></i><span id="report-number"></span></div>
+      <h2 id="report-title"></h2><p id="report-text"></p>
+      <div class="report-actions"><button type="button" id="next-sortie" class="primary" hidden>다음 화 시작</button><button type="button" id="return-record" class="float-button">작전 선택</button></div></div>
+    </section>
     <section id="defeat-panel" aria-labelledby="defeat-title"><div class="small-label"><i></i>기체 신호 소실</div><h2 id="defeat-title">기체 대파</h2><button type="button" id="respawn" class="primary"><i class="icon reset"></i>다시 출격<kbd>ENTER</kbd></button></section>
     <div id="loading" role="status"><i></i><span id="loading-label">작전 구역 불러오는 중</span></div>
   </main>
   <footer class="control-rail" aria-label="빠른 조작 안내">
     <span class="rail-title"><i class="icon gamepad"></i>조종</span>
-    <span><kbd>WASD</kbd> 이동</span><span><kbd>F</kbd> 부스트</span><span><kbd>SPACE</kbd> 상승</span><span><kbd>C</kbd> 하강</span><i class="rail-divider"></i><span><kbd>J</kbd> 사격</span><span><kbd>K</kbd> 빔 사벨</span><span><kbd>M</kbd> 지도</span>
+    <span><kbd>WASD</kbd> 이동</span><span><kbd>F</kbd> 부스트</span><span><kbd>SPACE</kbd> 상승</span><span><kbd>C</kbd> 하강</span><i class="rail-divider"></i><span><kbd>좌클릭</kbd> 공격</span><span><kbd>우클릭</kbd> 무장</span><span><kbd>V</kbd> 시점</span><span><kbd>M</kbd> 지도</span>
   </footer>
   <dialog id="help-dialog" aria-labelledby="help-title">
     <div class="dialog-head"><div><i class="icon keyboard"></i><h2 id="help-title">조작 가이드</h2></div><button id="close-help" type="button" aria-label="닫기"><i class="icon close"></i></button></div>
@@ -65,13 +80,13 @@
       <div><dt>기체 이동</dt><dd><kbd>W A S D</kbd> / 방향키</dd></div><div><dt>기체 선회</dt><dd><kbd>Q</kbd> 왼쪽 · <kbd>E</kbd> 오른쪽</dd></div>
       <div><dt>부스트</dt><dd><kbd>F</kbd> 또는 <kbd>Shift</kbd> + 이동</dd></div><div><dt>감속 / 고도 유지</dt><dd><kbd>B</kbd> / <kbd>H</kbd></dd></div>
       <div><dt>상승 / 하강</dt><dd><kbd>Space</kbd> / <kbd>C</kbd></dd></div><div><dt>지상에서 앉기</dt><dd><kbd>C</kbd> 길게 누르기</dd></div>
-      <div><dt>빔 라이플 발사</dt><dd><kbd>J</kbd> 또는 클릭</dd></div><div><dt>빔 사벨 뽑아 베기</dt><dd><kbd>K</kbd></dd></div><div><dt>카메라 전환 / 회전</dt><dd><kbd>V</kbd> / 화면 드래그</dd></div>
+      <div><dt>선택한 무장 공격</dt><dd>좌클릭 / <kbd>J</kbd></dd></div><div><dt>무장 순환</dt><dd>우클릭 / <kbd>K</kbd></dd></div><div><dt>라이플 · 사벨 · 발칸 선택</dt><dd><kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd></dd></div><div><dt>후방 / 조종석 시점</dt><dd><kbd>V</kbd></dd></div><div><dt>시선 조작</dt><dd>마우스 이동 · 터치는 드래그</dd></div><div><dt>빔 사벨 연격</dt><dd>연계 표시가 켜질 때 다시 클릭</dd></div>
       <div><dt>전역 지도 / 닫기</dt><dd><kbd>M</kbd> / <kbd>Esc</kbd></dd></div><div><dt>기동 / 재출격</dt><dd><kbd>Enter</kbd></dd></div>
     </dl>
-    <p class="credits">3D 모델 <a href="https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad" target="_blank" rel="noopener noreferrer">Gundam RX-78 · Davix</a> · <a href="https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863" target="_blank" rel="noopener noreferrer">Red Zaku · wintrez</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)<br>게임용 경량화, 관절·동작, 광학 센서와 도색 수정<br>비행 조작 참고 <a href="https://leejuhan-1214.github.io/roadster/" target="_blank" rel="noopener noreferrer">Roadster</a></p>
+    <p class="credits">3D 모델 <a href="https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad" target="_blank" rel="noopener noreferrer">Gundam RX-78 · Davix</a> · <a href="https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863" target="_blank" rel="noopener noreferrer">Red Zaku · wintrez</a> · <a href="https://sketchfab.com/3d-models/gundam-gouf-ac8c7d2d3fcc468dabb3ac0dc6e8fe76" target="_blank" rel="noopener noreferrer">Gouf</a> · <a href="https://sketchfab.com/3d-models/gundam-dom-e8a7b9e09b9e4b61afa6affd4e0263a6" target="_blank" rel="noopener noreferrer">Dom · Nommoc</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)<br>게임용 경량화, 관절·동작, 광학 센서와 도색 수정<br>작품·인물 원화·TV 장면 © 創通・サンライズ · <a href="https://gundam-official.com/series/mobile-suit-gundam" target="_blank" rel="noopener noreferrer">기동전사 건담 공식 자료</a><br>에피소드별 교신은 게임을 위해 쓴 대사입니다.<br>비행 조작 참고 <a href="https://leejuhan-1214.github.io/roadster/" target="_blank" rel="noopener noreferrer">Roadster</a></p>
   </dialog>
   <dialog id="map-dialog" aria-labelledby="map-title">
-    <div class="dialog-head"><div><i class="icon map-icon"></i><h2 id="map-title">사이드 3 전역 지도</h2></div><button id="close-map" type="button" aria-label="지도 닫기"><i class="icon close"></i></button></div>
+    <div class="dialog-head"><div><i class="icon map-icon"></i><h2 id="map-title">전역 작전 지도</h2></div><button id="close-map" type="button" aria-label="지도 닫기"><i class="icon close"></i></button></div>
     <canvas id="world-map" width="800" height="560" aria-label="내 기체, 적 기체와 구역 위치를 표시하는 전역 지도"></canvas>
     <div class="nav-tray"><span id="map-nav-info">지도를 눌러 목적지를 지정하세요.</span><button type="button" id="clear-waypoint">목적지 해제</button></div>
     <div class="map-key"><span><i class="own-dot"></i>내 기체</span><span><i class="enemy-dot"></i>적 기체</span><span><i class="waypoint-dot"></i>목적지</span></div>

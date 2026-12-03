@@ -45,19 +45,19 @@ function makeChart(world) {
     c.moveTo(n,-extent);c.lineTo(n,extent);
   }
   c.stroke();
-  for (const value of arteries) {
+  for (const value of (world.theaterId==='side7'?arteries:[])) {
     c.fillStyle=ink.roadEdge;
     c.fillRect(-extent,value-12,2*extent,24);
     c.fillRect(value-12,-extent,24,2*extent);
   }
-  for (const value of arteries) {
+  for (const value of (world.theaterId==='side7'?arteries:[])) {
     c.fillStyle=ink.street;
     c.fillRect(-extent,value-11,2*extent,22);
     c.fillRect(value-11,-extent,22,2*extent);
   }
   c.strokeStyle='#5c6b6e';c.lineWidth=.9;c.setLineDash([6,12]);
   c.beginPath();
-  for(const n of arteries){
+  for(const n of (world.theaterId==='side7'?arteries:[])){
     c.moveTo(-extent,n);c.lineTo(extent,n);
     c.moveTo(n,-extent);c.lineTo(n,extent);
   }
@@ -73,7 +73,7 @@ function makeChart(world) {
     }
   }
   c.fillStyle='#9c8053';
-  c.fillRect(-9,-24,18,30);
+  if(world.theaterId==='side7')c.fillRect(-9,-24,18,30);
   return sheet;
 }
 
@@ -88,7 +88,7 @@ function diamond(c,x,y,r) {
 }
 
 export function createMaps(world, minimapCanvas, largeCanvas) {
-  const chart = makeChart(world), extent=world.bounds;
+  let chart=makeChart(world),extent=world.bounds;
   const info=document.getElementById('map-nav-info'), distance=document.getElementById('waypoint-distance');
   const clear=document.getElementById('clear-waypoint');
   let waypoint=null,keyboardMarker=null,arrived=false,lastDraw=-Infinity,lastState=null,lastFrame=null;
@@ -171,6 +171,11 @@ export function createMaps(world, minimapCanvas, largeCanvas) {
       c.arc(w*.5,h*.5,Math.min(w,h)*.29,0,Math.PI*2);c.stroke();
     }
     const px=view.x(actor.x),py=view.y(actor.z);
+    if(lastState?.objective){
+      const p=lastState.objective,dx=view.x(p.x)-px,dy=view.y(p.z)-py;
+      const clip=expanded?1:Math.min(1,(w/2-8)/Math.max(.01,Math.abs(dx)),(h/2-8)/Math.max(.01,Math.abs(dy)));
+      c.strokeStyle='#ffcf72';c.lineWidth=2;diamond(c,px+dx*clip,py+dy*clip,expanded?8:5);c.stroke();
+    }
     if(waypoint) {
       let wx=view.x(waypoint.x), wy=view.y(waypoint.z);
       if(!expanded) {
@@ -220,5 +225,5 @@ export function createMaps(world, minimapCanvas, largeCanvas) {
       if(info)info.textContent=mark+'　·　X '+Math.round(waypoint.x)+'　Z '+Math.round(waypoint.z);
     }
   }
-  return {update,clearWaypoint,getWaypoint:()=>waypoint && {...waypoint}};
+  return {update,clearWaypoint,refresh(){chart=makeChart(world);extent=world.bounds;clearWaypoint();},getWaypoint:()=>waypoint && {...waypoint}};
 }
