@@ -17,20 +17,6 @@ function fitting(T,parent,key,build){
   const mesh=shop.models.get(key).clone();parent.add(mesh);return mesh;
 }
 function pivot(T,parent,name,xyz){const g=new T.Group();g.name=name;g.position.fromArray(xyz);parent.add(g);return g;}
-function swept(T,p,color,points,radii,steps=16,segments=12){
-  const curve=new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a))),frame=curve.computeFrenetFrames(steps,false),ps=[],ix=[];
-  const point=new T.Vector3(),v=new T.Vector3();
-  for(let j=0;j<=steps;j++){
-    const t=j/steps,f=t*(radii.length-1),k=Math.min(radii.length-2,Math.floor(f)),r=T.MathUtils.lerp(radii[k],radii[k+1],f-k);
-    curve.getPointAt(t,point);
-    for(let i=0;i<segments;i++){
-      const angle=i*TAU/segments;v.copy(point).addScaledVector(frame.normals[j],r*Math.cos(angle)).addScaledVector(frame.binormals[j],r*Math.sin(angle));ps.push(v.x,v.y,v.z);
-      if(j<steps){const a=j*segments+i,b=j*segments+(i+1)%segments;ix.push(a,b,a+segments,b,b+segments,a+segments);}
-    }
-  }
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(ps,3));g.setIndex(ix);g.computeVertexNormals();p.base.push({geo:g,color,at:[0,0,0],sz:[1,1,1],rot:[0,0,0]});return curve;
-}
-// Revolved outer lip and return wall leave a real recess around a dark inner surface.
 function nozzle(T,p,origin,direction,radius,length,metal=steel,deep=rubber){
   const axis=new T.Vector3(...direction).normalize(),q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis);
   const profile=[[.72,0],[.84,.16],[1,.77],[1,.94],[.93,1],[.70,1],[.61,.77],[.54,.37]];
@@ -38,68 +24,6 @@ function nozzle(T,p,origin,direction,radius,length,metal=steel,deep=rubber){
   p.base.push({geo,color:metal,at:origin,sz:[1,1,1],q});
   const center=new T.Vector3(...origin).addScaledVector(axis,length*.32);
   p.base.push({geo:new T.CylinderGeometry(radius*.56,radius*.51,length*.09,18),color:deep,at:center.toArray(),sz:[1,1,1],q});
-}
-// The source palm supports four parallel cannon fingers and an offset thumb with bored tips.
-function fingerGun(T,p){
-  const gunBlue=0x3d628b,collar=0x395474;
-  for(const [z,len] of [[-.76,2.15],[-.34,2.36],[.12,2.45],[.56,2.23]]){
-    const x=.19;p.bar(iron,[x,-1.03,z],[x,-len+.22,z],.198);
-    for(const [y,r] of [[-1.27,.208],[-1.77,.193]])p.disk(gunBlue,[x,y,z],r,.32);
-    p.disk(collar,[x,-1.55,z],.20,.10);nozzle(T,p,[x,-len+.32,z],[0,-1,0],.205,.32,gunBlue);
-  }
-  const a=[.06,-.64,.68],b=[-.07,-1.02,1.07],c=[-.17,-1.52,1.21];
-  p.ell(iron,a,[.24,.23,.23]);p.bar(gunBlue,a,b,.225);p.bar(collar,b,c,.195);nozzle(T,p,c,[-.08,-1,.18],.19,.30,gunBlue);
-}
-function wrapCable(T,p,pts,radii){
-  const path=swept(T,p,0x51545a,pts,radii,22,12),v=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
-  const total=path.getLength(),n=Math.floor(total/.34);
-  for(let i=0;i<n;i++){
-    const t=(i+.41)/n,r=T.MathUtils.lerp(radii[0],radii.at(-1),t);path.getPointAt(t,v);const tangent=path.getTangentAt(t);
-    a.copy(v).addScaledVector(tangent,-.052);b.copy(v).addScaledVector(tangent,.052);p.bar(i%5===0?steel:0x62636b,a.toArray(),b.toArray(),r*1.085);
-  }
-}
-function prepareGouf(T,group){
-  const head=group.getObjectByName('Head'),eye=group.getObjectByName('MonoEyeScanner');
-  const hand=group.getObjectByName('LHand');
-  fitting(T,hand,'Five-barrel left manipulator',p=>fingerGun(T,p));
-  const gun=group.getObjectByName('Gun'),muzzle=group.getObjectByName('Muzzle');muzzle.position.set(.19,-2.45,.12).sub(gun.position);muzzle.rotation.x=Math.PI/2;
-  // Set the travelling camera beneath the commander's brow on the authored head.
-  fitting(T,head,'Gouf horizontal visor',p=>{
-    p.ell(0x111723,[0,1.39,1.17],[.84,.187,.237]);
-    p.hull(0x426084,[0,1.67,1.01],[[-.19,.93,.41],[-.12,.94,.43],[.04,.77,.39],[.17,.38,.24]],2.14);
-  });
-  const optic=new T.Mesh(new T.SphereGeometry(.135,18,12),new T.MeshBasicMaterial({color:0xff3b88,toneMapped:false}));
-  optic.name='Mobile mono-eye lens';optic.position.set(0,.032,1.326);optic.scale.set(1,.85,.42);eye.add(optic);
-  const vane=group.getObjectByName('CommanderFin');
-  fitting(T,vane,'Gouf command blade',p=>{p.blade(0x3a5c83,[[0,-.30,.00,.166,.16],[0,.10,-.03,.150,.11],[0,.70,-.15,.102,.073],[0,1.26,-.33,.016,.019]]);});
-  const shield=group.getObjectByName('Gouf forearm shield');
-  if(shield){
-    shield.position.set(1.25,-1.18,.19);shield.rotation.set(-.07,.98,-.13,'YXZ');
-    const colors=shield.geometry.getAttribute('color');
-    for(let i=0;i<colors.count;i++)colors.setXYZ(i,colors.getX(i)*.74,colors.getY(i)*.59,colors.getZ(i)*.81);
-    // Fine chips follow the original plate's UVs, with heavier wear along the outer rolled lip.
-    const texSize=128,bytes=new Uint8Array(texSize*texSize*4);
-    let seed=4167;
-    for(let i=0;i<texSize*texSize;i++){
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-      const x=i%texSize,y=Math.floor(i/texSize),n=seed/4294967296,e=Math.min(x,y,texSize-1-x,texSize-1-y);
-      const light=n<(e<4?.28:.035)?(.70+n*.22):(.90+.10*n);
-      bytes.set([Math.round(245*light),Math.round(249*light),Math.round(255*light),255],i*4);
-    }
-    const paint=new T.DataTexture(bytes,texSize,texSize);paint.wrapS=paint.wrapT=T.RepeatWrapping;
-    paint.magFilter=T.LinearFilter;paint.minFilter=T.LinearMipmapLinearFilter;paint.generateMipmaps=true;paint.colorSpace=T.SRGBColorSpace;paint.needsUpdate=true;
-    shield.material=shield.material.clone();shield.material.map=paint;
-  }
-  const wrist=group.getObjectByName('RForearm');
-  const mount=pivot(T,wrist,'HeatRodBase',[-.43,-1.75,.94]);
-  const A=[[-.00,.00,.00],[-.28,-.31,.41],[-.73,-.66,.99],[-1.26,-1.03,1.56],[-1.82,-1.35,2.01]];
-  fitting(T,mount,'Heat rod armored feeder',p=>{wrapCable(T,p,A,[.255,.179]);});
-  const mid=pivot(T,mount,'HeatRodElbow',A.at(-1));const B=[[0,0,0],[-.79,-.38,.49],[-1.47,-.75,1.0],[-1.84,-1.19,1.64],[-2.01,-1.55,2.23]];
-  fitting(T,mid,'Heat rod articulated body',p=>wrapCable(T,p,B,[.184,.137]));
-  const tail=pivot(T,mid,'HeatRodTipJoint',B.at(-1));const C=[[0,0,0],[-.10,-.44,.65],[.05,-.68,1.25],[.47,-.68,1.88],[.98,-.45,2.33],[1.48,-.08,2.61]];
-  fitting(T,tail,'Heat rod tapered tip',p=>{wrapCable(T,p,C,[.142,.067]);p.ell(steel,C.at(-1),[.073,.069,.088]);});pivot(T,tail,'RodContact',C.at(-1));
-  // The deactivated heat-sword handle stows on the inside face of the shield.
-  if(shield)fitting(T,shield,'Shield sword stowage',p=>{p.bar(iron,[-.39,-1.09,-.29],[-.39,.71,-.29],.14);for(const y of [-.62,-.30,.03,.35])p.disk(rubber,[-.39,y,-.29],.16,.14);p.box(steel,[-.39,.58,-.29],[.69,.12,.24]);});
 }
 function zakuBazooka(T,p){
   // Receiver and loading collar follow the stock line up to the outer face of the shoulder.
@@ -196,8 +120,18 @@ function rickDom(T,joint){
   }
   return jets;
 }
-export function prepareClassicRig(T,group,kind){
-  if(kind==='gouf')prepareGouf(T,group);else fitting(T,group.getObjectByName('Chest'),'Compound scattering lens',p=>domPort(T,p));
+export function prepareDomRig(T,group){
+  const chest=group.getObjectByName('Chest');
+  fitting(T,chest,'Stowed heat saber',p=>{
+    const gripZ=-2.39,gunmetal=0x363d43,metal=0x69727c,black=0x20252a,brass=0xc5a26a;
+    // The Dom carries its unlit heat saber vertically in the left-hand rear clip.
+    p.bar(gunmetal,[.60,-.48,gripZ],[1.31,3.80,gripZ],.168);
+    p.bar(0xf0bc67,[1.31,3.80,gripZ],[1.57,5.37,gripZ],.168);
+    p.bar(brass,[.61,-.42,gripZ],[.67,-.10,gripZ],.223);
+    for(let i=0;i<5;i++){const y=4.16+.20*i,x=1.31+(y-3.8)*.166;p.disk(0x9c804d,[x,y,gripZ],.17,.054,[0,0,-.165]);}
+    for(const y of [.42,2.85]){const x=.6+(y+.48)*.166;p.bar(black,[x,y,gripZ+.53],[x,y,gripZ],.26);p.disk(metal,[x,y,gripZ],.243,.20,[0,0,-.165]);}
+  });
+  fitting(T,chest,'Compound scattering lens',p=>domPort(T,p));
 }
 export function equipClassicUnit(T,joint,kind){
   if(kind==='zaku'||kind==='char-zaku')return {meleeSocket:zakuGear(T,joint,kind==='char-zaku')};

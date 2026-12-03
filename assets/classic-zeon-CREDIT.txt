@@ -10,7 +10,10 @@ The annular shoulder fittings use Gyan_Shoulders_Body_25_1.stl from “Gunpla gr
 Source: https://www.thingiverse.com/thing:4808669
 Original distribution and license record: https://archive.org/details/thingiverse-4808669
 License: https://creativecommons.org/licenses/by-nc-sa/4.0/
-The rest of the game mesh is original. Its helmet, armor and missile shield use the front, side, three-quarter and action photographs of BANDAI SPIRITS’ ROBOT SPIRITS YMS-15 Gyan ver. A.N.I.M.E. as dimensional references: https://tamashiiweb.com/item/12529/
+The game-built armor and weapons follow the television design and reference photographs of the ROBOT SPIRITS YMS-15 Gyan ver. A.N.I.M.E. The HGUC Gyan assembly guide was consulted for the helmet, shield drum, elbow linkage and foot plates.
+https://gundam-official.com/mecha/tl1l13jnoi8duqaah9gnh8cv
+https://tamashiiweb.com/item/12529/
+https://manual.bandai-hobby.net/menus/detail/465
 
 MS-14A / MS-14S Gelgoog — assets/ms14-shoulder.bin
 The shoulder vents use Gelgoog_1.0_Shoulder_Parts_v2.STL from “MG Gelgoog 1.0 Shoulder vent” by Vincent Lewis (Lowielo). The game adaptation centers, scales and paints that part. This converted part is released under the same Creative Commons Attribution–ShareAlike 3.0 Unported license.

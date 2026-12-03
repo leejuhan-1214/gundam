@@ -13,18 +13,21 @@
     "imports": {
       "three": "./vendor/three.module.min.js",
       "./allied-armor.js": "./allied-armor.js?v=29fd308",
-      "./campaign-suits.js": "./campaign-suits.js?v=29fd308",
-      "./classic-zeon-gear.js": "./classic-zeon-gear.js?v=29fd308",
+      "./campaign-suits.js": "./campaign-suits.js?v=5390e82d4",
+      "./classic-zeon-gear.js": "./classic-zeon-gear.js?v=5390e82d4",
       "./early-zeon-armor.js": "./early-zeon-armor.js?v=29fd308",
       "./early-zeon-suits.js": "./early-zeon-suits.js?v=29fd308",
       "./model-gallery.js": "./model-gallery.js?v=29fd308",
-      "./model-gallery-stage.js": "./model-gallery-stage.js?v=29fd308",
+      "./model-gallery-stage.js": "./model-gallery-stage.js?v=5390e82d4",
       "./space-enemies.js": "./space-enemies.js?v=29fd308",
-      "./units.js": "./units.js?v=29fd308",
-      "./zeon-classic-armor.js": "./zeon-classic-armor.js?v=29fd308",
+      "./units.js": "./units.js?v=5390e82d4",
+      "./zeon-classic-armor.js": "./zeon-classic-armor.js?v=5390e82d4",
       "./model-gallery.css": "./model-gallery.css?v=29fd308",
-      "./assets/gouf.glb": "./assets/gouf.glb?v=29fd308",
-      "./assets/zeon-surface.bin": "./assets/zeon-surface.bin?v=29fd308"
+      "./assets/gouf.glb": "./assets/gouf.glb?v=5390e82d4",
+      "./assets/zeon-surface.bin": "./assets/zeon-surface.bin?v=5390e82d4",
+      "./gelgoog-model.js": "./gelgoog-model.js?v=5390e82d4",
+      "./gyan-model.js": "./gyan-model.js?v=5390e82d4",
+      "./model-references.js": "./model-references.js?v=5390e82d4"
     }
   }
   </script>
@@ -103,7 +106,7 @@
         <label for="unit-select">기체 도색<select id="unit-select"><option value="rx78">RX-78-2 TV판 도색</option><option value="g3">RX-78-3 G-3 컬러</option></select></label></div>
         <p id="briefing"></p><button id="launch" class="apply" type="button"><span id="launch-label">선택한 작전 시작</span></button></div>
       </details>
-      <details class="credit-details"><summary>제작 정보 · 라이선스</summary>    <p class="credits">3D 모델 <a href="https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad" target="_blank" rel="noopener noreferrer">Gundam RX-78 · Davix</a> · <a href="https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863" target="_blank" rel="noopener noreferrer">Red Zaku · wintrez</a> · <a href="https://sketchfab.com/3d-models/gundam-gouf-ms-07b-11793c46ed2d4b8b86071be5cd0346be" target="_blank" rel="noopener noreferrer">Gouf · Pamms</a> · <a href="https://sketchfab.com/3d-models/gundam-dom-e8a7b9e09b9e4b61afa6affd4e0263a6" target="_blank" rel="noopener noreferrer">Dom · Nommoc</a> · <a href="https://sketchfab.com/3d-models/whitebase-91fa594e224d44d193cb17463581a34c" target="_blank" rel="noopener noreferrer">Whitebase · Colus.Lo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)<br>게임용 경량화, 관절·동작, 광학 센서와 도색 수정 · <a href="./assets/gouf-CREDIT.txt" target="_blank" rel="noopener">구프</a> · <a href="./assets/ms05-hardware-CREDIT.txt" target="_blank" rel="noopener">자쿠 I</a> · <a href="./assets/rx77-hands-CREDIT.txt" target="_blank" rel="noopener">건캐논</a> · <a href="./assets/zeong-CREDIT.txt" target="_blank" rel="noopener">지옹 · Kunihiro Ando (MIT)</a> · <a href="./assets/classic-zeon-CREDIT.txt" target="_blank" rel="noopener">즈고크 · 걍 · 겔구그</a><br>작품·인물 원화·TV 장면 © 創通・サンライズ · <a href="https://gundam-official.com/series/mobile-suit-gundam" target="_blank" rel="noopener noreferrer">기동전사 건담 공식 자료</a> · <a href="https://gundam-official.com/mecha/qdecwpa9xw0xtloz6awdxz59" target="_blank" rel="noopener noreferrer">건탱크 설정화</a> · <a href="https://gundam-official.com/mecha/lqncfgpee52rnn2ma40fcux1" target="_blank" rel="noopener noreferrer">건캐논 설정화</a><br>에피소드별 교신은 게임을 위해 쓴 대사입니다.<br>비행 조작 참고 <a href="https://leejuhan-1214.github.io/roadster/" target="_blank" rel="noopener noreferrer">Roadster</a> · 조준 조작 참고 <a href="https://leejuhan-1214.github.io/levi-odm-game/" target="_blank" rel="noopener noreferrer">Levi ODM</a></p></details>
+      <details class="credit-details"><summary>제작 정보 · 라이선스</summary>    <p class="credits">3D 모델 <a href="https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad" target="_blank" rel="noopener noreferrer">Gundam RX-78 · Davix</a> · <a href="https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863" target="_blank" rel="noopener noreferrer">Red Zaku · wintrez</a> · <a href="https://sketchfab.com/3d-models/gundam-dom-e8a7b9e09b9e4b61afa6affd4e0263a6" target="_blank" rel="noopener noreferrer">Dom · Nommoc</a> · <a href="https://sketchfab.com/3d-models/whitebase-91fa594e224d44d193cb17463581a34c" target="_blank" rel="noopener noreferrer">Whitebase · Colus.Lo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)<br>게임용 경량화, 관절·동작, 광학 센서와 도색 수정 · <a href="./assets/gouf-CREDIT.txt" target="_blank" rel="noopener">구프 · Kunihiro Ando (MIT)</a> · <a href="./assets/ms05-hardware-CREDIT.txt" target="_blank" rel="noopener">자쿠 I</a> · <a href="./assets/rx77-hands-CREDIT.txt" target="_blank" rel="noopener">건캐논</a> · <a href="./assets/zeong-CREDIT.txt" target="_blank" rel="noopener">지옹 · Kunihiro Ando (MIT)</a> · <a href="./assets/classic-zeon-CREDIT.txt" target="_blank" rel="noopener">즈고크 · 걍 · 겔구그</a><br>작품·인물 원화·TV 장면 © 創通・サンライズ · <a href="https://gundam-official.com/series/mobile-suit-gundam" target="_blank" rel="noopener noreferrer">기동전사 건담 공식 자료</a> · <a href="https://gundam-official.com/mecha/qdecwpa9xw0xtloz6awdxz59" target="_blank" rel="noopener noreferrer">건탱크 설정화</a> · <a href="https://gundam-official.com/mecha/lqncfgpee52rnn2ma40fcux1" target="_blank" rel="noopener noreferrer">건캐논 설정화</a><br>에피소드별 교신은 게임을 위해 쓴 대사입니다.<br>비행 조작 참고 <a href="https://leejuhan-1214.github.io/roadster/" target="_blank" rel="noopener noreferrer">Roadster</a> · 조준 조작 참고 <a href="https://leejuhan-1214.github.io/levi-odm-game/" target="_blank" rel="noopener noreferrer">Levi ODM</a></p></details>
     </div>
   </dialog>
   <dialog id="map-dialog" aria-labelledby="map-title">
@@ -112,6 +115,6 @@
     <div class="nav-tray"><span id="map-nav-info">지도를 눌러 목적지를 지정하세요.</span><button type="button" id="clear-waypoint">목적지 해제</button></div>
     <div class="map-key"><span><i class="own-dot"></i>내 기체</span><span><i class="enemy-dot"></i>적 기체</span><span><i class="waypoint-dot"></i>목적지</span></div>
   </dialog>
-  <script type="module" src="./game.js?v=29fd308"></script>
+  <script type="module" src="./game.js?v=5390e82d4"></script>
 </body>
 </html>

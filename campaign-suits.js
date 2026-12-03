@@ -32,8 +32,8 @@ function applySurfaceBake(root,kind){
   });
 }
 const profiles={
-  gelgoog:{name:'MS-14A Gelgoog',armor:0x899caa,plate:0xa2b1be,torso:0x677b59,trim:0x465347},
-  'char-gelgoog':{name:'MS-14S Gelgoog Commander',armor:0xd98184,plate:0xe39596,torso:0x894047,trim:0x66313c,command:true},
+  gelgoog:{name:'MS-14A Gelgoog',armor:0x565868,plate:0x646675,torso:0x435944,trim:0x324638},
+  'char-gelgoog':{name:'MS-14S Gelgoog Commander',armor:0xcf7781,plate:0xe59499,torso:0x82414b,trim:0x5e333d,command:true},
   gyan:{name:'YMS-15 Gyan',armor:0x7894ad,plate:0xa4c4d5,torso:0x485d80,trim:0x536980},
   zgok:{name:'MSM-07 Z’Gok',armor:0x3e566e,plate:0xa5a3c7,torso:0x50536f,trim:0x6e7899,link:0x535472,claw:0xa7c2d0},
   'char-zgok':{name:'MSM-07S Z’Gok Commander',armor:0xa24149,plate:0xdc8d92,torso:0x674752,trim:0x975b62,link:0x434555,claw:0xc5c1d4},
@@ -119,9 +119,6 @@ export function geometryTools(T) {
   }
   return {components,merged,coat,glass,emitter,plume,templates:new Map()};
 }
-const black=0x20252a,gunmetal=0x363d43,metal=0x69727c,brass=0xc5a26a;
-const face=[Math.PI/2,0,0];
-
 export function sculptedCampaignSuit(T,kind) {
   const palette=profiles[kind];if(!palette)return null;
   if(!libraries.has(T))libraries.set(T,geometryTools(T));
@@ -164,34 +161,4 @@ export function sculptedCampaignSuit(T,kind) {
     };
   }
   return {group,joint:j,jets,muzzle:j.Muzzle,meleeSocket:j.MeleeSocket,animateWeapons};
-}
-
-// These pieces are mounted on the author-built rigs at load time and cloned with each actor.
-export function attachFieldEquipment(T, root, kind) {
-  if(!libraries.has(T))libraries.set(T,geometryTools(T));
-  const lib=libraries.get(T);
-  function assemble(name,parts,parent){
-    const mesh=new T.Mesh(lib.merged(parts.base),lib.coat);mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
-  }
-  if(kind==='gouf'){
-    const shield=lib.components(),outline=[[-.53,2.22],[.60,2.22],[1.00,1.71],[1.09,.63],[.85,-1.25],[.38,-2.12],[.06,-2.52],[-.34,-2.17],[-.83,-1.16],[-1.06,.62],[-.93,1.65]];
-    shield.plate(0x374653,[0,0,-.15],outline,.26,.071);
-    shield.plate(0x77a2c0,[0,0,.06],outline.map(([x,y])=>[x*.94,y*.97]),.14,.061);
-    shield.plate(0x31658a,[0,0,.19],outline.map(([x,y])=>[x*.86,y*.90]),.15,.071);
-    shield.plate(0x3c7497,[0,0,.33],[[-.46,1.65],[.47,1.65],[.67,.78],[.52,-.55],[.03,-1.61],[-.51,-.55],[-.68,.78]],.09,.048);
-    for(const x of [-.64,.64])for(const y of [1.33,-.65]){shield.disk(gunmetal,[x,y,.37],.068,.06,face);shield.disk(metal,[x,y,.414],.035,.024,face);}
-    shield.box(gunmetal,[0,0,-.39],[1.01,.50,.45]);shield.bar(metal,[0,-.50,-.45],[0,.48,-.45],.11);
-    const sh=assemble('Gouf forearm shield',shield,root.getObjectByName('LForearm'));sh.position.set(.71,-.98,.05);sh.rotation.set(-.065,.68,-.17,'YXZ');
-    const gauntlet=lib.components();gauntlet.disk(gunmetal,[-.43,-1.58,.64],.29,.43,[1.08,0,-.05]);gauntlet.disk(metal,[-.43,-1.71,.87],.245,.10,[1.08,0,-.05]);gauntlet.disk(black,[-.43,-1.75,.94],.15,.07,[1.08,0,-.05]);
-    assemble('Retracted heat rod port',gauntlet,root.getObjectByName('RForearm'));
-  }else{
-    const p=lib.components();const gripZ=-2.39;
-    // The Dom carries its unlit heat saber vertically in the left-hand rear clip.
-    p.bar(gunmetal,[.60,-.48,gripZ],[1.31,3.80,gripZ],.168);
-    p.bar(0xf0bc67,[1.31,3.80,gripZ],[1.57,5.37,gripZ],.168);
-    p.bar(brass,[.61,-.42,gripZ],[.67,-.10,gripZ],.223);
-    for(let i=0;i<5;i++){const y=4.16+.20*i,x=1.31+(y-3.8)*.166;p.disk(0x9c804d,[x,y,gripZ],.17,.054,[0,0,-.165]);}
-    for(const y of [.42,2.85]){const x=.6+(y+.48)*.166;p.bar(black,[x,y,gripZ+.53],[x,y,gripZ],.26);p.disk(metal,[x,y,gripZ],.243,.20,[0,0,-.165]);}
-    assemble('Stowed heat saber',p,root.getObjectByName('Chest'));
-  }
 }

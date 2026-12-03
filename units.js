@@ -1,6 +1,6 @@
-import { prepareClassicRig, equipClassicUnit } from './classic-zeon-gear.js';
+import { prepareDomRig, equipClassicUnit } from './classic-zeon-gear.js';
 import { enemyMotion } from './enemy-motion.js';
-import { sculptedCampaignSuit, attachFieldEquipment, loadSurfaceBake, loadZeonKit } from './campaign-suits.js';
+import { sculptedCampaignSuit, loadSurfaceBake, loadZeonKit } from './campaign-suits.js';
 import { applyZeonMarkings } from './zeon-markings.js';
 import { createSpaceEnemy, registerZeongModel } from './space-enemies.js';
 
@@ -21,8 +21,7 @@ async function loadFieldModel(THREE,loader,key) {
   const gltf=await loader.loadAsync(import.meta.resolve('./assets/'+key+'.glb'));
   if(key==='zeong'){registerZeongModel(THREE,gltf.scene);return;}
   if(key!=='zaku'){
-    attachFieldEquipment(THREE,gltf.scene,key);
-    prepareClassicRig(THREE,gltf.scene,key);
+    if(key==='dom')prepareDomRig(THREE,gltf.scene);
     applyZeonMarkings(THREE,gltf.scene,key);
     campaignModels.set(key,gltf.scene);return;
   }

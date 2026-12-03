@@ -73,6 +73,7 @@ function poseLeg(thigh,knee,foot,spread,advance){
   foot.rotation.z-=spread;
 }
 const standingSuits=new Set(['zaku-i','gouf','gogg','acguy','zgok','char-zgok','gyan','gelgoog','char-gelgoog']);
+const displayAzimuth={gyan:-.34,gelgoog:.36,'char-gelgoog':.36};
 function poseEnemy(unit,id){
   if(!standingSuits.has(id))return;
   const root=unit.group, aquatic=['gogg','acguy','zgok','char-zgok'].includes(id);
@@ -85,6 +86,22 @@ function poseEnemy(unit,id){
   }
   root.getObjectByName('Chest').rotation.y-=.055;
   root.getObjectByName('Head').rotation.y+=.095;
+  // Open the shield side of the stance so the weapon hand and visor read together.
+  if(id==='gyan'){
+    root.getObjectByName('RArm').rotation.x-=.32;
+    root.getObjectByName('RForearm').rotation.x-=.39;
+    root.getObjectByName('LArm').rotation.z+=.15;
+    root.getObjectByName('LForearm').rotation.y+=.34;
+    root.getObjectByName('Chest').rotation.y-=.14;
+  }else if(id==='gelgoog'||id==='char-gelgoog'){
+    root.getObjectByName('RArm').rotation.z-=.10;
+    root.getObjectByName('RForearm').rotation.x-=.25;
+    root.getObjectByName('Gun').rotation.x+=.40;
+    root.getObjectByName('LForearm').rotation.y+=.37;
+  }else if(id==='gouf'){
+    root.getObjectByName('RArm').rotation.z-=.09;
+    root.getObjectByName('LForearm').rotation.y+=.17;
+  }
 }
 async function loadModel(id){
   if(id==='rx78'||id==='g3'){
@@ -177,7 +194,10 @@ async function show(id){
     fit();render();notify('loaded',id);
   }catch(error){if(!disposed&&ticket===generation){console.error(error);notify('error',id);}}
 }
-function fit(){rotation=.47;pitch=defaultPitch;zoom=1;invalidate();}
+function fit(){
+  rotation=displayAzimuth[currentId]??.47;
+  pitch=defaultPitch;zoom=1;invalidate();
+}
 function zoomBy(ratio){zoom=T.MathUtils.clamp(zoom*ratio,.52,4);invalidate();}
 function orbit(dx,dy){rotation-=dx;pitch=T.MathUtils.clamp(pitch+dy,-.43,1.27);invalidate();}
 function render(){

@@ -1,6 +1,28 @@
-GUNDAM- GOUF MS-07B by Pamms (pammsART)
-https://sketchfab.com/3d-models/gundam-gouf-ms-07b-11793c46ed2d4b8b86071be5cd0346be
-Creative Commons Attribution 4.0 International
-https://creativecommons.org/licenses/by/4.0/
+MS/gouf.blend by Kunihiro Ando (kxkx5150)
+https://github.com/kxkx5150/Blender-Projects/blob/509d09c267dd7562969f619fe2efd50533c1b53d/MS/gouf.blend
 
-Game adaptation of the artist's mesh and three PBR texture maps. The armor and mechanical components were assigned to a new rigid joint hierarchy, simplified and compressed. Armor paint, camera eye, command blade, finger gun, shield and articulated heat rod were adapted for play.
+The game adapts the artist's MS-07B geometry to an articulated rig. The finish, moving mono-eye, left-arm shield and jointed heat rod were rebuilt for the game. The original television design and photographs of the HGUC 1/144 Gouf were used as visual references.
+https://gundam-official.com/mecha/gf9no0l2pu8o2cktsufm68om
+https://www.dalong.net/reviews/hg/h196/h196_p.htm
+
+MIT License
+
+Copyright (c) 2021 Kunihiro Ando
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

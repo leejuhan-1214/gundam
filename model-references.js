@@ -8,7 +8,7 @@ const blender = name => 'https://github.com/kxkx5150/Blender-Projects/blob/509d0
 export const modelReferences = {
   'guncannon': {design: official('lqncfgpee52rnn2ma40fcux1'), kit: kit('hg', 'h190', '_p'), model: 'd4d9c00cb2db41e7a02e62a11b206dd5', artist: 'Kanin Pungeen'},
   'zaku-i': {design: official('jk3atzp9k8v2ej2dlx8hy75t'), kit: kit('hg', 'h64', '_p_e'), model: '59ce6dd6812d4688983a7fdb1bdee226', artist: 'JUSTGAME'},
-  'gouf': {design: official('gf9no0l2pu8o2cktsufm68om'), model: '11793c46ed2d4b8b86071be5cd0346be', artist: 'Pamms', usesModel: true},
+  'gouf': {design: official('gf9no0l2pu8o2cktsufm68om'), kit: kit('hg', 'h196', '_p'), source: blender('gouf'), model: '11793c46ed2d4b8b86071be5cd0346be', artist: 'Pamms'},
   'gogg': {design: official('u37w8p6t04q48695v2ycud3u'), kit: kit('hg', 'h08', '_p_e'), model: '3170763a75ef46999e63e7127b598182', artist: 'zakk628'},
   'acguy': {design: official('s6contc5y3we138fsefhrsek'), kit: kit('hg', 'h78', '_p_e'), model: '9dec0ae9c174437abd4afd4b68635729', artist: 'JUSTGAME'},
   'zgok': {design: official('l0e1netz2f3sjldwchvjeaq8'), kit: figure(11674), source: blender('char_zgok')},
