@@ -5,6 +5,11 @@ import * as T from 'three';
 
 const installed = new WeakMap();
 const rear = -32.6, side = 12.9, height = 6.25;
+const apronDepth=24.5;
+
+export function insideSortieYard(x,z) {
+  return Math.abs(x)<=side && z>=rear && z<=rear+apronDepth;
+}
 
 function canvasTexture(w,h,draw) {
   const c=document.createElement('canvas');
@@ -201,9 +206,9 @@ export function installSortieYard(game) {
 
   const badge=new T.Mesh(new T.PlaneGeometry(3.08,1.93),new T.MeshStandardMaterial({map:bayPlaque(),roughness:.8}));
   badge.name='Maintenance Bay 07';badge.position.set(-5.95,2.99,rear+.64);yard.add(badge);
-  const floor=new T.Mesh(new T.PlaneGeometry(27,24.5),new T.MeshStandardMaterial({map:apronMarkings(),roughness:.94}));
+  const floor=new T.Mesh(new T.PlaneGeometry(27,apronDepth),new T.MeshStandardMaterial({map:apronMarkings(),roughness:.94}));
   floor.name='Painted departure apron';floor.rotation.x=-Math.PI/2;
-  floor.position.set(0,.012,rear+12.25);floor.receiveShadow=true;yard.add(floor);
+  floor.position.set(0,.012,rear+apronDepth/2);floor.receiveShadow=true;yard.add(floor);
 
   // A few of the original plaza trees are in this exact parcel. Replant them
   // beyond the back wall instead of letting their crowns cut through the roof.

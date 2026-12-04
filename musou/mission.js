@@ -2,6 +2,7 @@
 import {Stage as SideSeven, officerCfg as originalOfficer, setTimeoutGame} from 'dwg-original/src/game/stage.js?native';
 import {assaultDef,CMD_COLORS} from './definitions.js';
 import {suitInfo} from './roster.js';
+import {insideSortieYard} from './sortie-yard.js';
 import {LZ_SITES} from 'dwg-original/src/game/bases.js';
 import {ARENA} from 'dwg-original/src/world/world.js';
 export * from 'dwg-original/src/game/stage.js?native';
@@ -40,6 +41,15 @@ export function officerCfg(name){
 }
 
 export class Stage extends SideSeven {
+  garrison(x,z,count,base,drop=false){
+    // The launch bay occupies the old southwestern post. Its squad now
+    // guards the west approach, with room for the full native formation.
+    if(this.phase==='launch' && !base && insideSortieYard(x,z)) {
+      x=-24;z=-11;
+    }
+    return super.garrison(x,z,count,base,drop);
+  }
+
   get lines(){
     const call = playerCalls[this.game.hero.suit.id];
     if (!call) return super.lines;
