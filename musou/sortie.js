@@ -1,0 +1,310 @@
+// Ground startup on the original player rigs. The host's collision body stays at
+// the spawn. Only the articulated model settles onto its back, knee and boot.
+import * as T from 'three';
+import {RY} from 'dwg-original/src/core/rig.js';
+import {sampleSortiePose, sortiePoseTime, SORTIE_DURATION} from './sortie-pose.js';
+import {createSortieBerth} from './sortie-berth.js';
+import {installSortieYard} from './sortie-yard.js';
+
+const scratch = new T.Vector3();
+const supportCache = new WeakMap();
+const smooth = (a,b,t) => {
+  const n=Math.max(0,Math.min(1,(t-a)/(b-a)));
+  return n*n*(3-2*n);
+};
+
+const occupied = new WeakMap();
+const ignition = .68;
+const loadStep = 3.03;
+
+// Bounds cover the lowered ramp as well as the head end of the carrier.
+function footprint(x,z,heading) {
+  const sn=Math.sin(heading), cs=Math.cos(heading);
+  const cx=x-1.645*sn, cz=z-1.645*cs;
+  const w=Math.abs(cs)*2.29+Math.abs(sn)*3.53, d=Math.abs(sn)*2.29+Math.abs(cs)*3.53;
+  return {x0:cx-w,x1:cx+w,z0:cz-d,z1:cz+d};
+}
+function overlaps(a,b) {
+  return a.x0<b.x1 && a.x1>b.x0 && a.z0<b.z1 && a.z1>b.z0;
+}
+function baySpace(actor,x,z) {
+  const b=footprint(x,z,actor.heading), {world,scene}=actor.game, bound=world.bounds;
+  if(b.x0 < -bound || b.x1 > bound || b.z0 < -bound || b.z1 > bound) return false;
+  if(world.near((b.x0+b.x1)/2,(b.z0+b.z1)/2,Math.max(b.x1-b.x0,b.z1-b.z0)/2).some(c=>overlaps(b,c))) return false;
+  for (const other of occupied.get(scene) || []) {
+    if (other!==actor && other.sortieBerth?.group.visible && overlaps(b,other.bayFootprint)) return false;
+  }
+  return true;
+}
+function chooseBay(actor,x,z) {
+  // A late join and slot 3 can request a spot already occupied by another
+  // carrier. Keep native spawn points when clear, then look on adjacent lanes.
+  for (let ring=0;ring<24;ring++) {
+    for (let az=0;az<8;az++) {
+      const ox=x+Math.cos(az*Math.PI/4)*ring*2.5, oz=z+Math.sin(az*Math.PI/4)*ring*2.5;
+      if (baySpace(actor,ox,oz)) return [ox,oz];
+      if (!ring) break;
+    }
+  }
+  return actor.game.world.resolve(x,z,actor.radius,actor._r);
+}
+function ensureBerth(actor,x,z,heading) {
+  let bay=actor.sortieBerth;
+  if (!bay) {
+    bay=actor.sortieBerth=createSortieBerth(T);
+    const scene=actor.game.scene;
+    actor.game.scene.add(bay.group);
+    if (!occupied.has(scene)) occupied.set(scene,new Set());
+    occupied.get(scene).add(actor);
+  }
+  bay.group.visible=true;
+  if(!actor.bayFootprint || bay.group.position.x!==x || bay.group.position.z!==z || bay.group.rotation.y!==heading) {
+    bay.group.position.set(x,0,z);
+    bay.group.rotation.y=heading;
+    actor.bayFootprint=footprint(x,z,heading);
+  }
+  return bay;
+}
+function removeBerth(actor) {
+  if (!actor.sortieBerth) return;
+  occupied.get(actor.game.scene)?.delete(actor);
+  actor.sortieBerth.dispose();
+  actor.sortieBerth=null;
+  actor.bayFootprint=null;
+}
+
+function describeGround(actor) {
+  const {rig}=actor, parts=[], optics=[];
+  let heel=null;
+  for (const [name,node] of Object.entries(rig.nodes)) {
+    const cast=rig.def._geoms[name];
+    if (!cast) continue;
+    for (const m of node.children) {
+      if (!m.isMesh) continue;
+      if (m.geometry===cast.glow && /^(head|scanner)$/.test(name)) optics.push(m);
+      if (m.geometry!==cast.solid) continue;
+      const geo=m.geometry;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      parts.push(m);
+      if (name==='footR' || name==='shinR' && !heel) heel=m;
+    }
+  }
+  let stance=actor.stance || null;
+  if (actor.suit.id==='ball' && stance) {
+    stance=Float32Array.from(stance);
+    stance[RY]=.32;
+  }
+  const s={parts,optics,stance,heel,heelPoint:new T.Vector3(),heelAtRest:new T.Vector3()};
+  if (heel) {
+    const g=heel.geometry, {min,max}=g.boundingBox, a=g.attributes.position;
+    // Midpoint across the back half of the actual sole. Some restored models
+    // have an ankle joint, others cast the boot and greave as a single mesh.
+    let left=Infinity,right=-Infinity,back=Infinity,front=-Infinity;
+    for (let i=0;i<a.count;i++) {
+      const x=a.getX(i),y=a.getY(i),z=a.getZ(i);
+      if (y>min.y+Math.max(.025,(max.y-min.y)*.07) || z>(min.z+max.z)*.5) continue;
+      left=Math.min(x,left);right=Math.max(x,right);back=Math.min(z,back);front=Math.max(z,front);
+    }
+    s.heelPoint.set(Number.isFinite(left) ? (left+right)/2 : (min.x+max.x)/2,min.y,
+      Number.isFinite(front) ? (back+front)/2 : min.z);
+    rig.applyPose(stance);
+    heel.localToWorld(s.heelAtRest.copy(s.heelPoint));
+    rig.root.worldToLocal(s.heelAtRest);
+    rig.applyPose(actor.pose);
+  }
+  return s;
+}
+
+// Use a bounding-box test to reject raised limbs, then the indexed source
+// vertices to locate the exact lowest shell surface of the remaining parts.
+function floorHeight(parts) {
+  let floor=Infinity;
+  for (const mesh of parts) {
+    const node=mesh.parent;
+    if (!node.visible || !mesh.visible) continue;
+    const g=mesh.geometry, a=g.attributes.position, {min,max}=g.boundingBox;
+    const e=mesh.matrixWorld.elements,x=e[1],y=e[5],z=e[9],w=e[13];
+    if (w+x*(x<0?max.x:min.x)+y*(y<0?max.y:min.y)+z*(z<0?max.z:min.z)>=floor) continue;
+    const last=supportCache.get(g);
+    if (last!==undefined) floor=Math.min(floor,w+x*a.getX(last)+y*a.getY(last)+z*a.getZ(last));
+    let low=floor-w;
+    for (let i=0;i<a.count;i++) {
+      const h=x*a.getX(i)+y*a.getY(i)+z*a.getZ(i);
+      if (h<low) {low=h;supportCache.set(g,i);}
+    }
+    floor=Math.min(floor,w+low);
+  }
+  return Number.isFinite(floor) ? floor : 0;
+}
+
+function groundVisual(actor,seconds) {
+  const {rig,pos}=actor;
+  const progress=seconds/SORTIE_DURATION, t=sortiePoseTime(seconds);
+  const deck=actor.sortieBerth.update(progress);
+  actor.sortieDeckHeight=deck;
+  const s=actor.sortieGround ??= describeGround(actor);
+  rig.root.position.copy(pos);
+  rig.root.rotation.y=actor.heading;
+  rig.root.updateMatrixWorld(true);
+  if (s.heel) {
+    const pin=smooth(.7,2,t);
+    const at=s.heel.localToWorld(scratch.copy(s.heelPoint));
+    const x=at.x,z=at.z;
+    rig.root.localToWorld(at.copy(s.heelAtRest));
+    rig.root.position.x+=(at.x-x)*pin;
+    rig.root.position.z+=(at.z-z)*pin;
+  }
+  // The pod clears the floor on its verniers. Walkers and treads carry their
+  // planted standing offset through the moment the player regains control.
+  const lift=actor.suit.id==='ball' ? smooth(1.8,4.3,t) : 0;
+  rig.root.position.y+=(deck+pos.y-floorHeight(s.parts))*(1-lift);
+  actor.sortieLift=rig.root.position.y-pos.y;
+  rig.root.updateMatrixWorld(true);
+  for (const eye of s.optics) eye.visible=t>=ignition;
+  actor.game.camera.sortie?.(actor,Math.min(1,progress));
+}
+
+function releaseSortie(actor) {
+  actor.sortieLift=0;
+  if (actor.state==='intro') actor.game.camera.sortie?.(actor,1);
+  if (actor.sortieGround) for (const eye of actor.sortieGround.optics) eye.visible=true;
+}
+
+export function withGroundSortie(Base) {
+  const tank=typeof Base.prototype.spawn==='function' && typeof Base.prototype.startIntro!=='function';
+  class GroundSortie extends Base {
+    startIntro(x=0,z=-16) {
+      this.state='intro';
+      this.stateT=0;
+      installSortieYard(this.game);
+      const point=chooseBay(this,x,z);
+      ensureBerth(this,point[0],point[1],this.heading);
+      this.pos.set(point[0],0,point[1]);
+      this.vel.set(0,0,0);
+      this.flash=0;
+      this.thrustAt=-Infinity;
+      this.respawnT=0;
+      this.rig.root.visible=true;
+      if (!tank) {
+        this.lie=this.gunW=this.twist=this.flameK=this.armorFlash=0;
+        this.gunAim=null;
+        this.aimTgt=null;
+        this.move=null;
+        this.moveName='';
+        this.wpn=null;
+      }
+      this.sortieGround ??= describeGround(this);
+      this.poseSortie(0);
+    }
+
+    poseSortie(dt) {
+      sampleSortiePose(this.suit.id,this.sortieGround.stance,this.stateT,this.pose);
+      this.target.set(this.pose);
+      if (tank) {
+        this.rig.root.position.copy(this.pos);
+        this.rig.root.rotation.y=this.heading;
+        this.rig.applyPose(this.pose);
+        this.rig.setFlash(0);
+      } else super.applyVisuals(dt);
+      groundVisual(this,this.stateT);
+    }
+
+    applyVisuals(dt) {
+      if (this.state==='intro') return this.poseSortie(dt);
+      super.applyVisuals(dt);
+      if (this.sortieLift) {
+        if (this.state!=='move' || Math.hypot(this.vel.x,this.vel.z)>.04) {
+          this.sortieLift*=Math.exp(-9*dt);
+          if (Math.abs(this.sortieLift)<.001) this.sortieLift=0;
+        }
+        this.rig.root.position.y+=this.sortieLift;
+        this.rig.root.updateMatrixWorld(true);
+      }
+    }
+
+    update(dt,act,input) {
+      if (this.state!=='intro') return super.update(dt,act,input);
+      const prev=this.stateT;
+      this.stateT=Math.min(SORTIE_DURATION,prev+dt);
+      // Audio.play already broadcasts host events. Guest snapshots only pose
+      // their puppet, so the ignition and weight shift each sound once.
+      const before=sortiePoseTime(prev), after=sortiePoseTime(this.stateT);
+      if (before<ignition && after>=ignition) this.game.audio.play('eye',{at:this.pos,vol:.38,pitch:.92});
+      if (before<loadStep && after>=loadStep) this.game.audio.play('step',{at:this.pos,vol:.54,pitch:.76});
+      this.poseSortie(dt);
+      if (this.stateT<SORTIE_DURATION) return;
+      if (tank) {
+        this.state='move';this.stateT=0;this.invuln=0;
+      } else {
+        this.setState('move');
+        this.blendDur=.16;
+      }
+      this.game.onHeroLanded(this);
+    }
+
+    takeHit(...args) {
+      if (this.state==='intro') return false;
+      return super.takeHit(...args);
+    }
+
+    netState() {
+      const net=super.netState();
+      const deck=this.sortieBerth?.group;
+      if (deck?.visible) net.bay=[deck.position.x,deck.position.z,deck.rotation.y];
+      if (this.state==='intro') net.rise=this.stateT;
+      else if (this.sortieLift) net.standLift=this.sortieLift;
+      return net;
+    }
+
+    applyNet(s,dt) {
+      const wasRising=this.state==='intro';
+      if (s.bay) {
+        if (!this.sortieBerth) installSortieYard(this.game);
+        const bay=ensureBerth(this,...s.bay);
+        if (s.st==='intro') this.pos.set(s.x,0,s.z);
+        else if (wasRising || this.bayPhase!==1) {bay.update(1);this.bayPhase=1;}
+      }
+      super.applyNet(s,dt);
+      if (s.st==='intro') {
+        // The core has already interpolated and applied the authoritative pose.
+        // Recompute the same support from that pose rather than re-simulating.
+        this.stateT=Math.min(SORTIE_DURATION,s.rise ?? 0);
+        this.bayPhase=0;
+        if (!this.sortieBerth) {
+          installSortieYard(this.game);
+          ensureBerth(this,s.x,s.z,s.h);
+        }
+        groundVisual(this,this.stateT);
+      } else {
+        if (wasRising) {
+          releaseSortie(this);
+          this.game.camera.sortie?.(this,1);
+        }
+        if (s.standLift) {
+          this.rig.root.position.y+=s.standLift;
+          this.rig.root.updateMatrixWorld(true);
+        }
+      }
+    }
+
+    reset() {
+      releaseSortie(this);
+      if (this.sortieBerth) this.sortieBerth.group.visible=false;
+      return super.reset?.();
+    }
+
+    attach(on) {
+      if (!on) {releaseSortie(this); removeBerth(this);}
+      return super.attach(on);
+    }
+  }
+  if (!tank) return GroundSortie;
+  // Tank is a separate native class. Both its initial deploy and 60%-health
+  // redeploy use spawn(), while all seven Heroes already call startIntro().
+  return class GroundTank extends GroundSortie {
+    spawn(x,z) {
+      super.spawn(x,z);
+      this.startIntro(x,z);
+    }
+  };
+}

@@ -10,8 +10,10 @@ import { Zaku, ZAKU, Gouf, GOUF, ZGok, ZGOK } from './zeon-hero.js';
 import { PROFILE as zakuGuide } from './zaku-moves.js';
 import { PROFILE as goufGuide } from './gouf-moves.js';
 import { PROFILE as zgokGuide } from './zgok-moves.js';
+import { withGundamPower } from './sortie-balance.js';
+import { withGroundSortie } from './sortie.js';
 
-export const ROSTER = [
+const suits = [
   {
     id: 'gundam', cls: Gundam, cfg: GUNDAM, pilot: 'amuro',
     unit: 'RX-78-2 GUNDAM', unitShort: 'GUNDAM', unitJp: 'ガンダム', pilotName: 'AMURO RAY', pilotJp: 'アムロ・レイ',
@@ -110,7 +112,7 @@ export const ROSTER = [
     unit: 'RGM-79 GM', unitShort: 'GM', unitJp: 'ジム', pilotName: 'GM TEAM LEADER', pilotJp: 'ジム小隊長',
     stats: { MELEE: 600, SHOT: 600, DEFENSE: 115, ARMOR: 9746, MOBILITY: 465, THRUSTER: 820 },
     equipment: ['Beam Saber', 'Beam Spray Gun'],
-    role: "Pride of mass production. The Federation's answer to the Zaku: a pink beam saber, a short-range beam spray gun and a long shield, a step behind the Gundam at everything.",
+    role: '방패로 파고들어 빔 사벨 연격을 잇고, 물러나는 적은 빔 스프레이 건으로 추격하는 연방 양산기.',
     moves: [
       ['J ×6', 'Quick paired saber cuts, ending in a launching swipe', 'reborn'],
       ['K', 'Beam spray gun: mash for five shots, or hold for a hopping three-shot burst', 'reborn'],
@@ -172,5 +174,9 @@ export const ROSTER = [
 
 // The native title, training, room and network puppet paths share this lookup.
 // An unavailable saved or network ID uses the RX-78-2.
+export const ROSTER = suits.map(entry => {
+  const playable = withGundamPower(entry);
+  return {...playable, cls: withGroundSortie(playable.cls)};
+});
 export const SOLO_ROSTER = ROSTER.filter(suit => !suit.coop);
 export const suitInfo = id => ROSTER.find(suit => suit.id === id) ?? SOLO_ROSTER[0];
