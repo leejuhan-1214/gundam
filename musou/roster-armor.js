@@ -1,5 +1,8 @@
 // Original polygon castings for the RB-79 Ball and RGM-79 GM.
 // Units in the sketches below are design units. Only the completed geometry is scaled into the rig's local space.
+import {drawGmHead, drawGmShield} from './gm-head-shield.js';
+import {drawGmBody} from './gm-body.js';
+import {drawGmArm} from './gm-arms.js';
 import {formShell,geometry} from './roster-surface.js';
 const cache=new WeakMap();
 const dark=0x26303b,iron=0x475462,alloy=0x81909b;
@@ -58,28 +61,6 @@ function stripe(a,color,lo,hi,width,depth=.11){
   const dx=hi[0]-lo[0],dy=hi[1]-lo[1],len=Math.hypot(dx,dy)||1,x=-dy/len*width/2,y=dx/len*width/2;
   a.plate(color,[[lo[0]-x,lo[1]-y,lo[2]],[hi[0]-x,hi[1]-y,hi[2]],[hi[0]+x,hi[1]+y,hi[2]],[lo[0]+x,lo[1]+y,lo[2]]],depth,.025);
 }
-function gmHead(a){
-  const base=0xd0d9d2,edge=0x9caeac,width=1.82,high=4.18;
-  a.cylinder(iron,[0,.10,-.18],.82,.83,.83);
-  // Under the swept brow the optical band wraps continuously around both temples.
-  a.hull(dark,[[.44,width*.68,1.02],[.78,width*.88,1.38],[high*.64,width*.99,1.52],[high*.79,width*.85,1.38]],.82);
-  const dome=[[0,1,.98],[.14,1.015,1.01],[.37,.96,.96],[.60,.80,.83],[.79,.62,.68],[.93,.38,.46],[1,.06,.09]];
-  a.skin(base,dome,36,([t,w,d],u)=>{
-    const q=u*tau,s=Math.sin(q),c=Math.cos(q),rear=Math.max(-c,0),front=Math.max(c,0);
-    return [width*w*s,high*(.61+.39*t)-(1-t)*(.98*rear+.14*front**10),-.16+1.69*d*c+.18*front**6*(1-t)];
-  },true);
-  for(const s of [-1,1]){
-    a.cylinder(edge,[s*width*.94,high*.48,-.32],.70,.70,.35,side);a.cylinder(base,[s*width*1.04,high*.48,-.32],.54,.55,.10,side);
-    a.plate(base,[[s*width*.61,.60,1.13],[s*width*.91,.32,.78],[s*width*1.01,high*.49,.64],[s*width*.89,high*.57,1.08],[s*width*.69,high*.36,1.39]],.42,.03);
-  }
-  a.skin(dark,[[0,.06],[1,.16]],20,([t,d],u)=>{const v=(u-.5)*2;return [v*width*.9,high*(.40+.23*t)+.13*v*v,1.74-.64*v*v+d];});
-  a.skin(0x60bf9b,[[0,.04],[.35,.10],[.80,.10],[1,.04]],20,([t,d],u)=>{const v=(u-.5)*2;return [v*width*.83,high*(.425+.17*t)+.13*v*v,1.85-.55*v*v+d];},false,false,true);
-  a.plate(edge,[[-.92,.46,1.56],[.92,.46,1.56],[1.04,high*.37,1.68],[-1.04,high*.37,1.68]],.34);
-  for(const x of [-.52,-.18,.18,.52])stripe(a,dark,[x,.63,1.64],[x*.94,high*.34,1.73],.105,.04);
-  a.hull(edge,[[high*.72,.42,1.22,-.30],[high*.96,.37,1.11,-.28],[high+.26,.29,.74,-.19],[high+.34,.16,.40,-.20]],.40,20);
-  a.plate(0xba4545,[[-.31,high*.72,1.67],[.31,high*.72,1.67],[.29,high*.87,1.50],[-.29,high*.87,1.50]],.14);
-}
-
 function ballPod(a,part){
   const white=0xcfd6d8,grey=0xa1adb4,orange=0xc54f29,gun=0x48515c;
   if(part==='torso'){
@@ -127,22 +108,6 @@ function ballPod(a,part){
   }
 }
 
-function gmShield(a){
-  const rows=[[-12.14,1.22],[-11.25,2.20],[-7.7,2.61],[2.75,2.65],[4.28,2.11],[5.05,1.47]];
-  const rim=0xd4dde0,paint=0x9e3335;
-  const top=(t)=>t<.08||t>.95?.94:1;
-  function shell(color,inset,offset){a.skin(color,rows,16,([y,w],u)=>{let z=2*u-1,h=(y+15)/21;
-    return [offset+(1-z*z)*.55*top(h),y*(1-inset*.055)-inset*.26,z*w*(1-inset*.055)];
-  },false,true);}
-  a.skin(iron,rows,12,([y,w],u)=>[.04,y,(2*u-1)*w],false,false);
-  for(const s of [-1,1])a.skin(rim,rows,1,([y,w],u)=>[.04+u*.72,y,s*w],false,s<0);
-  for(const [y,w,sgn]of [[...rows[0],1],[...rows.at(-1),-1]])a.skin(rim,[[0],[1]],12,([r],u)=>[.04+r*(.70+.51*(1-(2*u-1)**2)),y,(2*u-1)*w],false,sgn>0);
-  shell(rim,0,.73);shell(paint,1,.80);
-  const crest=0xe6b941;
-  a.box(crest,[1.49,-2.10,0],[.10,7.25,.30]);a.box(crest,[1.49,-.19,0],[.10,.37,2.65]);
-  a.box(dark,[1.48,3.09,0],[.13,.68,2.20]);a.box(iron,[1.51,3.09,0],[.14,.34,1.72]);
-}
-
 export function buildRosterGeometry(T,def,id) {
   if (id !== 'gm' && id !== 'ball') return null;
   const previous = cache.get(def);
@@ -150,14 +115,14 @@ export function buildRosterGeometry(T,def,id) {
   const resolution = def.R || 1;
   const parts = {};
   for (const [part, node] of Object.entries(def.parts)) {
-    if (id === 'gm' && part !== 'head' && part !== 'handL') {
+    const armor = casting(T, def.scale * resolution);
+    if (id === 'ball') ballPod(armor, part);
+    else if (part === 'head') drawGmHead(armor, def);
+    else if (part === 'handL') drawGmShield(armor, def);
+    else if (!drawGmBody(armor, part, def) && !drawGmArm(armor, part, def)) {
       parts[part] = formShell(T, node.model, def.scale, resolution);
       continue;
     }
-    const armor = casting(T, def.scale * resolution);
-    if (id === 'ball') ballPod(armor, part);
-    else if (part === 'head') gmHead(armor);
-    else gmShield(armor);
     parts[part] = armor.end();
   }
   cache.set(def, parts);

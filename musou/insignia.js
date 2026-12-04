@@ -7,7 +7,7 @@ export function unitSprite(id) {
   const design = aliases[id] ?? id;
   if (!portraits.includes(design)) return '';
   const image = new URL('./cards/' + design + '.webp', import.meta.url);
-  image.searchParams.set('v', cardVersion);
+  image.searchParams.set('v', design === 'gm' ? 'a37051d04f5a' : cardVersion);
   return image.href;
 }
 
