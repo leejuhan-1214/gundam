@@ -64,6 +64,9 @@ const units = [
   ['RX-77-2 GUNCANNON','GUNCANNON','ガンキャノン','건캐논','KAI SHIDEN','カイ・シデン','카이 시덴'],
   ['RB-79 BALL','BALL','ボール','볼','BALL LEADER','ボール隊長','볼 소대장'],
   ['RGM-79 GM','GM','ジム','짐','GM TEAM LEADER','ジム小隊長','짐 소대장'],
+  ['MS-06F ZAKU II','ZAKU II','ザクII','자쿠 II','GM TEAM LEADER','ジム小隊長','짐 소대장'],
+  ['MS-07B GOUF','GOUF','グフ','구프','GM TEAM LEADER','ジム小隊長','짐 소대장'],
+  ["MSM-07 Z'GOK","Z'GOK",'ズゴック','즈고크','GM TEAM LEADER','ジム小隊長','짐 소대장'],
   ['RX-75 GUNTANK','GUNTANK','ガンタンク','건탱크','HAYATO KOBAYASHI','ハヤト・コバヤシ','하야토 코바야시']
 ];
 const names = new Map();
@@ -176,7 +179,7 @@ export function installKorean(app) {
   const enter=help.querySelector('b');
   help.replaceChildren(enter,' 또는 클릭으로 시작 · 게임패드 지원');
   app.querySelector('#a2hs').innerHTML='아이폰에서는 <b>공유</b> → <b>홈 화면에 추가</b>를 선택한 뒤 홈 화면에서 실행하면 전체 화면으로 플레이할 수 있습니다.';
-  app.querySelector('.combo-guide').innerHTML='출격 기체는 <b>RX-78-2 건담</b>, <b>건캐논</b>, <b>볼</b>, <b>짐</b> 중에서 고르세요. 협동 방에 참가하면 후방 지원기 <b>건탱크</b>도 조종할 수 있습니다. <b>K</b>를 단독으로 누르거나 <b>J</b>를 1~5회 누른 뒤 <b>K</b>를 누르면 차지 공격이 달라집니다. 부스트 중 <b>J</b> 또는 <b>K</b>를 누르면 대시 공격이 나갑니다.';
+  app.querySelector('.combo-guide').innerHTML='출격 기체는 <b>건담·건캐논·볼·짐·자쿠 II·구프·즈고크</b> 중에서 고르세요. 협동 방에 참가하면 <b>건탱크</b>도 조종할 수 있습니다. <b>J</b>를 연속으로 누르면 격투를 이어갑니다. 몇 번째 타격 뒤에 <b>K</b>를 누르느냐에 따라 차지 공격이 달라집니다. 기체별 기술은 일시 정지 메뉴의 콤보 안내에서 확인하세요.';
   const credits=app.querySelector('#title .credit');
   const links=[...credits.querySelectorAll('a')];
   credits.replaceChildren('팬이 제작한 헌정 게임입니다. 소츠, 선라이즈, 반다이 남코와 제휴 관계가 없습니다. 영감을 준 작품 ',links[0],' · ',links[1],' · ',links[2]);

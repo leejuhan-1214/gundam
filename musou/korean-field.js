@@ -327,6 +327,8 @@ export const koreanFieldText = Object.freeze({
   "GENE": "진",
   "ジーン": "진",
   "ZAKU II": "자쿠 II",
+  "GOUF": "구프",
+  "Z'GOK": "즈고크",
   "ZAKU II S": "자쿠 II S형",
   "DENIM · ZAKU II": "데님 · 자쿠 II",
   "GENE · ZAKU II": "진 · 자쿠 II",

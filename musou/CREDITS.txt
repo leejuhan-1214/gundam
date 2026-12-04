@@ -1,7 +1,7 @@
 건담무쌍 사이드 7
 
 원본 게임 · 조너선 탄 (Jonathan Tan)
-전장, 전투, 음악, 효과음, 애니메이션과 협동 플레이
+전장, 전투, 음악, 효과음, 원작 기체 애니메이션과 협동 플레이
 https://jonathanjtan.github.io/dwg/
 https://github.com/jonathanjtan/dwg#credits
 
@@ -30,4 +30,5 @@ https://sketchfab.com/3d-models/gundam-dom-e8a7b9e09b9e4b61afa6affd4e0263a6
 https://creativecommons.org/licenses/by/4.0/
 
 기체 선택 화면의 그림은 게임에서 사용하는 3D 모델로 렌더링했습니다.
+플레이어용 자쿠 II·구프·즈고크의 공격 모션과 기술 연계는 이 게임을 위해 새로 제작했습니다.
 기동전사 건담의 등장인물과 원작 디자인의 권리는 소츠와 선라이즈에 있습니다.

@@ -1,6 +1,7 @@
 // These encounters are additions to the Side 7 game's crossover mission.
 import {Stage as SideSeven, officerCfg as originalOfficer, setTimeoutGame} from 'dwg-original/src/game/stage.js?native';
-import {commanderDef,CMD_COLORS} from 'dwg-original/src/models/zaku.js';
+import {assaultDef,CMD_COLORS} from './definitions.js';
+import {suitInfo} from './roster.js';
 import {LZ_SITES} from 'dwg-original/src/game/bases.js';
 import {ARENA} from 'dwg-original/src/world/world.js';
 export * from 'dwg-original/src/game/stage.js?native';
@@ -22,8 +23,11 @@ const paint = {
   dom:{DG:0x42394c,LG:0x8269a3},rickdom:{DG:0x343040,LG:0x786397}
 };
 const fieldLeaders = {ALPHA:'zgok', BRAVO:'dom'};
-const definitions = new Map();
-let skeleton;
+const playerCalls = {
+  zaku: {name:'자쿠 II', launch:'자쿠 II, 출격합니다. 머신건으로 광장 진입로를 열겠습니다.'},
+  gouf: {name:'구프', launch:'구프, 출격합니다. 히트 로드로 선두를 묶겠습니다.'},
+  zgok: {name:'즈고크', launch:'즈고크, 출격합니다. 접근하는 기체는 클로로 맡겠습니다.'}
+};
 
 export function localizedOfficer(cfg){
   const label=originalNames[cfg.name];return label?{...cfg,...label}:cfg;
@@ -31,16 +35,29 @@ export function localizedOfficer(cfg){
 
 export function officerCfg(name){
   if(!Object.hasOwn(enemies,name))return localizedOfficer(originalOfficer(name));
-  if(!definitions.has(name)){
-    skeleton??=commanderDef();
-    const parts=Object.fromEntries(Object.entries(skeleton.parts).map(([joint,part])=>[joint,{...part,pivot:part.pivot.slice()}]));
-    definitions.set(name,{...skeleton,parts,armorId:name,_geoms:undefined,_order:undefined});
-  }
   const kind=name==='zgok'||name==='dom'?'captain':'officer';
-  return {...enemies[name],name,unit:name,kind,colors:{...CMD_COLORS,...paint[name]},def:definitions.get(name)};
+  return {...enemies[name],name,unit:name,kind,colors:{...CMD_COLORS,...paint[name]},def:assaultDef(name)};
 }
 
 export class Stage extends SideSeven {
+  get lines(){
+    const call = playerCalls[this.game.hero.suit.id];
+    if (!call) return super.lines;
+    return {...super.lines,
+      order:'짐 소대, 광장에 적이 들어왔다. 노획한 기체의 아군 식별 신호를 켜고 출격해!',
+      launch:call.launch,
+      char:'아군 기종에서 연방의 식별 신호라… 조종 솜씨를 보겠다.',
+      meet:'붉은 기체 포착. 내가 샤아를 맡겠다!'
+    };
+  }
+
+  wingmanSay(unit){
+    const call = playerCalls[unit.suit.id];
+    if (!call) return super.wingmanSay(unit);
+    const pilot = suitInfo(unit.suit.id);
+    this.game.hud.say(pilot.pilot, pilot.pilotName, call.name + ' 합류했습니다. 측면을 엄호하겠습니다.', 3.2);
+  }
+
   reset(){
     super.reset();
     this.gouf=null;

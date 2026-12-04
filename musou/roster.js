@@ -1,11 +1,15 @@
 // Side 7 roster data from jonathanjtan/dwg at bd050412ab1c276a142debcecf94aa99f0251bfe.
-// Keep the published stat, equipment and move-guide records for the active suits;
-// each pilot still uses its original gameplay class and attack definitions.
+// The Federation suits use the published move lists. Playable Zeon suits share
+// their field models and supply their own moves and Korean command guides.
 import { Gundam, GUNDAM } from 'dwg-original/src/game/gundam.js';
 import { Guncannon, GUNCANNON } from 'dwg-original/src/game/guncannon.js';
 import { Ball, BALL } from 'dwg-original/src/game/ball.js';
 import { GM, GM_SUIT } from 'dwg-original/src/game/gm.js';
 import { Tank } from 'dwg-original/src/game/tank.js';
+import { Zaku, ZAKU, Gouf, GOUF, ZGok, ZGOK } from './zeon-hero.js';
+import { PROFILE as zakuGuide } from './zaku-moves.js';
+import { PROFILE as goufGuide } from './gouf-moves.js';
+import { PROFILE as zgokGuide } from './zgok-moves.js';
 
 export const ROSTER = [
   {
@@ -130,6 +134,24 @@ export const ROSTER = [
       ['S', 'Rising strike, spray fire, swirl · hold: spray sweep', 'SP', ['reborn', 'new']],
       ['U S', 'Shield ram along the ground', 'SPA', 'reborn'],
     ],
+  },
+  {
+    id: 'zaku', cls: Zaku, cfg: ZAKU, pilot: 'gm',
+    unit: 'MS-06F ZAKU II', unitShort: 'ZAKU II', unitJp: 'ザクII', pilotName: 'GM TEAM LEADER', pilotJp: 'ジム小隊長',
+    stats: { MELEE: 560, SHOT: 570, DEFENSE: 410, ARMOR: 8800, MOBILITY: 465, THRUSTER: 790 },
+    ...zakuGuide,
+  },
+  {
+    id: 'gouf', cls: Gouf, cfg: GOUF, pilot: 'gm',
+    unit: 'MS-07B GOUF', unitShort: 'GOUF', unitJp: 'グフ', pilotName: 'GM TEAM LEADER', pilotJp: 'ジム小隊長',
+    stats: { MELEE: 730, SHOT: 440, DEFENSE: 475, ARMOR: 9500, MOBILITY: 680, THRUSTER: 850 },
+    ...goufGuide,
+  },
+  {
+    id: 'zgok', cls: ZGok, cfg: ZGOK, pilot: 'gm',
+    unit: "MSM-07 Z'GOK", unitShort: "Z'GOK", unitJp: 'ズゴック', pilotName: 'GM TEAM LEADER', pilotJp: 'ジム小隊長',
+    stats: { MELEE: 710, SHOT: 650, DEFENSE: 510, ARMOR: 9800, MOBILITY: 410, THRUSTER: 750 },
+    ...zgokGuide,
   },
   {
     id: 'guntank', cls: Tank, pilot: 'hayato', coop: true,

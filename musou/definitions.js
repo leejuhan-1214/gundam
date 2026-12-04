@@ -38,5 +38,20 @@ export const charDef = armor(redSuit, 'char');
 export const commanderDef = armor(officerSuit, 'commander');
 export const captainDef = armor(leaderSuit, 'captain');
 
+const assaultFrames = new Map();
+let officerFrame;
+
+// The restored assault suits replace the commander's pivots when their armor
+// is first fitted. Each design owns its pivots; each actor owns its pose.
+export function assaultDef(id) {
+  if (!assaultFrames.has(id)) {
+    officerFrame ??= commanderDef();
+    const parts = Object.fromEntries(Object.entries(officerFrame.parts).map(([name, part]) =>
+      [name, {...part, pivot: part.pivot.slice()}]));
+    assaultFrames.set(id, {...officerFrame, parts, armorId: id, _geoms: undefined, _order: undefined});
+  }
+  return assaultFrames.get(id);
+}
+
 export const gundamWeapons = equipment(gundamGear, 'gundam');
 export const guncannonWeapons = equipment(guncannonGear, 'guncannon');
