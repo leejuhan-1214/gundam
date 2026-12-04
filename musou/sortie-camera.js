@@ -32,17 +32,27 @@ function landmarks(actor) {
     bodyBox.getCenter(visor);
     visor.z=bodyBox.max.z;
   }
-  const contact=n.footL||n.shinL||(pod?n.palmL||n.handL:n.hips)||n.torso;
+  const boot=actor.sortieGround?.heel?.parent;
+  const contact=boot||(pod?n.palmL||n.handL:n.hips)||n.torso;
   const footBox=bounds(parts[contact.name]?.solid);
   const sole=new Vector3();
   if (footBox) {
     footBox.getCenter(sole);
-    sole.y=lerp(footBox.min.y,footBox.max.y,contact===n.shinL?.15:.27);
+    sole.y=lerp(footBox.min.y,footBox.max.y,contact===n.shinR?.15:.27);
     sole.z=lerp(footBox.min.z,footBox.max.z,.72);
     if (tank) sole.x=lerp(footBox.min.x,footBox.max.x,.8);
   }
+  if (boot) {
+    // An asymmetrical greave's bounding box can aim past the shoe. Frame
+    // the instep above the same sole samples that support the rising actor.
+    const {heel,sole:indices}=actor.sortieGround, a=heel.geometry.attributes.position;
+    let x=0,z=0;
+    for (const i of indices) { x+=a.getX(i); z+=a.getZ(i); }
+    sole.x=x/indices.length;
+    sole.z=z/indices.length;
+  }
   const result={face:pod?n.torso:head,visor,hand:n.hand||n.fArmR||n.torso,
-    foot:contact,sole,upper:n.head||n.torso,torso:n.torso};
+    foot:contact,sole,contactSide:boot?-1:1,upper:n.head||n.torso,torso:n.torso};
   references.set(rig,result);
   return result;
 }
@@ -125,7 +135,7 @@ export class CameraRig extends FollowCamera {
       const u=smoothstep(p,.386,.555);
       marks.foot.localToWorld(focus.copy(marks.sole));
       focus.y+=.50*unit;
-      eye.copy(focus).add(worldOffset(offset,lerp(8.8,7.3,u),0,lerp(4.7,6.15,u)));
+      eye.copy(focus).add(worldOffset(offset,marks.contactSide*lerp(8.8,7.3,u),0,lerp(4.7,6.15,u)));
       eye.y=floor+lerp(2.25,2.55,u)*unit;
     } else {
       take.shot='rise';fov=45;

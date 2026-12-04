@@ -7,6 +7,9 @@ import {createSortieBerth} from './sortie-berth.js';
 import {installSortieYard} from './sortie-yard.js';
 
 const scratch = new T.Vector3();
+const kneeRotation = new T.Quaternion(), parentRotation = new T.Quaternion();
+const upright = new T.Quaternion(), forward = new T.Vector3(), up = new T.Vector3(0,1,0);
+const hipAxis = new T.Vector3(), upperLeg = new T.Vector3();
 const supportCache = new WeakMap();
 const smooth = (a,b,t) => {
   const n=Math.max(0,Math.min(1,(t-a)/(b-a)));
@@ -94,7 +97,7 @@ function describeGround(actor) {
     stance=Float32Array.from(stance);
     stance[RY]=.32;
   }
-  const s={parts,optics,stance,heel,heelPoint:new T.Vector3(),heelAtRest:new T.Vector3()};
+  const s={parts,optics,stance,heel,heelPoint:new T.Vector3(),heelAtRest:new T.Vector3(),sole:[]};
   if (heel) {
     const g=heel.geometry, {min,max}=g.boundingBox, a=g.attributes.position;
     // Midpoint across the back half of the actual sole. Some restored models
@@ -102,7 +105,9 @@ function describeGround(actor) {
     let left=Infinity,right=-Infinity,back=Infinity,front=-Infinity;
     for (let i=0;i<a.count;i++) {
       const x=a.getX(i),y=a.getY(i),z=a.getZ(i);
-      if (y>min.y+Math.max(.025,(max.y-min.y)*.07) || z>(min.z+max.z)*.5) continue;
+      if (y>min.y+Math.max(.025,(max.y-min.y)*.07)) continue;
+      s.sole.push(i);
+      if (z>(min.z+max.z)*.5) continue;
       left=Math.min(x,left);right=Math.max(x,right);back=Math.min(z,back);front=Math.max(z,front);
     }
     s.heelPoint.set(Number.isFinite(left) ? (left+right)/2 : (min.x+max.x)/2,min.y,
@@ -111,8 +116,60 @@ function describeGround(actor) {
     heel.localToWorld(s.heelAtRest.copy(s.heelPoint));
     rig.root.worldToLocal(s.heelAtRest);
     rig.applyPose(actor.pose);
+    s.loadLeg=parts.filter(m=>['thighR','shinR','footR'].includes(m.parent.name));
+    s.otherSupports=parts.filter(m=>!s.loadLeg.includes(m));
   }
   return s;
+}
+
+// Extend the load-bearing leg until its real sole reaches the same plane as
+// the back, bracing arm or trailing leg. Turning the upper leg about the hip
+// and keeping the shin's world orientation translates the whole shoe by the
+// change in knee height, without stretching a bone or sliding the heel.
+function plantBoot(actor,s,t) {
+  const weight=smooth(.12,.58,t)*(1-smooth(3.82,4.56,t));
+  if (!weight) return floorHeight(s.parts);
+  const {thighR:hip,shinR:knee}=actor.rig.nodes;
+  knee.getWorldQuaternion(kneeRotation);
+  forward.set(0,0,1).applyQuaternion(kneeRotation);
+  upright.setFromAxisAngle(up,Math.atan2(forward.x,forward.z));
+  const flat=smooth(.80,1.75,t)*weight;
+  kneeRotation.slerp(upright,flat);
+  const rest=hip.rotation.x, minBend=Math.min(0,knee.rotation.x);
+  const sole=s.heel.geometry.attributes.position;
+  function soleAt(extension) {
+    hip.rotation.x=rest+extension;
+    hip.getWorldQuaternion(parentRotation);
+    knee.quaternion.copy(parentRotation.invert()).multiply(kneeRotation);
+    if (knee.rotation.x<minBend) knee.rotation.x=minBend;
+    knee.updateWorldMatrix(false,true);
+    const e=s.heel.matrixWorld.elements;
+    let y=Infinity;
+    for (const i of s.sole) y=Math.min(y,e[13]+sole.getX(i)*e[1]+sole.getY(i)*e[5]+sole.getZ(i)*e[9]);
+    return y;
+  }
+
+  const bottom=soleAt(0), support=floorHeight(s.otherSupports);
+  if (bottom>support+.0001) {
+    // Only search the descending arc of the knee about the hip. At full
+    // reach the other leg can take the load while this knee stays straight.
+    hipAxis.setFromMatrixColumn(hip.parent.matrixWorld,0).normalize();
+    upperLeg.setFromMatrixPosition(knee.matrixWorld).sub(scratch.setFromMatrixPosition(hip.matrixWorld));
+    const c=upperLeg.y-hipAxis.y*hipAxis.dot(upperLeg);
+    const sin=hipAxis.z*upperLeg.x-hipAxis.x*upperLeg.z;
+    let lo=0,hi=sin<0 ? Math.min(Math.PI/3,Math.atan2(-sin,-c)) : 0;
+    const target=bottom+(support-bottom)*weight;
+    if (soleAt(hi)<target) {
+      for (let i=0;i<13;i++) {
+        const mid=(lo+hi)/2;
+        if (soleAt(mid)>target) lo=mid;
+        else hi=mid;
+      }
+    }
+    soleAt(hi);
+  }
+  hip.updateWorldMatrix(false,true);
+  return Math.min(support,floorHeight(s.loadLeg));
 }
 
 // Use a bounding-box test to reject raised limbs, then the indexed source
@@ -146,8 +203,9 @@ function groundVisual(actor,seconds) {
   rig.root.position.copy(pos);
   rig.root.rotation.y=actor.heading;
   rig.root.updateMatrixWorld(true);
+  const floor=s.heel ? plantBoot(actor,s,t) : floorHeight(s.parts);
   if (s.heel) {
-    const pin=smooth(.7,2,t);
+    const pin=smooth(.35,1.0,t);
     const at=s.heel.localToWorld(scratch.copy(s.heelPoint));
     const x=at.x,z=at.z;
     rig.root.localToWorld(at.copy(s.heelAtRest));
@@ -157,7 +215,7 @@ function groundVisual(actor,seconds) {
   // The pod clears the floor on its verniers. Walkers and treads carry their
   // planted standing offset through the moment the player regains control.
   const lift=actor.suit.id==='ball' ? smooth(1.8,4.3,t) : 0;
-  rig.root.position.y+=(deck+pos.y-floorHeight(s.parts))*(1-lift);
+  rig.root.position.y+=(deck+pos.y-floor)*(1-lift);
   actor.sortieLift=rig.root.position.y-pos.y;
   rig.root.updateMatrixWorld(true);
   for (const eye of s.optics) eye.visible=t>=ignition;
