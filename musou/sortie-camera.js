@@ -152,7 +152,19 @@ export class CameraRig extends FollowCamera {
       const to=this.endOrbit.setFromVector3(this.ray.subVectors(cam.position,focus));
       cam.getWorldDirection(this.chaseLook).multiplyScalar(to.radius).add(cam.position);
       const angle=to.theta-from.theta;
-      from.theta+=Math.atan2(Math.sin(angle),Math.cos(angle))*w;
+      let turn=Math.atan2(Math.sin(angle),Math.cos(angle));
+      if (take.orbitSide===undefined) {
+        // A wing berth can put a gantry in the usual return arc. Choose
+        // the open side once to retain continuous motion throughout the shot.
+        const other=turn-Math.sign(turn)*Math.PI*2;
+        take.orbitSide=Math.sign(turn);
+        if (Math.abs(turn)>Math.PI*.6) {
+          const blocked=this.orbitObstructions(focus,from,to,turn);
+          if (blocked && this.orbitObstructions(focus,from,to,other)<blocked) take.orbitSide=-take.orbitSide;
+        }
+      }
+      if (take.orbitSide*turn<0) turn+=take.orbitSide*Math.PI*2;
+      from.theta+=turn*w;
       from.phi=lerp(from.phi,to.phi,w);
       from.radius=lerp(from.radius,to.radius,w);
       eye.copy(this.ray.setFromSpherical(from)).add(focus);
@@ -168,14 +180,26 @@ export class CameraRig extends FollowCamera {
     }
   }
 
+  orbitObstructions(focus,from,to,turn) {
+    let blocked=0;
+    for(let i=1;i<24;i++) {
+      const t=i/24, theta=from.theta+turn*t;
+      const phi=lerp(from.phi,to.phi,t),radius=lerp(from.radius,to.radius,t);
+      const span=Math.sin(phi)*radius;
+      if(this.world.solidAt(focus.x+Math.sin(theta)*span,
+        focus.y+Math.cos(phi)*radius-.1,focus.z+Math.cos(theta)*span,.55)) blocked++;
+    }
+    return blocked;
+  }
+
   keepClear(focus,eye) {
     const axis=this.ray.subVectors(eye,focus),dist=axis.length();
     if (dist<.001) return;
     axis.divideScalar(dist);
-    const steps=16;
+    const steps=Math.ceil(dist/.20);
     for (let i=1;i<=steps;i++) {
       const d=dist*i/steps;
-      if (this.world.solidAt(focus.x+axis.x*d,focus.y+axis.y*d-.03,focus.z+axis.z*d,.11)) {
+      if (this.world.solidAt(focus.x+axis.x*d,focus.y+axis.y*d-.10,focus.z+axis.z*d,.32)) {
         eye.copy(focus).addScaledVector(axis,Math.max(.28,d-dist/steps));
         break;
       }
