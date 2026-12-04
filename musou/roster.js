@@ -1,8 +1,7 @@
 // Side 7 roster data from jonathanjtan/dwg at bd050412ab1c276a142debcecf94aa99f0251bfe.
 // The Federation suits use the published move lists. Playable Zeon suits share
 // their field models and supply their own moves and Korean command guides.
-import { GUNDAM } from 'dwg-original/src/game/gundam.js';
-import { WalkingGundam } from './rx-walk.js';
+import { Gundam, GUNDAM } from 'dwg-original/src/game/gundam.js';
 import { Guncannon, GUNCANNON } from 'dwg-original/src/game/guncannon.js';
 import { Ball, BALL } from 'dwg-original/src/game/ball.js';
 import { GM, GM_SUIT } from 'dwg-original/src/game/gm.js';
@@ -16,7 +15,7 @@ import { withGroundSortie } from './sortie.js';
 
 const suits = [
   {
-    id: 'gundam', cls: WalkingGundam, cfg: GUNDAM, pilot: 'amuro',
+    id: 'gundam', cls: Gundam, cfg: GUNDAM, pilot: 'amuro',
     unit: 'RX-78-2 GUNDAM', unitShort: 'GUNDAM', unitJp: 'ガンダム', pilotName: 'AMURO RAY', pilotJp: 'アムロ・レイ',
     stats: { MELEE: 600, SHOT: 600, DEFENSE: 485, ARMOR: 10000, MOBILITY: 800, THRUSTER: 1000 },
     equipment: ['Beam Saber ×2', 'Beam Rifle', 'Beam Javelin', 'Hyper Bazooka', 'Shield', 'Gundam Hammer'],

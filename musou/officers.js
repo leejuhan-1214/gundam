@@ -2,7 +2,8 @@
 // Extra models use its ordinary net snapshots, including their limb poses and switched weapon nodes.
 import * as T from 'three';
 import {Commander as Officer,Commanders as Officers} from 'dwg-original/src/game/commander.js?native';
-import {poseFrom,lerpPose,P} from 'dwg-original/src/core/rig.js';
+import {poseFrom,lerpPose,P,RY} from 'dwg-original/src/core/rig.js';
+import {poseBoots} from './footing.js';
 import {localizedOfficer} from './mission.js';
 export * from 'dwg-original/src/game/commander.js?native';
 
@@ -72,10 +73,17 @@ class AssaultOfficer extends Officer{
   }
 
   walkPose(target,dt,post){
-    super.walkPose(target,dt,post);
-    if(this.name!=='dom'&&this.name!=='rickdom')return;
-    // Hover skirts glide level above the street while the lower legs absorb small changes of direction.
-    for(const node of ['thighR','thighL','shinR','shinL'])target[P[node]*3]*=.23;
+    if(this.name!=='dom'&&this.name!=='rickdom')return super.walkPose(target,dt,post);
+    // The hover drive banks the hull as one unit. The feet stay under the skirts.
+    target.set(steady);
+    const forward=this.vel.x*Math.sin(this.heading)+this.vel.z*Math.cos(this.heading);
+    const side=this.vel.x*Math.cos(this.heading)-this.vel.z*Math.sin(this.heading);
+    target[RY]=.18;
+    target[P.hips*3]=.012*forward;
+    target[P.hips*3+2]=-.014*side;
+    target[P.head*3+2]=.010*side;
+    target[P.thighL*3]=target[P.thighR*3]=-.07;
+    target[P.shinL*3]=target[P.shinR*3]=.13;
   }
 
   muzzleSocket(){
@@ -185,10 +193,20 @@ class AssaultOfficer extends Officer{
 
 export class Commanders extends Officers{
   add(config){
-    if(!Object.hasOwn(tactics,config.name))return super.add(localizedOfficer(config));
-    const c=new AssaultOfficer(this.game,config);
-    c.netId=config.netId??++this.serial;
-    this.list.push(c);
+    let c;
+    if(Object.hasOwn(tactics,config.name)) {
+      c=new AssaultOfficer(this.game,config);
+      c.netId=config.netId??++this.serial;
+      this.list.push(c);
+    } else c=super.add(localizedOfficer(config));
+    if (c.rig.boots.length) {
+      let previous = this.game.time;
+      c.rig.poseGroundFeet = () => {
+        const now = this.game.time;
+        poseBoots(c.rig, c.state === 'idle', Math.max(0, now - previous));
+        previous = now;
+      };
+    }
     return c;
   }
 }

@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {RY} from 'dwg-original/src/core/rig.js';
 import {sampleSortiePose, sortiePoseTime, SORTIE_DURATION} from './sortie-pose.js';
+import {poseBoots} from './footing.js';
 import {createSortieBerth} from './sortie-berth.js';
 import {installSortieYard} from './sortie-yard.js';
 
@@ -18,7 +19,6 @@ const smooth = (a,b,t) => {
 
 const occupied = new WeakMap();
 const ignition = .68;
-const loadStep = 3.03;
 
 // Bounds cover the lowered ramp as well as the head end of the carrier.
 function footprint(x,z,heading) {
@@ -231,6 +231,12 @@ function releaseSortie(actor) {
 export function withGroundSortie(Base) {
   const tank=typeof Base.prototype.spawn==='function' && typeof Base.prototype.startIntro!=='function';
   class GroundSortie extends Base {
+    constructor(...args) {
+      super(...args);
+      if(this.rig.boots.length) this.rig.poseGroundFeet=()=>poseBoots(
+        this.rig,this.state==='move',this.footDt??0,this.footDeck??0,this.state==='intro');
+    }
+
     startIntro(x=0,z=-16) {
       this.state='intro';
       this.stateT=0;
@@ -268,6 +274,8 @@ export function withGroundSortie(Base) {
     }
 
     applyVisuals(dt) {
+      this.footDt=dt;
+      this.footDeck=this.sortieLift;
       if (this.state==='intro') return this.poseSortie(dt);
       super.applyVisuals(dt);
       if (this.sortieLift) {
@@ -282,13 +290,7 @@ export function withGroundSortie(Base) {
 
     update(dt,act,input) {
       if (this.state!=='intro') return super.update(dt,act,input);
-      const prev=this.stateT;
-      this.stateT=Math.min(SORTIE_DURATION,prev+dt);
-      // Audio.play already broadcasts host events. Guest snapshots only pose
-      // their puppet, so the ignition and weight shift each sound once.
-      const before=sortiePoseTime(prev), after=sortiePoseTime(this.stateT);
-      if (before<ignition && after>=ignition) this.game.audio.play('eye',{at:this.pos,vol:.38,pitch:.92});
-      if (before<loadStep && after>=loadStep) this.game.audio.play('step',{at:this.pos,vol:.54,pitch:.76});
+      this.stateT=Math.min(SORTIE_DURATION,this.stateT+dt);
       this.poseSortie(dt);
       if (this.stateT<SORTIE_DURATION) return;
       if (tank) {
@@ -315,6 +317,8 @@ export function withGroundSortie(Base) {
     }
 
     applyNet(s,dt) {
+      this.footDt=dt;
+      this.footDeck=s.standLift;
       const wasRising=this.state==='intro';
       if (s.bay) {
         if (!this.sortieBerth) installSortieYard(this.game);

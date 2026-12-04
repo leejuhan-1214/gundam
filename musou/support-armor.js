@@ -7,7 +7,7 @@ const versions = new WeakMap();
 let download;
 
 async function readMeshes(T) {
-  download ??= fetch(new URL('./support-armor.bin?v=3207ca4d2b', import.meta.url)).then(response => {
+  download ??= fetch(new URL('./support-armor.bin?v=1b475f31e1', import.meta.url)).then(response => {
     if (!response.ok) throw new Error('지원 기체 모델을 불러오지 못했습니다.');
     return response.arrayBuffer();
   }).catch(error => { download = undefined; throw error; });
@@ -63,6 +63,10 @@ export async function loadSupportArmor(T) {
   const suits = await versions.get(T);
   const provider = (def, id) => {
     if (!teams.has(id)) return null;
+    // Ankle centres in the fitted RX-77 shell, measured from the knee pivots.
+    if (id === 'guncannon') for (const side of ['L','R']) {
+      def.parts['foot'+side] = {parent:'shin'+side,pivot:[0,-.92579144/def.scale,0],model:null};
+    }
     const parts = {};
     for (const name of Object.keys(def.parts)) parts[name] = suits[id][name] ?? {solid:null, glow:null};
     return parts;

@@ -1,4 +1,5 @@
 import {RigObject as NativeRig, InstancedRig as NativeCrowd, partGeoms as nativeParts} from 'dwg-original/src/core/rig.js?native';
+import {crowdWalkPoses, levelInstance, soleDepth} from './footing.js';
 import {armorProvider} from './models.js';
 export * from 'dwg-original/src/core/rig.js?native';
 
@@ -38,8 +39,14 @@ export class RigObject extends NativeRig {
   constructor(def, options) {
     partGeoms(def);
     super(def, options);
+    this.boots=[this.nodes.footR,this.nodes.footL].filter(Boolean);
+    this.soleDepth=soleDepth(def);
     applyAtlas(def, this.solidMat);
     armorProvider(def)?.applyPaint?.(this);
+  }
+  applyPose(pose) {
+    super.applyPose(pose);
+    this.poseGroundFeet?.();
   }
 }
 
@@ -48,5 +55,11 @@ export class InstancedRig extends NativeCrowd {
     partGeoms(def);
     super(def, max, scene);
     applyAtlas(def, this.mat);
+    this.soleDepth=soleDepth(def);
+    this.boots=this.parts.filter(p=>(p.name==='footL'||p.name==='footR')&&p.solid);
+  }
+  set(i,x,y,z,yaw,scale,pose,hide,cr,cg,cb,fade) {
+    super.set(i,x,y,z,yaw,scale,pose,hide,cr,cg,cb,fade);
+    if (crowdWalkPoses.delete(pose) && hide!==-1) levelInstance(this,i,y,scale);
   }
 }

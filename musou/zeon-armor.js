@@ -6,7 +6,7 @@ import {preloadZaku,createUnits} from '../units.js';
 // The reference rig has separate weapon visibility channels and starts with straight arms.
 const joints={Hip:'hips',Chest:'torso',Head:'head',MonoEyeScanner:'head',CommanderFin:'head',
   LArm:'uArmL',LForearm:'fArmL',LHand:'fArmL',RArm:'uArmR',RForearm:'fArmR',RHand:'hand',
-  LThigh:'thighL',LShin:'shinL',LFoot:'shinL',RThigh:'thighR',RShin:'shinR',RFoot:'shinR'};
+  LThigh:'thighL',LShin:'shinL',LFoot:'footL',RThigh:'thighR',RShin:'shinR',RFoot:'footR'};
 function makePaint(T,suits){
   const entries=new Map(),tile=1024,pad=2,size=tile*2;
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
@@ -73,7 +73,8 @@ function adapt(T,def,body,tools,variant,coat){
     // Keep boot soles parallel to the ground and remove the source's static spread between knee and ankle.
     const shear=I().set(1,-(ankle.x-knee.x)/(ankle.y-knee.y),0,0,0,1,0,0,0,-(ankle.z-knee.z)/(ankle.y-knee.y),1,0,0,0,0,1);
     frames[shin]=scale(base*.95,sy,base*.96).multiply(shear).multiply(remove(knee));
-    frames[foot]=translate(v(0,(ankle.y-knee.y)*sy,0)).multiply(scale(base*.95,sy,base*.96)).multiply(remove(ankle));
+    def.parts['foot'+side]={parent:'shin'+side,pivot:[0,(ankle.y-knee.y)*sy/def.scale,0],model:null};
+    frames[foot]=scale(base*.95,sy,base*.96).multiply(remove(ankle));
   }
   const bins=Object.fromEntries(Object.keys(def.parts).map(n=>[n,{solid:pile(),glow:pile()}]));
   const p=v(),n=v(),view=new T.Matrix3();
@@ -140,8 +141,13 @@ export async function loadZeonArmor(T){
       /commander|officer|denim|gene|zaku2c/.test(key)?'officer':'zaku';
     if(!cache.has(variant)){
       green.getObjectByName('CommanderFin').visible=variant==='officer'||variant==='captain';
-      cache.set(variant,adapt(T,def,variant==='char'?red:green,green,variant,coat));
+      const geometry=adapt(T,def,variant==='char'?red:green,green,variant,coat);
+      cache.set(variant,{geometry,ankles:['L','R'].map(side=>def.parts['foot'+side].pivot[1]*def.scale)});
     }
-    return cache.get(variant);
+    const {geometry,ankles}=cache.get(variant);
+    for(const [i,side] of ['L','R'].entries()) {
+      def.parts['foot'+side]={parent:'shin'+side,pivot:[0,ankles[i]/def.scale,0],model:null};
+    }
+    return geometry;
   };
 }

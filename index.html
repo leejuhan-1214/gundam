@@ -30,6 +30,11 @@
     #app .sc-jp,#app .bname .jp,#app .tjp,#app .nc-jp,#app .sel-jp { display:none; }
     #app .tc-btn b { letter-spacing:0; }
     #app .sd-moves { column-gap:8px; }
+    #soundtrack { display:none; position:absolute; right:max(12px,env(safe-area-inset-right)); top:max(12px,env(safe-area-inset-top)); z-index:30; max-width:calc(100% - 24px); text-align:right; }
+    #app:has(:is(#title,#pause):not(.hidden)) #soundtrack { display:block; }
+    #soundtrack summary { display:inline-block; padding:6px 10px; border:1px solid #46576a; border-radius:4px; background:#131c29; color:#e4edf7; font:600 13px var(--hangul); cursor:pointer; }
+    #soundtrack iframe,#soundtrack a { display:block; width:min(320px,85vw); margin-top:6px; }
+    #soundtrack a { color:#c9e4fa; }
     .sortie-film #app #hud > :not(#dialogue),
     .sortie-film #app :is(#tc-stick,#tc-pad,#speedlines) { visibility:hidden; }
     @media(max-height:650px) { #app #title .logo{font-size:clamp(36px,8.5vh,55px)} #app #title .mission { margin:12px 0; } }
@@ -41,7 +46,7 @@
     "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
     "dwg-original/": "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/rig.js": "./musou/rig.js?v=654b1fdab2e7",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/rig.js": "./musou/rig.js?v=fe458c10066f",
     "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/voxel.js": "./musou/gear.js?v=08af9f92d2ae",
     "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/gundam.js": "./musou/definitions.js?v=0c6570a9d66d",
     "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/models/guncannon.js": "./musou/definitions.js?v=0c6570a9d66d",
@@ -53,28 +58,27 @@
     "./musou/entry.js": "./musou/entry.js?v=071f549f8a45",
     "./musou/gear.js": "./musou/gear.js?v=08af9f92d2ae",
     "./musou/models.js": "./musou/models.js?v=5ae90af0088c",
-    "./musou/rig.js": "./musou/rig.js?v=654b1fdab2e7",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/game/commander.js": "./musou/officers.js?v=622affe9602f",
+    "./musou/rig.js": "./musou/rig.js?v=fe458c10066f",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/game/commander.js": "./musou/officers.js?v=3f857322bfbf",
     "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/ui/units.js": "./musou/insignia.js?v=1c552b86e144",
     "./musou/insignia.js": "./musou/insignia.js?v=1c552b86e144",
     "./musou/korean-field.js": "./musou/korean-field.js?v=e4936b75f696",
     "./musou/korean.js": "./musou/korean.js?v=a4f0cfa1db27",
-    "./musou/officers.js": "./musou/officers.js?v=622affe9602f",
-    "./musou/roster-armor.js": "./musou/roster-armor.js?v=78dc3653060c",
+    "./musou/officers.js": "./musou/officers.js?v=3f857322bfbf",
+    "./musou/roster-armor.js": "./musou/roster-armor.js?v=4e8266745846",
     "./musou/roster-surface.js": "./musou/roster-surface.js?v=c6d44a4fb87c",
-    "./musou/rx-walk.js": "./musou/rx-walk.js?v=9152edc8e57a",
     "./musou/rx-armor.js": "./musou/rx-armor.js?v=8f4b1c854907",
-    "./musou/support-armor.js": "./musou/support-armor.js?v=73a78059c986",
-    "./musou/zeon-armor.js": "./musou/zeon-armor.js?v=0dba97e7edbe",
+    "./musou/support-armor.js": "./musou/support-armor.js?v=bf273a17d2a4",
+    "./musou/zeon-armor.js": "./musou/zeon-armor.js?v=a6537d3fdd18",
     "./vendor/meshopt_simplifier.mjs": "./vendor/meshopt_simplifier.mjs?v=c3098ee4cb4f",
     "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/game/stage.js": "./musou/mission.js?v=adc4d3352f98",
-    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/game/roster.js": "./musou/roster.js?v=48bab0df19b4",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/game/roster.js": "./musou/roster.js?v=a2fc3eb3e121",
     "./musou/legacy-amphibious.js": "./musou/legacy-amphibious.js?v=3c5ce1c7609d",
     "./musou/legacy-heavy.js": "./musou/legacy-heavy.js?v=66b46350a6c7",
     "./musou/mission.js": "./musou/mission.js?v=adc4d3352f98",
-    "./musou/roster.js": "./musou/roster.js?v=48bab0df19b4",
+    "./musou/roster.js": "./musou/roster.js?v=a2fc3eb3e121",
     "./musou/gm-arms.js": "./musou/gm-arms.js?v=45590a44b37b",
-    "./musou/gm-body.js": "./musou/gm-body.js?v=0ffe9e4a321b",
+    "./musou/gm-body.js": "./musou/gm-body.js?v=5875ed203746",
     "./musou/gm-head-shield.js": "./musou/gm-head-shield.js?v=ec666b458e3d",
     "./musou/gouf-moves.js": "./musou/gouf-moves.js?v=4cbdcbf9b628",
     "./musou/zaku-moves.js": "./musou/zaku-moves.js?v=714da997d73d",
@@ -86,11 +90,20 @@
     "./musou/sortie-camera.js": "./musou/sortie-camera.js?v=ece5118521e2",
     "./musou/sortie-pose.js": "./musou/sortie-pose.js?v=1c797a9f5c05",
     "./musou/sortie-balance.js": "./musou/sortie-balance.js?v=c2c5eecbbad4",
-    "./musou/sortie.js": "./musou/sortie.js?v=1f5cb25fa821",
+    "./musou/sortie.js": "./musou/sortie.js?v=038d3bc4b2cd",
     "./musou/sortie-berth.js": "./musou/sortie-berth.js?v=a80ad34a0f5c",
     "./musou/sortie-yard.js": "./musou/sortie-yard.js?v=e9c5561822b7",
     "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/game/war.js": "./musou/plaza-defense.js?v=d92d34d75b5c",
-    "./musou/plaza-defense.js": "./musou/plaza-defense.js?v=d92d34d75b5c"
+    "./musou/plaza-defense.js": "./musou/plaza-defense.js?v=d92d34d75b5c",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/core/gait.js": "./musou/ground-gait.js?v=d453263d1087",
+    "./musou/ground-gait.js": "./musou/ground-gait.js?v=d453263d1087",
+    "./musou/footing.js": "./musou/footing.js?v=3b3411a472b9",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/audio/audio.js": "./musou/sortie-audio.js?v=730d399c8ffa",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/audio/music.js": "./musou/score-player.js?v=48accf567dcb",
+    "https://cdn.jsdelivr.net/gh/jonathanjtan/dwg@bd050412ab1c276a142debcecf94aa99f0251bfe/src/audio/sfx.js": "./musou/gun-bank.js?v=cd78ea78290d",
+    "./musou/sortie-audio.js": "./musou/sortie-audio.js?v=730d399c8ffa",
+    "./musou/score-player.js": "./musou/score-player.js?v=48accf567dcb",
+    "./musou/gun-bank.js": "./musou/gun-bank.js?v=cd78ea78290d"
   }
 }
   </script>

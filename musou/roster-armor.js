@@ -114,6 +114,10 @@ export function buildRosterGeometry(T,def,id) {
   if (previous) return previous;
   const resolution = def.R || 1;
   const parts = {};
+  const ankleY = -10.19 * def.scale * resolution;
+  if (id === 'gm') for (const side of ['L','R']) {
+    def.parts['foot'+side] = {parent:'shin'+side,pivot:[0,ankleY/def.scale,0],model:null};
+  }
   for (const [part, node] of Object.entries(def.parts)) {
     const armor = casting(T, def.scale * resolution);
     if (id === 'ball') ballPod(armor, part);
@@ -124,6 +128,7 @@ export function buildRosterGeometry(T,def,id) {
       continue;
     }
     parts[part] = armor.end();
+    if (part.startsWith('foot')) parts[part].solid.translate(0,-ankleY,0);
   }
   cache.set(def, parts);
   return parts;

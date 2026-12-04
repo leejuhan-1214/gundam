@@ -189,6 +189,10 @@ function shin(a,s,detail) {
   a.cylinder(iron,[0,-9.12,-.08],.99,1.03,1.12,undefined,n);
   casting(a,shade,[[-9.87,1.83,1.82,.08],[-9.57,1.99,1.99,.08],[-8.67,1.64,1.63,.06],
     [-8.42,1.41,1.41,.05]],.21);
+}
+
+function boot(a,detail) {
+  const n=detail?16:8;
   // The red toe rises ahead of an ivory instep. A low dark welt and lateral pivots
   // sit flush with the native 12-unit knee-to-ground distance.
   casting(a,redShade,[[-12,1.79,3.46,.88],[-11.82,1.97,3.54,.86],[-11.52,1.97,3.53,.86]],.26);
@@ -210,6 +214,7 @@ export function drawGmBody(a,part,def) {
   else if(part==='uArmL'||part==='uArmR') upper(a,side,detail);
   else if(part==='thighL'||part==='thighR') thigh(a,side,detail);
   else if(part==='shinL'||part==='shinR') shin(a,side,detail);
+  else if(part==='footL'||part==='footR') boot(a,detail);
   else return false;
   return true;
 }
