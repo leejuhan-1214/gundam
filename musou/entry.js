@@ -28,9 +28,6 @@ async function mountInterface() {
   for (const node of app.querySelectorAll('*')) {
     for (const name of node.getAttributeNames()) if (name.startsWith('on')) node.removeAttribute(name);
   }
-  const credit = app.querySelector('#title .credit');
-  credit?.append(' ', externalLink('Original game by Jonathan Tan', 'https://github.com/jonathanjtan/dwg'), '.');
-  credit?.append(' ', externalLink('3D model credits', new URL('./CREDITS.txt', import.meta.url)), '.');
   const base = document.createElement('base');
   base.href = reference.href;
   document.head.append(base);

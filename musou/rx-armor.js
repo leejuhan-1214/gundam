@@ -144,7 +144,15 @@ function assemble(T,source){
       const ground=t[shin].clone();ground.y=0;
       add(thigh,side+'UpperLeg',fitSegment(T,top,knee,t[thigh],t[shin]));
       const greave=fitSegment(T,knee,sole,t[shin],ground);
-      add(shin,side+'LowerLeg',greave);add(shin,side+'Foot',greave);
+      add(shin,side+'LowerLeg',greave);
+      // Keep the fitted boot in its bind position, with an independent hinge
+      // at the authored ankle height on the straightened lower-leg axis.
+      const foot='foot'+suffix, ankle=t[shin].clone();
+      ankle.y=src[side+'Foot'].clone().applyMatrix4(greave).y;
+      t[foot]=ankle;
+      def.parts[foot]={parent:shin,pivot:[0,(ankle.y-t[shin].y)/def.scale,0],model:null};
+      sets[foot]=[];
+      add(foot,side+'Foot',greave);
     }
     // Use the actual shield's long edge and outward skin normal to align its grip to the reference hinge.
     const face=v(.982,-.145,.121).normalize(),long=v(.184,.878,-.441).normalize();

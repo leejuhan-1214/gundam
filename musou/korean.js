@@ -36,7 +36,6 @@ const labels = {
   'QUIT TO TITLE':'타이틀로 돌아가기', 'TITLE':'타이틀', 'MISSION COMPLETE':'작전 성공', 'MISSION FAILED':'작전 실패',
   'TRAINING COMPLETE':'훈련 완료', 'SORTIE AGAIN':'다시 출격', 'Waiting for the host to sortie again…':'방장이 다시 출격하기를 기다리는 중…',
   'Preparing Side 7…':'사이드 7 출격 준비 중…', 'Turn your device sideways':'기기를 가로로 돌려 주세요', 'Side 7 is a widescreen war.':'가로 화면에서 전투를 진행합니다.',
-  'Original game by Jonathan Tan':'원작 게임 · 조너선 탄', '3D model credits':'3D 모델 제작진',
   'COMBO':'콤보', 'ATK':'공격', 'CHG':'차지', 'JUMP':'점프', 'LOCK':'록온', 'Pause':'일시 정지',
   'MELEE':'격투', 'SHOT':'사격', 'DEFENSE':'방어', 'ARMOR':'장갑', 'MOBILITY':'기동', 'THRUSTER':'추진',
   'K.O. COUNT':'격추 수', 'MAX COMBO':'최대 콤보', 'COMMANDERS':'격파한 지휘관', 'DAMAGE TAKEN':'받은 피해', 'TIME':'소요 시간', 'DIFFICULTY':'난이도', 'DRILLS':'완료한 훈련',
@@ -181,8 +180,7 @@ export function installKorean(app) {
   app.querySelector('#a2hs').innerHTML='아이폰에서는 <b>공유</b> → <b>홈 화면에 추가</b>를 선택한 뒤 홈 화면에서 실행하면 전체 화면으로 플레이할 수 있습니다.';
   app.querySelector('.combo-guide').innerHTML='출격 기체는 <b>건담·건캐논·볼·짐·자쿠 II·구프·즈고크</b> 중에서 고르세요. 협동 방에 참가하면 <b>건탱크</b>도 조종할 수 있습니다. <b>J</b>를 연속으로 누르면 격투를 이어갑니다. 몇 번째 타격 뒤에 <b>K</b>를 누르느냐에 따라 차지 공격이 달라집니다. 기체별 기술은 일시 정지 메뉴의 콤보 안내에서 확인하세요.';
   const credits=app.querySelector('#title .credit');
-  const links=[...credits.querySelectorAll('a')];
-  credits.replaceChildren('팬이 제작한 헌정 게임입니다. 소츠, 선라이즈, 반다이 남코와 제휴 관계가 없습니다. 영감을 준 작품 ',links[0],' · ',links[1],' · ',links[2]);
+  credits.textContent='팬이 제작한 헌정 게임입니다. 소츠, 선라이즈, 반다이 남코와 제휴 관계가 없습니다.';
   app.querySelector('.title-inner').append(credits);
   localizeTree(app);
   const observer=new MutationObserver(records=>{
