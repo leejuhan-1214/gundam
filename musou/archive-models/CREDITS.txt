@@ -2,13 +2,7 @@
 
 게임용으로 이식한 모델
 
-아래 17개 GLB는 원본 모델을 경량화하고, 보행과 전투에 맞춰 부품을 나누고 관절을 배치한 파생 모델입니다. 각 파생 GLB와 그 모델을 렌더링한 선택 카드에는 해당 항목에 표기한 원본과 동일한 라이선스가 적용됩니다.
-
-뉴 건담 · nu-gundam.glb
-RX-93 ν gundam / ylabo0717
-https://sketchfab.com/3d-models/rx-93-gundam-0cbf876df619407eaa738861aee8ff0e
-CC BY-NC-SA 4.0 / https://creativecommons.org/licenses/by-nc-sa/4.0/
-배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-053/0cbf876df619407eaa738861aee8ff0e.glb
+아래 13개 GLB는 원본 모델을 경량화하고, 원본의 색과 표면 디테일을 살려 보행·전투용 관절과 무장 장착점을 배치한 파생 모델입니다. F91의 베스바와 사자비·하이뉴 건담의 판넬 등은 원본 메시에서 분리해 움직이도록 가공했습니다. 게임 안에서 장갑 사이의 가동 프레임과 추가 손무장을 조립합니다. 각 파생 GLB와 그 모델을 렌더링한 선택 카드에는 해당 항목에 표기한 원본과 동일한 라이선스가 적용됩니다.
 
 사자비 · sazabi.glb
 gundam Sazabi ver ka / cosmos28
@@ -18,6 +12,7 @@ CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
 
 프리덤 건담 · freedom.glb
 Freedom Gundam / Ammer
+무채색 원본에 ZGMF-X10A의 흰 장갑, 남색 동체, 청색 날개와 적색·황색 포인트를 추가했습니다.
 https://sketchfab.com/3d-models/freedom-gundam-e04d497c3765423886597443b4ce825e
 CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
 배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-153/e04d497c3765423886597443b4ce825e.glb
@@ -39,12 +34,6 @@ HI nu gundam (novel colour) low poly / totalatomic
 https://sketchfab.com/3d-models/hi-nu-gundam-novel-colour-low-poly-ca758633eaca401b94bb1a18b70271c7
 CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
 배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-031/ca758633eaca401b94bb1a18b70271c7.glb
-
-RX-78-2 건담 · 전시 사양 · rx-78-2.glb
-Gundam RX-78 / Davix
-https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad
-CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
-배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-124/60142fe11f9d41ddb412e1b67ee855ad.glb
 
 건담 Mk-II · gundam-mk-ii.glb
 Gundam RX 178 MK II / cosmos28
@@ -81,18 +70,6 @@ MS Gundam EX-S Sentinel / tipatat
 https://sketchfab.com/3d-models/ms-gundam-ex-s-sentinel-543e42f9391348238239cf8bd7badcc9
 CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
 배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-151/543e42f9391348238239cf8bd7badcc9.glb
-
-건담 발바토스 루프스 렉스 · 이너 프레임 · barbatos-lupus-rex-frame.glb
-Gundam Barbatos Lupus Rex Frame / Zedohs
-https://sketchfab.com/3d-models/gundam-barbatos-lupus-rex-frame-a46f462859fe452b83e2a4aa5109cbb3
-CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
-배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-025/a46f462859fe452b83e2a4aa5109cbb3.glb
-
-건담 엑시아 리페어 IV · exia-repair-iv.glb
-Gundam Exia Repair 4 / ayoc
-https://sketchfab.com/3d-models/gundam-exia-repair-4-47b45ca5d209427f9546f13cf70001e4
-CC BY-NC-SA 4.0 / https://creativecommons.org/licenses/by-nc-sa/4.0/
-배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-154/47b45ca5d209427f9546f13cf70001e4.glb
 
 건담 버체 · virtue.glb
 Gundam Virtue / cosmos28

@@ -1,97 +1,139 @@
-// RX-78-2 reference: 1,200 HP, 9.4 run, 23 boost for 1.9 s, 18 sprint.
-// At 60 Hz against one target, eight seconds of J/K dealt 488/299 damage.
-// A single ground SP plus ordinary attacks in that same window dealt 771.
-// The pilots keep the timing, reach, ammo pattern and handling of their own suit.
-const specs = {
-  guncannon: {hp:1300, defense:.86, run:9.4, boostSpeed:23.1, boostTime:1.96, sprintSpeed:18, power:1.07},
-  gm:        {hp:1220, defense:.97, run:9.7, boostSpeed:23.6, boostTime:2.05, sprintSpeed:18.7, power:1.36},
-  ball:      {hp:1200, defense:1, run:9.4, boostSpeed:24.8, boostTime:2.18, sprintSpeed:18.2, power:1.34},
-  zaku:      {hp:1240, defense:.95, run:9.5, boostSpeed:23.4, boostTime:1.98, sprintSpeed:18.4, power:1.03},
-  gouf:      {hp:1240, defense:.94, run:10.1, boostSpeed:25, boostTime:2.05, sprintSpeed:19.8, power:1.08},
-  zgok:      {hp:1320, defense:.90, run:9.4, boostSpeed:23.2, boostTime:2.08, sprintSpeed:18.0, power:1.12},
-  guntank:   {hp:1500, defense:.90, run:9.4, power:1},
+// Hull, drive and weapon output are balanced separately. The underlying move lists
+// retain their own animation timing, ammo pattern, projectiles and special effects.
+const nativeDrives = {
+  guncannon: {hp:1300, defense:.95, run:9.4, boostSpeed:23.1, boostTime:1.96, sprintSpeed:18, power:1.07},
+  gm:        {hp:1220, defense:.98, run:9.7, boostSpeed:23.6, boostTime:2.05, sprintSpeed:18.7, power:1.36},
+  ball:      {hp:1200, defense:1, run:9.4, boostSpeed:24.8, boostTime:2.12, sprintSpeed:18.2, power:1.34},
+  zaku:      {hp:1240, defense:.98, run:9.5, boostSpeed:23.4, boostTime:1.98, sprintSpeed:18.4, power:1.03},
+  gouf:      {hp:1200, defense:.97, run:10.1, boostSpeed:25, boostTime:2.05, sprintSpeed:19.8, power:1.08},
+  zgok:      {hp:1290, defense:.96, run:9.4, boostSpeed:23.2, boostTime:2.08, sprintSpeed:18, power:.82},
+  guntank:   {hp:1250, defense:.9, run:9.4, power:.30},
 };
-const specialPower = {
-  gm:   {ground:1.76, air:1.60},
-  ball: {air:2.0},
-  zaku: {ground:4.04, air:2.65, charge:1.26},
-  gouf: {ground:4.8, air:2.3, charge:2.20},
-  zgok: {ground:3.0, air:2.0},
+const archiveDrives = {
+  balanced:{hp:1220,defense:.98,run:9.8,boostSpeed:23.8,boostTime:2.00,sprintSpeed:18.7},
+  speed:{hp:1180,defense:1.01,run:10.35,boostSpeed:25.1,boostTime:2.07,sprintSpeed:19.8},
+  heavy:{hp:1340,defense:.96,run:9.1,boostSpeed:22.8,boostTime:1.93,sprintSpeed:17.8},
+  support:{hp:1250,defense:.97,run:9.55,boostSpeed:23.4,boostTime:1.98,sprintSpeed:18.3},
 };
-// Damage dealt to one target before refitting; used to convert the native card
-// ratings onto the RX-78-2 scale. The tank's J controls its missile pods.
-const damage = {
-  guncannon:[479,299], gm:[435.2,215.3], ball:[363.2,192.5], zaku:[558,558],
-  gouf:[353.5,551.5], zgok:[578.8,396.4], guntank:[1737.2,1122],
+// strike scales normal contacts. finish scales contacts on charge branches. Volley
+// scales projectiles in combo moves, independently of repeated standing fire (tap).
+const weapons = {
+  guncannon:{finish:1.63,sp:.84,charge:.89},
+  ball:{strike:.76,finish:.52,sp:.82,air:1.7,charge:.43},
+  gm:{opening:23,strike:.74,volley:.45,sp:1.55,air:1.5,charge:.59},
+  zaku:{opening:25,reach:1.28,strike:.79,finish:1.09,tap:.58,sp:4.04,air:2.65,charge:1.82},
+  gouf:{reach:1.28,strike:1.32,tap:.61,sp:4.8,air:2.3,charge:3.15},
+  zgok:{opening:32,strike:1.12,finish:1.03,reach:1.32,sp:3.9,air:2.6,charge:1.91},
+  guntank:{sp:1.14},
+  sazabi:{opening:50,reach:1.14,strike:1.13,tap:.35,sp:1.04},
+  freedom:{opening:28,reach:1.13,tap:.59,sp:.81},
+  'gundam-f91':{opening:47,reach:1.16,tap:.56,sp:1.64},
+  sinanju:{tap:.57,sp:1.90},
+  'hi-nu':{opening:48,reach:1.16,tap:.59,sp:.91},
+  'gundam-mk-ii':{opening:30,reach:1.19,tap:.61,sp:1.80},
+  'zeta-gundam':{opening:27,reach:1.11,tap:.57,sp:1.69},
+  'gundam-alex':{opening:58,reach:1.24,strike:.87,finish:.86,tap:.55,sp:1.47},
+  'gundam-ez8':{opening:48,reach:1.24,finish:1.85,volley:1.72,tap:.70,sp:1.41},
+  'gundam-ground-type':{reach:1.10,finish:1.08,tap:.70,sp:2.12},
+  'ex-s-gundam':{opening:50,reach:1.22,strike:1.09,finish:.87,volley:.63,tap:.47,sp:1.55},
+  virtue:{opening:46,reach:1.22,tap:.75,sp:1.62},
+  'dynames-repair-iii':{opening:54,reach:1.22,strike:.90,finish:.84,volley:.53,tap:.46,sp:1.53},
 };
-const sturdyTank = {id:'guntank', pilot:'hayato', hp:1500, defense:.90, run:8.8, power:1};
+// Eight seconds of normal / ranged fire into one target at 60 Hz. Matching the
+// RX-78-2 reference card (600 in each column) keeps the select screen comparable.
+const cardDamage={
+  gundam:[460,312], guncannon:[513,320], ball:[462,323], gm:[476,318], zaku:[488,358],
+  gouf:[499,355], zgok:[501,293], guntank:[475,370], sazabi:[479,377], freedom:[471,340],
+  'gundam-f91':[515,336], sinanju:[459,342], 'hi-nu':[473,340], 'gundam-mk-ii':[473,322],
+  'zeta-gundam':[486,328], 'gundam-alex':[499,345], 'gundam-ez8':[500,343],
+  'gundam-ground-type':[470,351], 'ex-s-gundam':[445,365], virtue:[447,360], 'dynames-repair-iii':[464,374],
+};
+const tankConfig = {id:'guntank', pilot:'hayato', hp:1500, defense:.90, run:8.8};
 const fitted=Symbol('sortie balance');
 
-function tunedMoves(entry){
-  const moves=entry.cfg?.moves;
-  if(entry.id!=='gouf')return moves;
-  // The Gouf's pods already outdamage the beam rifle. Increase the output of
-  // the heat sword and rod without applying that increase to its finger guns.
-  return Object.fromEntries(Object.entries(moves).map(([name,move])=>[
-    name, !move.sp && move.hits ? {...move,hits:move.hits.map(h=>({...h,dmg:h.dmg*1.36}))} : move
-  ]));
+function fitMoves(moves,unit) {
+  if(!moves)return;
+  return Object.fromEntries(Object.entries(moves).map(([name,move])=>{
+    if(move.sp)return [name,move];
+    const tap=move.shot;
+    const strike=(/^C[2-6]/.test(name)?unit.finish:unit.strike)??1;
+    const shot=(tap?unit.tap:unit.volley)??1;
+    const fit={...move};
+    const reach=unit.reach??1;
+    if(move.hits && (strike!==1 || reach!==1))fit.hits=move.hits.map(hit=>{
+      const contact={...hit,dmg:hit.dmg*strike};
+      if(hit.range)contact.range=hit.range*reach;
+      if(hit.len)contact.len=hit.len*reach;
+      if(hit.width)contact.width=hit.width*reach;
+      return contact;
+    });
+    if(shot!==1 && move.shots)fit.shots=move.shots.map(round=>round.dmg!=null
+      ? {...round,dmg:round.dmg*shot}
+      : {...round,power:(round.power??1)*shot});
+    return [name,fit];
+  }));
 }
 
-function cardStats(entry,cfg,native){
-  const [normal,shot]=damage[entry.id], power=cfg.power/(native.power??1);
-  const meleePower=entry.id==='gouf'?power*1.36:power;
+function cardStats(entry,cfg) {
   const thrusters=cfg.boostSpeed?cfg.boostSpeed*cfg.boostTime/(23*1.9):1;
-  const measured={MELEE:600*normal*meleePower/488, SHOT:600*shot*power/299,
-    DEFENSE:485/cfg.defense, ARMOR:10000*cfg.hp/1200,
-    MOBILITY:800*cfg.run/9.4, THRUSTER:1000*thrusters};
-  return Object.fromEntries(Object.entries(measured).map(([key,value])=>[
-    key,Math.max(entry.stats[key],Math.round(value))
-  ]));
+  const damage=cardDamage[entry.id]??cardDamage.gundam;
+  return {MELEE:Math.round(600*damage[0]/cardDamage.gundam[0]),SHOT:Math.round(600*damage[1]/cardDamage.gundam[1]),
+    DEFENSE:Math.round(485/cfg.defense),ARMOR:Math.round(10000*cfg.hp/1200),
+    MOBILITY:Math.round(800*cfg.run/9.4),THRUSTER:Math.round(1000*thrusters)};
 }
 
-export function withGundamPower(entry){
-  const tune=specs[entry.id];
-  if(!tune||entry.cls[fitted])return entry;
-  const native=entry.cfg??sturdyTank;
-  const cfg={...native,...tune};
-  const moves=tunedMoves(entry);
+export function withGundamPower(entry) {
+  const drive=entry.archive?archiveDrives[entry.archive.tuning]:nativeDrives[entry.id];
+  if(!drive||entry.cls[fitted])return entry;
+  const native=entry.cfg??tankConfig, unit=weapons[entry.id]??{};
+  const cfg={...native,...drive};
+  const moves=fitMoves(native.moves,unit);
   if(moves)cfg.moves=moves;
-  const specials=specialPower[entry.id];
   const Native=entry.cls;
-
   class SortieSuit extends Native {
     static [fitted]=true;
     constructor(...args){
       super(...args);
-      // Native constructors supply their own config and cache the model. Keep
-      // that instance's model and any subclass-specific fields, then refit it.
       this.suit={...this.suit,...cfg,_def:this.rig.def};
       if(moves)this.moves=moves;
       this.hp=this.maxHp=cfg.hp;
       this.run=cfg.run;
       if(this.gaitSpec)this.gaitSpec={...this.gaitSpec,speed:cfg.run};
     }
-
-    // Keep the native multiplier for stocks independent of the individual
-    // SP's rating. Every caller, including delayed projectiles, uses dmgMul().
+    startMusou(){
+      // Native activation already pushes nearby enemies away before the first
+      // shot. Focused gun specials deal part of their budget on that same pulse.
+      this.openingSpecial=true;
+      try{super.startMusou();}finally{this.openingSpecial=false;}
+    }
     set spPower(value){this.stockMultiplier=value;}
     get spPower(){
-      return (this.stockMultiplier??1)*(this.state==='musou'?(specials?.[this.spKind]??1):1);
+      const stock=this.stockMultiplier??1;
+      if(this.state!=='musou')return stock;
+      if(this.openingSpecial && unit.opening)return unit.opening/(5*(cfg.power??1));
+      let multiplier=unit.sp;
+      if(this.spKind==='air')multiplier=unit.air??unit.sp;
+      if(this.spKind==='charge')multiplier=unit.charge??(entry.archive?unit.sp:1);
+      return stock*(multiplier??1);
     }
   }
-  // The support tank has independent tread steering and a short boost with
-  // its own invulnerability window. Refitting the drive and impulse keeps
-  // track steering, weapon cooldowns and that window intact.
-  const cls=entry.id==='guntank'?class SortieTank extends SortieSuit {
-    drive(dt,dir,mul){
-      super.drive(dt,dir,mul*cfg.run/native.run);
+  let cls=SortieSuit;
+  if(entry.id==='gm')cls=class SortieGM extends SortieSuit {
+    fire(round){
+      // The native fan uses a fixed beam spec. Set each pellet's damage at launch
+      // so all five can still connect point-blank and separate at long range.
+      const beams=this.game.projectiles.beams, before=beams.length;
+      super.fire(round);
+      if(round.kind==='fan' && beams.length>before)beams[before].dmg*=unit.volley;
     }
+  };
+  if(entry.id==='guntank')cls=class SortieTank extends SortieSuit {
+    drive(dt,dir,mul){super.drive(dt,dir,mul*cfg.run/native.run);}
     dodge(dir){
       super.dodge(dir);
-      // Match the Gundam's initial 32-unit impulse (native tank: 26).
       this.dodgeDir.x*=32/26;
       this.dodgeDir.z*=32/26;
     }
-  }:SortieSuit;
-  return {...entry,cls,...(entry.cfg?{cfg}:{}),stats:cardStats(entry,cfg,native)};
+  };
+  return {...entry,cls,...(entry.cfg?{cfg}:{}),stats:cardStats(entry,cfg)};
 }

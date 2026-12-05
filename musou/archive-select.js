@@ -94,7 +94,7 @@ export class SuitSelect extends OriginalSelect {
     const by=document.createElement('div');
     by.append('모델 제작 ',creditLink(unit.credit.artist,unit.credit.source),' · ',
       creditLink(unit.credit.license,unit.credit.licenseUrl),' · 게임용 관절 분할 및 경량화');
-    const sheet=creditLink('17기 모델 비교표',new URL('./cards/archive-lineup.png?v=5b37b063feb5',import.meta.url).href);
+    const sheet=creditLink('13기 모델 비교표',new URL('./cards/archive-lineup.png?v=4898049987fc',import.meta.url).href);
     details.append(summary,by,sheet);this.detail.append(details);
     if(hasArchiveAsset(unit.id)) {
       this.loadState.textContent='기체 불러오는 중…';

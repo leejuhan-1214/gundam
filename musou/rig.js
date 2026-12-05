@@ -1,6 +1,7 @@
 import {RigObject as NativeRig, InstancedRig as NativeCrowd, partGeoms as nativeParts} from 'dwg-original/src/core/rig.js?native';
 import {crowdWalkPoses, levelInstance, soleDepth} from './footing.js';
 import {armorProvider} from './models.js';
+import {fitNativeFrame} from './archive-joint-frame.js';
 import {bindArchiveArmor} from './archive-rig.js';
 export * from 'dwg-original/src/core/rig.js?native';
 
@@ -45,7 +46,10 @@ export class RigObject extends NativeRig {
     this.soleDepth=soleDepth(def);
     applyAtlas(def, this.solidMat);
     if (def.archiveModel) this.archiveArmor=bindArchiveArmor(this,options?.shadows ?? true);
-    else armorProvider(def)?.applyPaint?.(this);
+    else {
+      armorProvider(def)?.applyPaint?.(this);
+      fitNativeFrame(this,options?.shadows ?? true);
+    }
   }
   applyPose(pose) {
     super.applyPose(pose);

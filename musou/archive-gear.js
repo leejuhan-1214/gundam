@@ -1,134 +1,153 @@
+// Articulated gallery gear uses the source rifle when present. Alternate weapons
+// mount to the same animated wrist as that rifle, and expose their own firing tips.
+import {Group,Vector3} from 'three';
 import {makeArchiveGun} from './archive-support-guns.js';
-// The conversion keeps carried weapons from the original mesh. Only supply
-// missing equipment, or the active blade when the pilot changes to melee.
-import * as T from 'three';
-import {voxelMesh} from 'dwg-original/src/core/voxel.js';
-import {gundamWeapons, GUNDAM_VOXEL} from './definitions.js';
+import {makeArchiveBlade} from './archive-blades.js';
+export {archiveBladeColor} from './archive-blades.js';
 
-const carriedGuns = new Set(['nu-gundam','rx-78-2','gundam-mk-ii','gundam-f91','freedom','sinanju','dynames-repair-iii','hi-nu']);
-const forearmGuns = new Set(['gundam-alex']);
-const twoHanded = new Set(['dual']);
-const guns = new Set(['rifle','sniper','gatling','launcher','cannon','remote']);
-const metals = new Map();
-let arsenal;
+const original=new Set(['gundam-mk-ii','hi-nu','gundam-f91','freedom','sinanju','dynames-repair-iii']);
+const baseGuns=new Set(['sazabi','gundam-ground-type','virtue','ex-s-gundam','gundam-ez8','zeta-gundam']);
+const bare=new Set(['kick','shield','claw']);
+const melee=new Set(['saber','axe','dual']);
+const forward=new Vector3(0,0,1);
 
-function alloy(rgb) {
-  if (!metals.has(rgb)) metals.set(rgb,new T.MeshStandardMaterial({color:rgb,metalness:.55,roughness:.37}));
-  return metals.get(rgb);
-}
-const gx = new T.BoxGeometry(1,1,1);
-const cylinder = new T.CylinderGeometry(1,1,1,12).rotateX(Math.PI/2);
-const beamProfile = new T.LatheGeometry([
-  new T.Vector2(0,0), new T.Vector2(.055,.025), new T.Vector2(.051,1.55),
-  new T.Vector2(.039,1.90), new T.Vector2(.001,2.08)
-],12).rotateX(Math.PI/2);
-
-function piece(group, geo, mat, x,y,z,sx,sy,sz) {
-  const mesh = new T.Mesh(geo,mat);
-  mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);
-  group.add(mesh);
-  return mesh;
-}
-function beam(group,tint) {
-  piece(group,cylinder,alloy(0x606978),0,0,.02,.07,.07,.42);
-  piece(group,cylinder,alloy(0xd2d6d9),0,0,.18,.088,.088,.095);
-  const glow=new T.Color(tint).multiplyScalar(1.9);
-  const mat=new T.MeshBasicMaterial({color:glow,toneMapped:false});
-  piece(group,beamProfile,mat,0,0,.23,1,1,1);
-  piece(group,beamProfile,new T.MeshBasicMaterial({color:0xfff4fc,toneMapped:false}),0,0,.23,.47,.47,.99);
-}
-function physicalBlade(group,token,tint) {
-  const grey=alloy(0x6c757b), edge=alloy(0xdfe8e1), dark=alloy(0x343a46);
-  const length=1.65;
-  piece(group,cylinder,dark,0,0,.35,.062,.062,1.15);
-  if (token==='mace') {
-    const head=new T.CylinderGeometry(.055,.25, .95,6).rotateX(Math.PI/2);
-    piece(group,head,grey,0,0,1.60,1,1,1);
-    const point=new T.ConeGeometry(.23,.54,6).rotateX(Math.PI/2);
-    for(let k=0;k<4;k++){
-      const hook=piece(group,point,edge,0,0,1.53,.72,.8,1);
-      hook.position.x=Math.sin(k*Math.PI/2)*.18;
-      hook.position.y=Math.cos(k*Math.PI/2)*.18;
-    }
-  } else if(token==='axe') {
-    const path=new T.Shape();path.moveTo(0,0);path.lineTo(.21,.27);path.lineTo(.61,.51);path.quadraticCurveTo(.46,.06,.52,-.14);path.lineTo(.06,-.18);
-    const head=new T.ExtrudeGeometry(path,{depth:.055,bevelEnabled:false}).rotateX(Math.PI/2);
-    piece(group,head,new T.MeshBasicMaterial({color:tint,toneMapped:false}),0,0,1,1,1,1);
-  } else {
-    piece(group,gx,grey,0,0,.29,.32,.08,.09);
-    const path=new T.Shape();
-    path.moveTo(-.075,.24);path.lineTo(.08,.24);path.lineTo(.073,length-.22);path.lineTo(-.024,length);path.lineTo(-.068,length-.27);
-    const blade=new T.ExtrudeGeometry(path,{depth:.045,bevelEnabled:false}).rotateX(Math.PI/2);
-    piece(group,blade,edge,0,0,0,1,1,1);
+function gunFor(id,token) {
+  if(token==='bazooka'||token==='launcher'){
+    if(['gundam-mk-ii','hi-nu','gundam-f91'].includes(id))return id+'-launcher';
+    if(id==='zeta-gundam')return 'zeta-hypermega';
   }
+  if(id==='zeta-gundam'&&token==='hypermega')return 'zeta-hypermega';
+  if((id==='gundam-ez8'||id==='gundam-ground-type')&&['machinegun','gatling'].includes(token))return 'ground-mg';
+  if(id==='gundam-alex')return null;
+  if(id==='gundam-f91'&&['vsbr','cannon'].includes(token))return null;
+  if(baseGuns.has(id))return id;
+  return original.has(id)?'original':null;
 }
-export function archiveBladeColor(suit) {
-  if(['sazabi','sinanju'].includes(suit.id))return 0xffce55;
-  if(steelBlades.has(suit.id))return 0xd7dfec;
-  return 0xff83bc;
-}
-const steelBlades=new Set(['exia-repair-iv','barbatos-lupus-rex-frame']);
 
-function handheld(id,token,tint) {
-  const group=new T.Group();
-  if (guns.has(token)) {
-    if (carriedGuns.has(id) || forearmGuns.has(id) || ['remote','cannon'].includes(token) && id!=='virtue') return group;
-    const custom=makeArchiveGun(id);
-    if(custom)return custom;
-    arsenal??=gundamWeapons();
-    const heavy=token==='launcher'||id==='virtue';
-    const gun=voxelMesh(heavy?arsenal.bazooka:arsenal.rifle,{scale:GUNDAM_VOXEL});
-    if(token==='sniper' || id==='virtue') gun.scale.z=1.36;
-    group.add(gun);
-    if(token==='gatling') for(let i=0;i<5;i++){
-      const a=i*Math.PI*2/5;
-      piece(group,cylinder,alloy(0x48525e),Math.cos(a)*.10,.11+Math.sin(a)*.10,.89,.04,.04,1.16);
-    }
-  } else if (['saber','dual'].includes(token)) beam(group,tint);
-  else if (['katana','axe','mace'].includes(token)) physicalBlade(group,token,tint);
-  return group;
+function wristMount(forearm,palm,side){
+  // The three barrels emerge in line with the forearm rather than the freely turning wrist.
+  const axis=palm.position.clone().normalize();
+  const mount=new Group(),gun=makeArchiveGun('alex-gatling');
+  mount.name=side<0?'archiveWristR':'archiveWristL';
+  mount.quaternion.setFromUnitVectors(forward,axis);
+  mount.position.copy(palm.position).multiplyScalar(.79);
+  mount.position.x+=side*.158;
+  mount.position.z+=.055;
+  mount.add(gun);forearm.add(mount);mount.visible=false;
+  return {mount,gun};
 }
+
+function mountGrenade(rig,item){
+  const gun=rig.archiveArmor?.originalGun?.();
+  if(!gun || !gun.userData.axis || !gun.userData.muzzle)return false;
+  if(item.parent===gun)return true;
+  // Offset downward in the rifle's own firing orientation. The original grip
+  // retains its authored diagonal rest pose and rotates onto the aim axis in combat.
+  item.quaternion.setFromUnitVectors(forward,gun.userData.axis);
+  item.position.set(0,-.156,-.75).applyQuaternion(item.quaternion).add(gun.userData.muzzle);
+  gun.add(item);
+  return true;
+}
+
 export function createArchiveGear(hero,profile) {
-  const {rig,suit}=hero;
-  const nodes=rig.nodes, right=nodes.hand, left=nodes.handL ?? nodes.fArmL;
-  const variants=new Map();
-  let visible=null, leftItem=null;
-  function set(token) {
-    if (token===visible) return;
-    if(variants.has(visible)) variants.get(visible).visible=false;
-    if(leftItem) leftItem.visible=false;
-    visible=token;
-    if(!token || token==='kick' || token==='shield' || token==='claw') return;
-    if(idleCarried(token)) return;
-    if(!variants.has(token)){
-      const mesh=handheld(suit.id,token,archiveBladeColor(suit));
-      variants.set(token,mesh);
-      const grip=token==='saber' && profile.saberHand==='L'?left:right;
+  const {rig,suit}=hero,id=suit.id,nodes=rig.nodes;
+  const right=nodes.hand,left=nodes.handL??nodes.fArmL,variants=new Map();
+  const mounts=id==='gundam-alex'?[wristMount(nodes.fArmR,right,-1),wristMount(nodes.fArmL,left,1)]:null;
+  let last=profile.rangedWeapon,choice,active=null,leftItem,leftAxe,grenade,grenadeActive=false;
+  const stateForRig={};
+
+  function switchTo(key) {
+    if(key===choice)return;
+    if(active)active.visible=false;
+    if(leftItem)leftItem.visible=false;
+    choice=key;active=null;
+    if(!key||key==='original')return;
+    if(!variants.has(key)){
+      const mesh=melee.has(key)?makeArchiveBlade(id,key):makeArchiveGun(key);
+      if(!mesh)return;
+      variants.set(key,mesh);
+      const grip=key==='saber'&&profile.saberHand==='L'?left:right;
       grip.add(mesh);
     }
-    variants.get(token).visible=true;
-    if(twoHanded.has(token)){
-      if(!leftItem){leftItem=variants.get(token).clone();left.add(leftItem);}
+    active=variants.get(key);
+    active.visible=true;
+    if(key==='dual'){
+      if(!leftItem){leftItem=makeArchiveBlade(id,'dual');left.add(leftItem);}
       leftItem.visible=true;
     }
   }
-  // The GN Sword is already attached to this edition's right forearm.
-  function idleCarried(token){return suit.id==='exia-repair-iv' && ['saber','katana'].includes(token);}
+
+  function update(state) {
+    // Keep the selected weapon through a kick or shield bash. A fist strike frees the hand.
+    const token=state.weapon || last;
+    if(!bare.has(token))last=token;
+    const held=token==='claw'?null:bare.has(token)?last:token;
+    const key=!held?null:melee.has(held)?held:gunFor(id,held);
+    switchTo(key);
+    if(id==='sinanju'){
+      const paired=key==='axe'&&state.mode==='special';
+      if(paired&&!leftAxe){
+        leftAxe=makeArchiveBlade(id,'axe');
+        leftAxe.rotation.z=Math.PI;
+        left.add(leftAxe);
+      }
+      if(leftAxe)leftAxe.visible=paired;
+    }
+    Object.assign(stateForRig,state);
+    stateForRig.showOriginalRifle=key==='original';
+    stateForRig.aimOriginalRifle=key==='original'&&state.mode!=='idle';
+    rig.updateArchiveEquipment?.(stateForRig);
+
+    grenadeActive=id==='sinanju'&&['launcher','grenade'].includes(held);
+    if(grenadeActive){
+      grenade??=makeArchiveGun('sinanju-grenade');
+      // A subsequent frame attaches an accessory whose GLB just finished loading.
+      grenade.visible=mountGrenade(rig,grenade);
+    }else if(grenade)grenade.visible=false;
+
+    const t=Math.min(1,Math.max(0,state.progress||0));
+    if(mounts){
+      const opened=held==='gatling'&&state.mode!=='idle';
+      for(const {mount,gun} of mounts){
+        mount.visible=opened;
+        if(opened){
+          gun.position.z=-.18+.26*Math.min(1,t*6);
+          gun.rotation.z=t*Math.PI*9;
+        }
+      }
+    }
+    const jaws=active?.userData.jaws;
+    if(jaws){
+      const spread=state.mode==='special' ? Math.min(1,t*5) : state.mode==='ranged' ? Math.sin(Math.PI*t)*.64 : 0;
+      jaws[0].position.set(0,-.095+.185*spread,.22*spread);
+      jaws[1].position.set(0,.090-.155*spread,.22*spread);
+      active.userData.muzzle.z=2.04+.22*spread;
+    }
+  }
+
+  function heldMuzzle(out) {
+    if(grenadeActive&&grenade?.visible)return grenade.localToWorld(out.copy(grenade.userData.muzzle));
+    if(active?.userData.muzzle)return active.localToWorld(out.copy(active.userData.muzzle));
+    return rig.archiveArmor?.muzzle(out) || null;
+  }
+  function mount(out,source='hand',side=-1,slot=0) {
+    if(source==='hand'||source==='both'&&side<0)return heldMuzzle(out);
+    if(source==='forearm'&&mounts) {
+      const tip=mounts[side>0?1:0].gun;
+      return tip.localToWorld(out.copy(tip.userData.muzzle));
+    }
+    return rig.archiveArmor?.hardpoint?.(out,source,side,slot) || null;
+  }
   return {
-    update(state){
-      rig.updateArchiveEquipment?.(state);
-      set(state.weapon);
-    },
+    update,mount,
     muzzle(out){
-      const active=variants.get(visible);
-      if(active?.userData.muzzle)return active.localToWorld(out.copy(active.userData.muzzle));
-      return rig.archiveArmor?.muzzle(out)
-        || right.localToWorld(out.set(0,.06,profile.rangedWeapon==='sniper'?1.83:1.36));
+      return heldMuzzle(out) || mount(out,'forearm',-1) || right.localToWorld(out.set(0,.06,1.32));
     },
     edge(out,side,tip){
       const node=side==='L'?left:right;
-      const reach=profile.meleeWeapon==='mace'?1.85:2.18;
-      return node.localToWorld(out.set(0,0,tip?reach:.48));
-    }
+      const item=side==='L'&&leftAxe?.visible?leftAxe:side==='L'&&leftItem?.visible?leftItem:active?.parent===node?active:null;
+      const end=item?.userData[tip?'edgeTip':'edgeBase'];
+      return end?item.localToWorld(out.copy(end)):node.localToWorld(out.set(0,0,tip?.21:.02));
+    },
   };
 }

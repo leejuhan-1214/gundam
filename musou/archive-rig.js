@@ -2,8 +2,11 @@
 // contact, the launch cutscene and network puppets. Only the selected suits load.
 import {
   BufferGeometry, Color, DataTexture, EquirectangularReflectionMapping, Float32BufferAttribute,
-  Group, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, RGBAFormat, SRGBColorSpace, Vector3,
+  Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, RGBAFormat, SRGBColorSpace, Vector3,
 } from 'three';
+
+import {frameShape,bindFrame} from './archive-joint-frame.js';
+import {createMountedEquipment,measureHardpoints} from './archive-mounted.js';
 
 const parts = {
   hips:null, torso:'hips', head:'torso',
@@ -63,24 +66,40 @@ async function loadAsset(id) {
   if (bind.$version) path.searchParams.set('v', bind.$version);
   const {scene} = await (await loader()).loadAsync(path.href);
   scene.updateMatrixWorld(true);
-  const plates = [];
+  const plates = [],shells={}, equipment=new Map((bind.$equipment || []).map(record=>[record.node,record]));
   scene.traverse(mesh => {
     if (!mesh.isMesh) return;
-    let bone = mesh, rifle = false;
+    let bone = mesh, rifle = false, mount;
     while (bone && !Object.hasOwn(parts, bone.name)) {
       if (bone.name === 'archiveRifle') rifle = true;
+      mount ||= equipment.get(bone.name);
       bone = bone.parent;
     }
     if (!bone) throw new Error(id + ' · 관절에 연결되지 않은 메시 ' + mesh.name);
     const [x,y,z] = bind[bone.name];
-    const matrix = new Matrix4().makeTranslation(-x,-y,-z).multiply(mesh.matrixWorld);
-    plates.push({name:mesh.name, bone:bone.name, rifle, geometry:mesh.geometry, material:mesh.material, matrix});
+    const pivot=mount?.pivot || [0,0,0];
+    const matrix = new Matrix4().makeTranslation(-x-pivot[0],-y-pivot[1],-z-pivot[2]).multiply(mesh.matrixWorld);
+    plates.push({name:mesh.name, bone:bone.name, rifle, mount, geometry:mesh.geometry, material:mesh.material, matrix});
+    if(!rifle && !mount)(shells[bone.name]||=[]).push({geometry:mesh.geometry,bind:mesh.matrixWorld});
+    for(const material of [mesh.material].flat()){
+      // Preserve authoring color space and mip selection on steep plates and markings.
+      for(const map of [material.map,material.normalMap,material.roughnessMap,material.metalnessMap]){
+        if(!map || map.anisotropy>=4 || map.magFilter!==LinearFilter)continue;
+        map.anisotropy=4;
+        if(map.generateMipmaps) map.minFilter=LinearMipmapLinearFilter;
+        map.needsUpdate=true;
+      }
+    }
   });
   if (!plates.length) throw new Error(id + ' 기체 장갑을 읽을 수 없습니다.');
+  const positions=Object.fromEntries(Object.keys(parts).map(k=>[k,new Vector3(...bind[k])]));
+  plates.frame=frameShape(positions,parts,shells);
+  plates.hardpoints=measureHardpoints(id,positions,shells);
   return plates;
 }
 
 function releaseAsset(plates) {
+  plates.frame?.geometry.dispose();
   const geometries = new Set(), materials = new Set(), textures = new Set();
   for (const plate of plates) {
     geometries.add(plate.geometry);
@@ -136,13 +155,17 @@ export function waitForArchiveRig(id) {
 // surfaces a sky reflection too, without replacing the battlefield environment.
 function reflectionSky() {
   if (sky) return sky;
-  const w=64, h=32, bytes=new Uint8Array(w*h*4);
+  const w=128, h=64, bytes=new Uint8Array(w*h*4);
   const ground=new Color(0x85786b), horizon=new Color(0xd1d8d6), top=new Color(0x91b0c6);
-  const sample=new Color();
+  const sample=new Color(),base=new Color(), softbox=new Color(0xfff3df), rim=new Color(0xd9edff);
   for (let y=0; y<h; y++) {
     const rise = 2*y/(h-1)-1;
-    sample.copy(horizon).lerp(rise>0?top:ground, Math.abs(rise)).convertLinearToSRGB();
+    base.copy(horizon).lerp(rise>0?top:ground, Math.abs(rise));
     for (let x=0; x<w; x++) {
+      const azimuth=2*Math.PI*x/w-Math.PI;
+      const panel=Math.exp(-((azimuth+.78)**2/.30+(rise-.42)**2/.055));
+      const strip=Math.exp(-((azimuth-1.67)**2/.075+(rise-.18)**2/.22));
+      sample.copy(base).lerp(softbox,panel*.83).lerp(rim,strip*.71).convertLinearToSRGB();
       const i=4*(y*w+x);
       bytes[i]=Math.round(255*sample.r); bytes[i+1]=Math.round(255*sample.g);
       bytes[i+2]=Math.round(255*sample.b); bytes[i+3]=255;
@@ -167,6 +190,8 @@ export function bindArchiveArmor(rig, shadows = true) {
   }
 
   let current=null, elements=[], palette=new Map(), lastAmount, lastColor;
+  const mounted=createMountedEquipment(rig);
+  let jointFrame=null;
   let rifleGrip=null, showRifle=true, aimRifle=false;
   const axis = bind.$rifleAxis && new Vector3(...bind.$rifleAxis).normalize();
   const muzzle = bind.$rifleMuzzle && new Vector3(...bind.$rifleMuzzle);
@@ -205,12 +230,15 @@ export function bindArchiveArmor(rig, shadows = true) {
         if (p.rifle && !rifleGrip) {
           rifleGrip=new Group();
           rifleGrip.name='archiveRifle';
+          rifleGrip.userData.axis=axis;rifleGrip.userData.muzzle=muzzle;
           rig.nodes.hand.add(rifleGrip);
           positionRifle();
         }
-        (p.rifle ? rifleGrip : rig.nodes[p.bone]).add(mesh);
+        (p.mount ? mounted.group(p.mount) : p.rifle ? rifleGrip : rig.nodes[p.bone]).add(mesh);
         elements.push(mesh);
       }
+      jointFrame=bindFrame(rig,plates.frame,shadows);
+      mounted.prepare(plates.hardpoints);
       lastAmount=undefined;
     }).catch(error => {
       if (current === slot) {
@@ -225,6 +253,8 @@ export function bindArchiveArmor(rig, shadows = true) {
     current.users--;
     current=null;
     for (const mesh of elements) mesh.removeFromParent();
+    jointFrame?.dispose();jointFrame=null;
+    mounted.clear();
     rifleGrip?.removeFromParent();
     rifleGrip=null;
     for (const mat of palette.values()) mat.dispose();
@@ -245,9 +275,13 @@ export function bindArchiveArmor(rig, shadows = true) {
   return {
     // Also reattach after a recoverable load error when a pilot retries.
     attach,
+    originalGun(){return rifleGrip;},
+    hardpoint(out,source,side,slot){return mounted.point(out,source,side,slot);},
+    hardpointDirection(out,source,side,slot){return mounted.point(out,source,side,slot,true);},
     equipment(state) {
-      const show = !state.weapon || ranged.has(state.weapon);
-      const aim = show && state.mode !== 'idle';
+      mounted.update(state);
+      const show = state.showOriginalRifle ?? (!state.weapon || ranged.has(state.weapon));
+      const aim = state.aimOriginalRifle ?? (show && state.mode !== 'idle');
       if (showRifle===show && aimRifle===aim) return;
       showRifle=show; aimRifle=aim;
       positionRifle();

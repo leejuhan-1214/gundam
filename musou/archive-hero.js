@@ -1,20 +1,26 @@
 import * as T from 'three';
 import {Hero} from 'dwg-original/src/game/hero.js';
+import {RY} from 'dwg-original/src/core/rig.js';
 import {Trail} from 'dwg-original/src/fx/fx.js';
 import {archiveDef} from './definitions.js';
 import {archiveAttacks} from './archive-attacks.js';
-import {fireArchiveShot} from './archive-fire.js';
+import {fireArchiveShot,updateArchiveGrip,clearArchiveGrip} from './archive-fire.js';
 import {ZeonTracers} from './zeon-tracers.js';
-import {archiveSpecials, createArchiveSpecialMoves, installArchiveSpecialFX, performArchiveSpecial} from './archive-specials.js';
+import {archiveSpecials, createArchiveSpecialMoves, installArchiveSpecialFX, performArchiveSpecial,
+  advanceArchiveSpecialMotion, getArchiveSalvoTargets} from './archive-specials.js';
 import {archiveBladeColor, createArchiveGear} from './archive-gear.js';
 
 const drives = {
   balanced:{hp:1280,run:10.2,boostSpeed:24.8,sprintSpeed:19.4,boostTime:2.05,defense:.96},
-  speed:{hp:1210,run:11.5,boostSpeed:27.4,sprintSpeed:21.4,boostTime:2.18,defense:1.01},
-  heavy:{hp:1510,run:9.45,boostSpeed:23.8,sprintSpeed:18.2,boostTime:1.98,defense:.87},
-  support:{hp:1320,run:9.8,boostSpeed:24,sprintSpeed:19,boostTime:2.04,defense:.93},
+  speed:{hp:1210,run:11.5,boostSpeed:27.4,sprintSpeed:21.4,boostTime:2.18,defense:1.01,
+    gait:{stride:1.50,lift:[.11,.29],crouch:.022,turn:.14}},
+  heavy:{hp:1510,run:9.45,boostSpeed:23.8,sprintSpeed:18.2,boostTime:1.98,defense:.87,
+    gait:{stride:1.37,duty:[.60,.38],lift:[.085,.24],turn:.105,lean:.20,bob:.014}},
+  support:{hp:1320,run:9.8,boostSpeed:24,sprintSpeed:19,boostTime:2.04,defense:.93,
+    gait:{stride:1.40,turn:.09,roll:.038,arm:[.055,.065],lean:.20}},
 };
-const gunTokens=['rifle','sniper','gatling','launcher','cannon'];
+const gunTokens=['rifle','sniper','gatling','launcher','cannon','machinegun','hypermega','bazooka'];
+const trackingMounts=new Set(['remote','vsbr','fullburst','rail','plasma','cannon']);
 const meleeTokens=new Set(['saber','dual','katana','scythe','mace','axe','claw']);
 
 class ArchiveHero extends Hero {
@@ -26,7 +32,9 @@ class ArchiveHero extends Hero {
     this.profile=archiveAttacks(this.suit.id);
     this.loadout=createArchiveGear(this,this.profile);
     this.lastWeapon=this.profile.rangedWeapon;
-    this.frame={mode:'idle',weapon:this.lastWeapon,progress:0,moving:false,active:false};
+    this.frame={mode:'idle',weapon:this.lastWeapon,progress:0,moving:false,active:false,
+      dt:0,elapsed:0,duration:0,moveName:'',target:null};
+    this.aimPoint=new T.Vector3();
     this.edgeBase=new T.Vector3();this.edgeTip=new T.Vector3();
     this.bladeTrails=['R','L'].map(()=>{
       const trail=new Trail(this.scene,archiveBladeColor(this.suit),9);
@@ -53,12 +61,35 @@ class ArchiveHero extends Hero {
     this.onInterrupt();
   }
   onInterrupt(){
+    clearArchiveGrip(this);
+    this.archiveStep=null;
+    this.archiveCast=null;
     for(const trail of this.bladeTrails){
       trail.hist.length=0;trail.intensity=0;trail.mesh.visible=false;
     }
   }
-  onMoveStart(m,weapon){if(weapon)this.lastWeapon=weapon;}
-  onWeapon(weapon){if(weapon)this.lastWeapon=weapon;}
+  startMove(name,dir){
+    const secondAirStrike=name==='JA' && this.state==='attack' && this.moveName==='JA' && this.moves.JA2;
+    super.startMove(secondAirStrike?'JA2':name,dir);
+  }
+  onMoveStart(m,weapon){
+    clearArchiveGrip(this);
+    this.equipmentTarget=null;
+    this.onWeapon(weapon);
+  }
+  onWeapon(weapon){
+    if(!weapon)return;
+    this.lastWeapon=weapon;
+    if(trackingMounts.has(weapon))this.equipmentTarget=this.aimAt(this.aimYaw,48,Math.PI);
+  }
+  onMoveTick(m,t,prevT,dt){
+    // Projectiles sample the animated barrel before the render pass.
+    advanceArchiveSpecialMotion(this,t);
+    this.rig.root.position.copy(this.pos);
+    this.rig.root.rotation.y=this.heading;
+    this.preVisuals(dt,true);
+    updateArchiveGrip(this,m,t,prevT);
+  }
   fire(shot){fireArchiveShot(this,shot);}
   suitEvent(event,arg){performArchiveSpecial(this,event,arg);}
   muzzle(out){return this.loadout.muzzle(out);}
@@ -68,6 +99,18 @@ class ArchiveHero extends Hero {
     frame.mode=this.state==='musou'?'special':active?(meleeTokens.has(w)||w==='kick'||w==='shield'?'melee':'ranged'):'idle';
     frame.weapon=w;
     frame.active=active;
+    frame.dt=active && frame.moveName===this.moveName && frame.elapsed===this.moveT?0:dt;
+    frame.moveName=active?this.moveName:'';
+    frame.elapsed=active?this.moveT:0;
+    frame.duration=active?this.move.dur:0;
+    frame.world=this.game.world;
+    if(this.game.net?.role!=='guest'){
+      const tracksTarget=active && (trackingMounts.has(w)||this.state==='musou'&&this.equipmentTarget);
+      const tracked=tracksTarget && (this.game.lockTarget?.(this) || this.aimTgt || this.equipmentTarget);
+      const p=tracked && tracked.alive!==false && (tracked.pos || tracked);
+      frame.target=p?this.aimPoint.set(p.x,(p.y??0)+1.65,p.z):null;
+      frame.salvoTargets=this.suit.id==='freedom' && this.state==='musou'?getArchiveSalvoTargets(this):null;
+    }
     frame.moving=Math.hypot(this.vel.x,this.vel.z)>1;
     frame.progress=active && this.move?.dur ? Math.min(1,this.moveT/this.move.dur) : 0;
     this.loadout.update(frame);
@@ -85,13 +128,44 @@ class ArchiveHero extends Hero {
   }
   netExtras(){
     const state={aw:this.wpn||this.lastWeapon,at:this.moveT};
+    if(this.frame.target)state.fp=this.frame.target.toArray();
+    if(this.frame.salvoTargets)state.fs=this.frame.salvoTargets.map(point=>point.toArray());
     if(this.archiveTracers?.rounds.length)state.ab=this.archiveTracers.snapshot();
     return state;
+  }
+  applyNet(s,dt){
+    const n=this.net, blend=Math.min(1,(this.game.netAge||0)/.05);
+    if(n && blend<1){
+      // A completed spinning cut can end at 2π. Blend back to the next
+      // stance across the nearest angle, keeping the planted body upright.
+      for(let i=0;i<s.pose.length;i++){
+        if(i===RY)continue;
+        const delta=n.npose[i]-n.pose[i];
+        if(Math.abs(delta)>Math.PI)s.pose[i]=n.pose[i]+Math.atan2(Math.sin(delta),Math.cos(delta))*blend;
+      }
+    }
+    super.applyNet(s,dt);
   }
   applyNetExtras(s,dt){
     this.wpn=s.aw||this.profile.rangedWeapon;
     this.lastWeapon=this.wpn;
-    this.moveT=s.at||0;
+    const elapsed=s.at||0;
+    // The netcode interpolates body poses over a snapshot interval. Use the
+    // same clock for equipment, including both halves of a repeated shot.
+    if(this.net?.s!==this.equipmentSnapshot || !this.net){
+      const continued=this.equipmentMove===s.mv && elapsed>=this.equipmentEnd;
+      this.equipmentStart=continued?this.moveT:elapsed;
+      this.equipmentEnd=elapsed;
+      this.equipmentMove=s.mv;
+      this.equipmentSnapshot=this.net?.s;
+    }
+    this.moveT=T.MathUtils.lerp(this.equipmentStart,this.equipmentEnd,Math.min(1,(this.game.netAge||0)/.05));
+    this.frame.target=s.fp?this.aimPoint.fromArray(s.fp):null;
+    if(s.fs){
+      this.netSalvo??=Array.from({length:5},()=>new T.Vector3());
+      this.frame.salvoTargets=this.netSalvo;
+      s.fs.forEach((point,i)=>this.netSalvo[i]?.fromArray(point));
+    }else this.frame.salvoTargets=null;
     if(s.ab?.length || this.archiveTracers)this.rounds().replay(s.ab,Math.min(.05,this.game.netAge||0));
     this.preVisuals(dt,!!this.move);
     this.rig.root.updateMatrixWorld(true);

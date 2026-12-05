@@ -67,12 +67,43 @@ function bridgeAssetOrigin() {
   };
 }
 
+// The original post pass simulates a 48-level display. Preserve the color
+// gradients and small markings on the articulated models at battle distance.
+async function preparePicture() {
+  const {POST} = await import('dwg-original/src/post.js');
+  Object.assign(POST, {
+    levels:255, dither:.45, grain:0, focusBand:.62, nearBlur:.75, farBlur:.85,
+    bloom:.47, bloomRadius:.28, bloomThreshold:1.03, sat:1.04,
+  });
+}
+
+function fitDisplay(game) {
+  const budget = game.isTouch ? 1800000 : 3600000;
+  const resize = game.resize.bind(game);
+  let initial=true;
+  game.resize=()=>{
+    const size=game.viewport();
+    if(!size)return;
+    const pixels=size[0]*size[1];
+    game.maxPixelRatio=Math.max(game.minPixelRatio,Math.min(devicePixelRatio,2,Math.sqrt(budget/pixels)));
+    const ratio=initial?game.maxPixelRatio:Math.min(game.pixelRatio,game.maxPixelRatio);
+    initial=false;
+    if(game.pixelRatio!==ratio){
+      game.pixelRatio=ratio;
+      game.renderer.setPixelRatio(ratio);
+    }
+    resize();
+  };
+  game.resize();
+}
+
 async function start() {
   await mountInterface();
   bridgeAssetOrigin();
   const { prepareMusouModels } = await import('./models.js');
-  await prepareMusouModels();
+  await Promise.all([prepareMusouModels(),preparePicture()]);
   await import('dwg-original/src/main.js');
+  fitDisplay(window.game);
 }
 
 start().catch(error => {

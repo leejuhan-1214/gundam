@@ -1,7 +1,7 @@
 // The host uses the same replicated projectiles and target collision as the original pilots.
 import {Vector3} from 'three';
 
-const from=new Vector3(), target=new Vector3(), direction=new Vector3(), mount=new Vector3();
+const from=new Vector3(), target=new Vector3(), direction=new Vector3(), gripPoint=new Vector3();
 const up=new Vector3(0,1,0);
 const beams = {
   beam:{dmg:24,kb:3.5,up:.7,w:.83,r:.54,speed:112,max:.54,pierce:2},
@@ -11,16 +11,12 @@ const beams = {
   bit:{dmg:18,kb:1.2,up:.3,w:.58,r:.48,speed:110,max:.49,pierce:2},
 };
 function muzzlePosition(hero,shot) {
+  if(hero.loadout.mount?.(from,shot.from,shot.side,shot.slot))return from;
   const nodes=hero.rig.nodes, side=shot.side, left=side===1;
   switch (shot.from) {
     case 'orbit': {
-      // Individual pods cross the pilot's shoulders and fire from distinct bearings.
-      const a=.60+shot.slot*.97;
-      nodes.torso.localToWorld(mount.set(side*.52,.55,-.43));
-      nodes.torso.localToWorld(from.set(side*(2.35+.65*Math.sin(a)),1.55+.65*Math.cos(a),.65+Math.sin(a)*1.8));
-      hero.game.fx.streak(mount,from,hero.suit.spColor??0x8fe7ff);
-      hero.game.fx.star(from,0xb3f6ff,.58);
-      return from;
+      // Used only during the brief interval before the streamed armor is available.
+      return nodes.torso.localToWorld(from.set(side*.78,1.02,-.55));
     }
     case 'battery':
       if(shot.slot<2) return nodes.torso.localToWorld(from.set(side*.87,.98,.85));
@@ -38,7 +34,8 @@ export function fireArchiveShot(hero,shot) {
   const game=hero.game;
   const kind=shot.archive, power=shot.power??1;
   const reach=kind==='precision' || kind==='rail' ? 80 : kind==='pellet' ? 25 : 52;
-  const enemy=hero.aimAt(hero.aimYaw,reach,1.28);
+  const held=hero.held?.holder===hero ? hero.held : null;
+  const enemy=held || hero.aimAt(hero.aimYaw,reach,1.28);
   const aim=enemy?.pos || enemy;
   if(aim) target.set(aim.x,(aim.y??0)+1.65,aim.z);
   else {
@@ -52,8 +49,15 @@ export function fireArchiveShot(hero,shot) {
   if(shot.from==='hand' && hero.gunOut()) {
     hero.aimShot(Math.atan2(target.x-hero.pos.x,target.z-hero.pos.z),enemy);
     hero.aimGunTo(target.x,target.y,target.z,from);
-  } else muzzlePosition(hero,shot);
+  }
+  muzzlePosition(hero,shot);
   direction.subVectors(target,from).normalize();
+  if(held){
+    const powerAtContact=beams[kind]?.dmg ?? (kind==='shell'?36:16);
+    hero.archiveGripDamage=(hero.archiveGripDamage||0)+powerAtContact*power*game.combat.dmgMul(hero);
+    game.fx.hit(target,hero.suit.hitColor??0xff83da,false);
+    game.combat.registerHits(1,{stop:0},hero);
+  }
   if(shot.angle)direction.applyAxisAngle(up,shot.angle);
   if(kind==='missile') {
     const tracked=enemy?.alive ? enemy : game.commanders.list.find(c=>c.alive && c.pos.x===aim?.x && c.pos.z===aim?.z);
@@ -73,4 +77,47 @@ export function fireArchiveShot(hero,shot) {
   game.fx.muzzle(from,direction,ballistic ? 0xffb466 : hero.suit.hitColor??0xff83da,big?1.18:.46);
   if(!shot.angle || shot.slot===0) game.audio.play(ballistic ? (big?'bazooka':'mg') : (big?'spray_cs':'spray'),{at:from,vol:big ? .74 : .37});
   return true;
+}
+
+
+// A held soldier is excluded by the crowd's ordinary projectile sweep. Bank the actual shots'
+// contact damage while it is restrained and commit it exactly once on release or interruption.
+export function clearArchiveGrip(hero,throwTarget=false){
+  const held=hero.held;
+  if(held?.holder===hero && held.state==='held'){
+    const speed=throwTarget?5.1:0;
+    hero.game.crowd.fling(held,Math.sin(hero.heading)*speed,throwTarget?3.5:1,Math.cos(hero.heading)*speed,
+      hero.archiveGripDamage||0,throwTarget);
+  }
+  hero.held=null;
+  hero.archiveGripDamage=0;
+}
+export function updateArchiveGrip(hero,move,t,prev){
+  const grip=move.grip;
+  if(!grip)return;
+  if(prev<grip.at && t>=grip.at){
+    const {crowd,combat}=hero.game,fx=Math.sin(hero.heading),fz=Math.cos(hero.heading);
+    let closest=null,dist=4.1;
+    for(const enemy of crowd.grid.query(hero.pos.x,hero.pos.z,dist+1,combat.tmp)){
+      if(!enemy.alive || ['held','dying','drop'].includes(enemy.state) || Math.abs(enemy.y-hero.pos.y)>2.8)continue;
+      const dx=enemy.x-hero.pos.x,dz=enemy.z-hero.pos.z,d=Math.hypot(dx,dz);
+      if(d>=dist || dx*fx+dz*fz<d*.18)continue;
+      closest=enemy;dist=d;
+    }
+    if(closest){
+      hero.held=closest;
+      hero.archiveGripDamage=0;
+      crowd.hold(closest,hero);
+      combat.registerHits(1,{stop:1},hero);
+    }
+  }
+  if(!hero.held || hero.held.holder!==hero)return;
+  if(t>=grip.release && hero.firedShots>=move.shots.length){
+    clearArchiveGrip(hero,true);return;
+  }
+  const {handL,fArmL}=hero.rig.nodes,hand=handL||fArmL;
+  hand.getWorldPosition(gripPoint);
+  const fx=Math.sin(hero.heading),fz=Math.cos(hero.heading);
+  hero.game.crowd.place(hero.held,gripPoint.x+fx*.68,Math.max(0,gripPoint.y-1.35),gripPoint.z+fz*.68,
+    hero.heading+Math.PI,-.14);
 }
