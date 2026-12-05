@@ -1,6 +1,10 @@
+import {P,Clip} from 'dwg-original/src/core/rig.js';
+import {BLADE} from 'dwg-original/src/game/moves.js';
+
 // Hull, drive and weapon output are balanced separately. The underlying move lists
 // retain their own animation timing, ammo pattern, projectiles and special effects.
 const nativeDrives = {
+  gundam:{},
   guncannon: {hp:1300, defense:.95, run:9.4, boostSpeed:23.1, boostTime:1.96, sprintSpeed:18, power:1.07},
   gm:        {hp:1220, defense:.98, run:9.7, boostSpeed:23.6, boostTime:2.05, sprintSpeed:18.7, power:1.36},
   ball:      {hp:1200, defense:1, run:9.4, boostSpeed:24.8, boostTime:2.12, sprintSpeed:18.2, power:1.34},
@@ -26,7 +30,6 @@ const weapons = {
   zgok:{opening:32,strike:1.12,finish:1.03,reach:1.32,sp:3.9,air:2.6,charge:1.91},
   guntank:{sp:1.14},
   sazabi:{opening:50,reach:1.14,strike:1.13,tap:.35,sp:1.04},
-  freedom:{opening:28,reach:1.13,tap:.59,sp:.81},
   'gundam-f91':{opening:47,reach:1.16,tap:.56,sp:1.64},
   sinanju:{tap:.57,sp:1.90},
   'hi-nu':{opening:48,reach:1.16,tap:.59,sp:.91},
@@ -37,19 +40,48 @@ const weapons = {
   'gundam-ground-type':{reach:1.10,finish:1.08,tap:.70,sp:2.12},
   'ex-s-gundam':{opening:50,reach:1.22,strike:1.09,finish:.87,volley:.63,tap:.47,sp:1.55},
   virtue:{opening:46,reach:1.22,tap:.75,sp:1.62},
-  'dynames-repair-iii':{opening:54,reach:1.22,strike:.90,finish:.84,volley:.53,tap:.46,sp:1.53},
 };
 // Eight seconds of normal / ranged fire into one target at 60 Hz. Matching the
 // RX-78-2 reference card (600 in each column) keeps the select screen comparable.
 const cardDamage={
-  gundam:[460,312], guncannon:[513,320], ball:[462,323], gm:[476,318], zaku:[488,358],
-  gouf:[499,355], zgok:[501,293], guntank:[475,370], sazabi:[479,377], freedom:[471,340],
-  'gundam-f91':[515,336], sinanju:[459,342], 'hi-nu':[473,340], 'gundam-mk-ii':[473,322],
-  'zeta-gundam':[486,328], 'gundam-alex':[499,345], 'gundam-ez8':[500,343],
-  'gundam-ground-type':[470,351], 'ex-s-gundam':[445,365], virtue:[447,360], 'dynames-repair-iii':[464,374],
+  gundam:[460,195], guncannon:[513,209], ball:[462,226], gm:[476,230], zaku:[488,233],
+  gouf:[499,254], zgok:[501,195], guntank:[475,236], sazabi:[479,240],
+  'gundam-f91':[515,202], sinanju:[459,205], 'hi-nu':[473,212], 'gundam-mk-ii':[473,205],
+  'zeta-gundam':[486,205], 'gundam-alex':[499,246], 'gundam-ez8':[500,251],
+  'gundam-ground-type':[470,257], 'ex-s-gundam':[445,244], virtue:[447,264],
 };
 const tankConfig = {id:'guntank', pilot:'hayato', hp:1500, defense:.90, run:8.8};
 const fitted=Symbol('sortie balance');
+
+const meleeWeapons=new Set(['saber','sabers','dual','axe','sword','hawk','kick','shield','claw','javelin','hammer','rod']);
+const swingJoints=[[P.torso,.25],[P.uArmR,.21],[P.fArmR,.14],[P.uArmL,.21],[P.fArmL,.14],
+  [P.thighR,.12],[P.thighL,.12]];
+function isMeleePose(move,t){
+  let w=move.saber?'saber':null;
+  for(const [when,token] of move.wpn||[]){
+    if(when>t)break;
+    w=token;
+  }
+  return meleeWeapons.has(w)||(!w&&!move.shots?.length);
+}
+function accentMelee(move){
+  if(!move.hits?.length || !move.clip?.keys.some(k=>isMeleePose(move,k.t)))return move.clip;
+  const clip=Object.create(Clip.prototype),rest=move.clip.keys[0].pose;
+  clip.dur=move.clip.dur;
+  clip.keys=move.clip.keys.map(key=>{
+    if(!isMeleePose(move,key.t))return key;
+    const pose=key.pose.slice();
+    for(const [part,gain] of swingJoints){
+      for(let axis=0;axis<3;axis++){
+        const i=part*3+axis;
+        pose[i]+=Math.max(-.27,Math.min(.27,(pose[i]-rest[i])*gain));
+      }
+    }
+    // Hold anticipation and follow-through visibly without moving the impact cue.
+    return {...key,pose,ease:t=>key.ease(Math.max(0,Math.min(1,(t-.12)/.73)))};
+  });
+  return clip;
+}
 
 function fitMoves(moves,unit) {
   if(!moves)return;
@@ -58,7 +90,13 @@ function fitMoves(moves,unit) {
     const tap=move.shot;
     const strike=(/^C[2-6]/.test(name)?unit.finish:unit.strike)??1;
     const shot=(tap?unit.tap:unit.volley)??1;
-    const fit={...move};
+    const fit={...move,clip:accentMelee(move)};
+    if(tap){
+      const repeat=name!=='C1';
+      const recovery=repeat?.24:.13;
+      fit.chain=move.chain+recovery;
+      fit.dur=move.dur+recovery;
+    }
     const reach=unit.reach??1;
     if(move.hits && (strike!==1 || reach!==1))fit.hits=move.hits.map(hit=>{
       const contact={...hit,dmg:hit.dmg*strike};
@@ -119,6 +157,10 @@ export function withGundamPower(entry) {
   }
   let cls=SortieSuit;
   if(entry.id==='gm')cls=class SortieGM extends SortieSuit {
+    setBlade(amount){
+      super.setBlade(amount);
+      this.blade.scale.z=Math.max(.001,BLADE*amount);
+    }
     fire(round){
       // The native fan uses a fixed beam spec. Set each pellet's damage at launch
       // so all five can still connect point-blank and separate at long range.
@@ -128,6 +170,8 @@ export function withGundamPower(entry) {
     }
   };
   if(entry.id==='guntank')cls=class SortieTank extends SortieSuit {
+    burst(){super.burst();this.cool+=.20;}
+    cannon(){super.cannon();this.cool+=.28;}
     drive(dt,dir,mul){super.drive(dt,dir,mul*cfg.run/native.run);}
     dodge(dir){
       super.dodge(dir);

@@ -2,20 +2,13 @@
 
 게임용으로 이식한 모델
 
-아래 13개 GLB는 원본 모델을 경량화하고, 원본의 색과 표면 디테일을 살려 보행·전투용 관절과 무장 장착점을 배치한 파생 모델입니다. F91의 베스바와 사자비·하이뉴 건담의 판넬 등은 원본 메시에서 분리해 움직이도록 가공했습니다. 게임 안에서 장갑 사이의 가동 프레임과 추가 손무장을 조립합니다. 각 파생 GLB와 그 모델을 렌더링한 선택 카드에는 해당 항목에 표기한 원본과 동일한 라이선스가 적용됩니다.
+아래 11개 GLB는 원본 모델을 경량화하고, 원본의 색과 표면 디테일을 살려 보행·전투용 관절과 무장 장착점을 배치한 파생 모델입니다. F91의 베스바와 사자비·하이뉴 건담의 판넬 등은 원본 메시에서 분리해 움직이도록 가공했습니다. 게임 안에서 장갑 사이의 가동 프레임과 추가 손무장을 조립합니다. 각 파생 GLB와 그 모델을 렌더링한 선택 카드에는 해당 항목에 표기한 원본과 동일한 라이선스가 적용됩니다.
 
 사자비 · sazabi.glb
 gundam Sazabi ver ka / cosmos28
 https://sketchfab.com/3d-models/gundam-sazabi-ver-ka-5d707cf9ba9c4cb88cd942f97c7bf65c
 CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
 배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-074/5d707cf9ba9c4cb88cd942f97c7bf65c.glb
-
-프리덤 건담 · freedom.glb
-Freedom Gundam / Ammer
-무채색 원본에 ZGMF-X10A의 흰 장갑, 남색 동체, 청색 날개와 적색·황색 포인트를 추가했습니다.
-https://sketchfab.com/3d-models/freedom-gundam-e04d497c3765423886597443b4ce825e
-CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
-배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-153/e04d497c3765423886597443b4ce825e.glb
 
 건담 F91 · gundam-f91.glb
 F91 Gundam / JUSTGAME
@@ -43,6 +36,7 @@ CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
 
 Z 건담 · zeta-gundam.glb
 msz-006 Zeta Gundam / cosmos28
+게임용 수정 · 원본의 좌우 윙 바인더와 꼬리날개를 개별 관절로 분리했습니다. 변형용 실드와 돌격 동작을 추가했습니다.
 https://sketchfab.com/3d-models/msz-006-zeta-gundam-c79a648bdd1b4ccfbf11f2dc5f836a66
 CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
 배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-109/c79a648bdd1b4ccfbf11f2dc5f836a66.glb
@@ -76,9 +70,3 @@ Gundam Virtue / cosmos28
 https://sketchfab.com/3d-models/gundam-virtue-7f3bc6b2e4544c809a6bfd4cf77db777
 CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
 배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-099/7f3bc6b2e4544c809a6bfd4cf77db777.glb
-
-건담 듀나메스 리페어 III · dynames-repair-iii.glb
-Gundam Dynames Repair 3 / ayoc
-https://sketchfab.com/3d-models/gundam-dynames-repair-3-5144720a899c48a181e17d455ac1f421
-CC BY-NC-SA 4.0 / https://creativecommons.org/licenses/by-nc-sa/4.0/
-배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-039/5144720a899c48a181e17d455ac1f421.glb

@@ -1,5 +1,6 @@
 // Hilts are measured from the palm. Recorded blade endpoints drive the combat trail.
 import * as T from 'three';
+import {BLADE} from 'dwg-original/src/game/moves.js';
 import {casting} from './roster-armor.js';
 
 const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.44});
@@ -7,17 +8,15 @@ const forward=[Math.PI/2,0,0];
 const pink=0xff83bc, gold=0xffd258;
 const cache=new Map(), beamMaterials=new Map();
 const hilts={
-  'gundam-mk-ii':{body:0xcbd0cc,ring:0x78848b,length:1.88,square:true},
-  'zeta-gundam':{body:0xd3d7d5,ring:0x787d89,length:1.98},
-  'gundam-f91':{body:0xe3e2db,ring:0x9c9c98,length:1.74},
-  'gundam-alex':{body:0xd4dce2,ring:0x82909d,length:1.76},
-  'gundam-ez8':{body:0xb2b6ae,ring:0x777d78,length:1.72},
-  'gundam-ground-type':{body:0xc3c5b9,ring:0x777f79,length:1.73},
-  'ex-s-gundam':{body:0xdedbce,ring:0x7d838a,length:1.92},
-  'hi-nu':{body:0x8a88a8,ring:0x65677c,length:1.98,doubleEmitter:true},
-  freedom:{body:0xe3e2df,ring:0xb1a9a6,length:1.90,prongs:true},
-  virtue:{body:0xebe9dc,ring:0xc4c0a7,length:1.95,gn:true},
-  'dynames-repair-iii':{body:0x4d5954,ring:0x89958a,length:1.96,gn:true},
+  'gundam-mk-ii':{body:0xcbd0cc,ring:0x78848b,square:true},
+  'zeta-gundam':{body:0xd3d7d5,ring:0x787d89},
+  'gundam-f91':{body:0xe3e2db,ring:0x9c9c98},
+  'gundam-alex':{body:0xd4dce2,ring:0x82909d},
+  'gundam-ez8':{body:0xb2b6ae,ring:0x777d78},
+  'gundam-ground-type':{body:0xc3c5b9,ring:0x777f79},
+  'ex-s-gundam':{body:0xdedbce,ring:0x7d838a},
+  'hi-nu':{body:0x8a88a8,ring:0x65677c,doubleEmitter:true},
+  virtue:{body:0xebe9dc,ring:0xc4c0a7,gn:true},
 };
 
 export function archiveBladeColor(suit){
@@ -47,7 +46,7 @@ function taperedBeam(group,length,base,r,color,halo=false) {
 }
 function saber(id,group){
   const h=hilts[id];if(!h)return false;
-  const a=casting(T,1),r=h.gn?.061:.055,base=h.prongs?.301:.265;
+  const a=casting(T,1),r=h.gn?.061:.055,base=.265;
   if(h.square){
     a.box(h.body,[0,0,-.015],[.10,.095,.34]);
     a.box(h.ring,[0,0,.174],[.125,.114,.088]);
@@ -58,13 +57,12 @@ function saber(id,group){
   a.cylinder(h.ring,[0,0,.210],r*1.31,r*1.04,.073,forward,18);
   a.cylinder(h.body,[0,0,.248],r*.94,r*1.31,.035,forward,18);
   if(h.doubleEmitter)a.cylinder(h.ring,[0,0,-.22],r*1.19,r,.060,forward,16);
-  if(h.prongs)for(const s of [-1,1])a.box(h.body,[s*.061,0,.266],[.025,.055,.11]);
   if(h.gn)for(const s of [-1,1])a.box(0x9dad80,[s*r,0,.106],[.014,.024,.097]);
   solid(group,a);
-  taperedBeam(group,h.length,base,r*.97,pink,true);
-  taperedBeam(group,h.length*1.004,base,r*.57,0xffd9e8);
+  taperedBeam(group,BLADE,base,r*1.47,pink,true);
+  taperedBeam(group,BLADE,base,r*.81,0xffd9e8);
   group.userData.edgeBase=new T.Vector3(0,0,base);
-  group.userData.edgeTip=new T.Vector3(0,0,base+h.length*1.004);
+  group.userData.edgeTip=new T.Vector3(0,0,base+BLADE);
   return true;
 }
 function axe(id,group) {

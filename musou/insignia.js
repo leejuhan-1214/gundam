@@ -6,7 +6,7 @@ const cardVersion = 'fd9d84f03d9f';
 export const UNITS = [...portraits, ...Object.keys(aliases), ...archiveUnits.map(unit=>unit.id)];
 
 export function unitSprite(id) {
-  if (archiveUnitById.has(id)) return new URL('./cards/archive/' + id + '.webp?v=caeec764e42b', import.meta.url).href;
+  if (archiveUnitById.has(id)) return new URL('./cards/archive/' + id + '.webp?v=cfbaa62d172a', import.meta.url).href;
   const design = aliases[id] ?? id;
   if (!portraits.includes(design)) return '';
   const image = new URL('./cards/' + design + '.webp', import.meta.url);

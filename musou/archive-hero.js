@@ -2,12 +2,13 @@ import * as T from 'three';
 import {Hero} from 'dwg-original/src/game/hero.js';
 import {RY} from 'dwg-original/src/core/rig.js';
 import {Trail} from 'dwg-original/src/fx/fx.js';
+import {advanceWaveRider} from './wave-rider.js';
 import {archiveDef} from './definitions.js';
 import {archiveAttacks} from './archive-attacks.js';
 import {fireArchiveShot,updateArchiveGrip,clearArchiveGrip} from './archive-fire.js';
 import {ZeonTracers} from './zeon-tracers.js';
 import {archiveSpecials, createArchiveSpecialMoves, installArchiveSpecialFX, performArchiveSpecial,
-  advanceArchiveSpecialMotion, getArchiveSalvoTargets} from './archive-specials.js';
+  advanceArchiveSpecialMotion} from './archive-specials.js';
 import {archiveBladeColor, createArchiveGear} from './archive-gear.js';
 
 const drives = {
@@ -43,6 +44,9 @@ class ArchiveHero extends Hero {
     });
     this.loadout.update(this.frame);
   }
+  gunOut(){
+    return !(this.suit.id==='zeta-gundam'&&this.state==='musou')&&super.gunOut();
+  }
   rounds(){
     if(!this.archiveTracers){
       this.archiveTracers=new ZeonTracers(this);
@@ -63,6 +67,7 @@ class ArchiveHero extends Hero {
   onInterrupt(){
     clearArchiveGrip(this);
     this.archiveStep=null;
+    this.waveRun=null;
     this.archiveCast=null;
     for(const trail of this.bladeTrails){
       trail.hist.length=0;trail.intensity=0;trail.mesh.visible=false;
@@ -74,6 +79,7 @@ class ArchiveHero extends Hero {
   }
   onMoveStart(m,weapon){
     clearArchiveGrip(this);
+    this.waveRun=null;
     this.equipmentTarget=null;
     this.onWeapon(weapon);
   }
@@ -84,7 +90,8 @@ class ArchiveHero extends Hero {
   }
   onMoveTick(m,t,prevT,dt){
     // Projectiles sample the animated barrel before the render pass.
-    advanceArchiveSpecialMotion(this,t);
+    if(this.suit.id==='zeta-gundam')advanceWaveRider(this,t);
+    else advanceArchiveSpecialMotion(this,t);
     this.rig.root.position.copy(this.pos);
     this.rig.root.rotation.y=this.heading;
     this.preVisuals(dt,true);
@@ -109,7 +116,6 @@ class ArchiveHero extends Hero {
       const tracked=tracksTarget && (this.game.lockTarget?.(this) || this.aimTgt || this.equipmentTarget);
       const p=tracked && tracked.alive!==false && (tracked.pos || tracked);
       frame.target=p?this.aimPoint.set(p.x,(p.y??0)+1.65,p.z):null;
-      frame.salvoTargets=this.suit.id==='freedom' && this.state==='musou'?getArchiveSalvoTargets(this):null;
     }
     frame.moving=Math.hypot(this.vel.x,this.vel.z)>1;
     frame.progress=active && this.move?.dur ? Math.min(1,this.moveT/this.move.dur) : 0;
@@ -129,7 +135,6 @@ class ArchiveHero extends Hero {
   netExtras(){
     const state={aw:this.wpn||this.lastWeapon,at:this.moveT};
     if(this.frame.target)state.fp=this.frame.target.toArray();
-    if(this.frame.salvoTargets)state.fs=this.frame.salvoTargets.map(point=>point.toArray());
     if(this.archiveTracers?.rounds.length)state.ab=this.archiveTracers.snapshot();
     return state;
   }
@@ -161,11 +166,6 @@ class ArchiveHero extends Hero {
     }
     this.moveT=T.MathUtils.lerp(this.equipmentStart,this.equipmentEnd,Math.min(1,(this.game.netAge||0)/.05));
     this.frame.target=s.fp?this.aimPoint.fromArray(s.fp):null;
-    if(s.fs){
-      this.netSalvo??=Array.from({length:5},()=>new T.Vector3());
-      this.frame.salvoTargets=this.netSalvo;
-      s.fs.forEach((point,i)=>this.netSalvo[i]?.fromArray(point));
-    }else this.frame.salvoTargets=null;
     if(s.ab?.length || this.archiveTracers)this.rounds().replay(s.ab,Math.min(.05,this.game.netAge||0));
     this.preVisuals(dt,!!this.move);
     this.rig.root.updateMatrixWorld(true);

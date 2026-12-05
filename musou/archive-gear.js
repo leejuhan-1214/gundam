@@ -1,11 +1,12 @@
 // Articulated gallery gear uses the source rifle when present. Alternate weapons
 // mount to the same animated wrist as that rifle, and expose their own firing tips.
+import {waveRiderRig} from './wave-rider.js';
 import {Group,Vector3} from 'three';
 import {makeArchiveGun} from './archive-support-guns.js';
 import {makeArchiveBlade} from './archive-blades.js';
 export {archiveBladeColor} from './archive-blades.js';
 
-const original=new Set(['gundam-mk-ii','hi-nu','gundam-f91','freedom','sinanju','dynames-repair-iii']);
+const original=new Set(['gundam-mk-ii','hi-nu','gundam-f91','sinanju']);
 const baseGuns=new Set(['sazabi','gundam-ground-type','virtue','ex-s-gundam','gundam-ez8','zeta-gundam']);
 const bare=new Set(['kick','shield','claw']);
 const melee=new Set(['saber','axe','dual']);
@@ -54,6 +55,7 @@ export function createArchiveGear(hero,profile) {
   const right=nodes.hand,left=nodes.handL??nodes.fArmL,variants=new Map();
   const mounts=id==='gundam-alex'?[wristMount(nodes.fArmR,right,-1),wristMount(nodes.fArmL,left,1)]:null;
   let last=profile.rangedWeapon,choice,active=null,leftItem,leftAxe,grenade,grenadeActive=false;
+  const changeForm=id==='zeta-gundam'?waveRiderRig(rig):null;
   const stateForRig={};
 
   function switchTo(key) {
@@ -66,8 +68,7 @@ export function createArchiveGear(hero,profile) {
       const mesh=melee.has(key)?makeArchiveBlade(id,key):makeArchiveGun(key);
       if(!mesh)return;
       variants.set(key,mesh);
-      const grip=key==='saber'&&profile.saberHand==='L'?left:right;
-      grip.add(mesh);
+      right.add(mesh);
     }
     active=variants.get(key);
     active.visible=true;
@@ -96,6 +97,7 @@ export function createArchiveGear(hero,profile) {
     Object.assign(stateForRig,state);
     stateForRig.showOriginalRifle=key==='original';
     stateForRig.aimOriginalRifle=key==='original'&&state.mode!=='idle';
+    changeForm?.(state,active);
     rig.updateArchiveEquipment?.(stateForRig);
 
     grenadeActive=id==='sinanju'&&['launcher','grenade'].includes(held);

@@ -1,3 +1,4 @@
+import {archiveUnits} from './archive-index.js';
 import {translateField} from './korean-field.js';
 
 const labels = {
@@ -178,7 +179,7 @@ export function installKorean(app) {
   const enter=help.querySelector('b');
   help.replaceChildren(enter,' 또는 클릭으로 시작 · 게임패드 지원');
   app.querySelector('#a2hs').innerHTML='아이폰에서는 <b>공유</b> → <b>홈 화면에 추가</b>를 선택한 뒤 홈 화면에서 실행하면 전체 화면으로 플레이할 수 있습니다.';
-  app.querySelector('.combo-guide').innerHTML='기체 선택에서 기본 기체와 <b>전시 기체 13기</b> 중 하나를 골라 출격하세요. <b>건탱크</b>는 협동 방에서 선택할 수 있습니다. <b>J</b>를 연속으로 누르면 격투를 이어갑니다. 몇 번째 타격 뒤에 <b>K</b>를 누르느냐에 따라 차지 공격이 달라집니다. 기체별 기술은 일시 정지 메뉴의 콤보 안내에서 확인하세요.';
+  app.querySelector('.combo-guide').innerHTML='기체 선택에서 기본 기체와 <b>전시 기체 '+archiveUnits.length+'기</b> 중 하나를 골라 출격하세요. <b>건탱크</b>는 협동 방에서 선택할 수 있습니다. <b>J</b>를 연속으로 누르면 격투를 이어갑니다. 몇 번째 타격 뒤에 <b>K</b>를 누르느냐에 따라 차지 공격이 달라집니다. 기체별 기술은 일시 정지 메뉴의 콤보 안내에서 확인하세요.';
   const credits=app.querySelector('#title .credit');
   credits.textContent='팬이 제작한 헌정 게임입니다. 소츠, 선라이즈, 반다이 남코와 제휴 관계가 없습니다.';
   app.querySelector('.title-inner').append(credits);

@@ -1,5 +1,6 @@
 // Original articulated equipment stays part of its owner's rig, including
 // during flight. The same elapsed move time drives host and remote actors.
+import {foldAmount} from './wave-rider.js';
 import {
   AdditiveBlending, BufferGeometry, CylinderGeometry, DataTexture, Float32BufferAttribute, Group, Line, LineBasicMaterial, LinearFilter, Mesh, MeshStandardMaterial, Points, PointsMaterial, Quaternion, RGBAFormat, Vector3,
 } from 'three';
@@ -169,8 +170,7 @@ export function createMountedEquipment(rig){
     }
     if(amount<.001){m.node.quaternion.identity();return;}
     direction.copy(forward);
-    const lane=role==='plasma-cannon'?(m.side<0?0:4):role==='railgun'?(m.side<0?1:3):2;
-    const target=id==='freedom' ? s.salvoTargets?.[lane] || s.target : s.target;
+    const target=s.target;
     if(target?.isVector3){
       m.p.worldToLocal(direction.copy(target)).sub(m.node.position).normalize();
       const traverse=role==='vesbr'?1.05:.62;
@@ -216,9 +216,6 @@ export function createMountedEquipment(rig){
       if(strike)h=(.30+.70*smooth(0,.43,clock))*(1-smooth(1.29,1.76,clock));
       else if(special&&onWindup(s))h=.30*smooth(0,.40,clock);
       else if(s.mode==='ranged'&&s.weapon==='vsbr')h=ease(0,.24,.76,1,progress);
-    }else if(id==='freedom'){
-      if(strike)h=ease(0,.41,1.32,1.65,clock);
-      else if(s.mode==='ranged'&&['fullburst','rail','plasma','cannon'].includes(s.weapon))h=ease(0,.22,.76,1,progress);
     }else if(id==='virtue' && s.weapon==='cannon' && s.mode!=='idle')h=1;
     hinge=h>hinge||force?h:Math.max(h,hinge-dt*4.0);
     if(exhaust)exhaust.visible=spread>.15;
@@ -232,7 +229,13 @@ export function createMountedEquipment(rig){
         }
       }
       else if(m.rec.role==='funnel-hatch')m.node.rotation.z=m.side*1.22*smooth(0,.25,spread);
-      else if(beamRoles.has(m.rec.role))swing(m,s,hinge);
+      else if(m.rec.role==='wing-binder'){
+        const b=foldAmount(s);
+        m.node.position.copy(m.home);m.node.position.x+=m.side*.44*b;m.node.position.y-=.58*b;
+        m.node.rotation.set(-.10*b,m.side*.09*b,m.side*.98*b);
+      }else if(m.rec.role==='tail-stabilizer'){
+        const b=foldAmount(s);m.node.position.copy(m.home);m.node.position.y-=.83*b;m.node.rotation.x=.40*b;
+      }else if(beamRoles.has(m.rec.role))swing(m,s,hinge);
     }
   }
   function point(out,source,side=-1,slot=0,orientation=false){

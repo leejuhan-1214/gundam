@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {waveRiderMoves} from './wave-rider.js';
 import {Clip} from 'dwg-original/src/core/rig.js';
 import {archiveSpecials} from './archive-special-patterns.js';
 import {specialShape,installArchiveSpecialFX} from './archive-special-fx.js';
@@ -42,8 +43,9 @@ function cuePose(action,profile,index) {
   }
 }
 export function createArchiveSpecialMoves(id,stance) {
+  if(id==='zeta-gundam')return waveRiderMoves(stance,poses.ready);
   const technique=archiveSpecials[id], base=mergePose(technique.choreography);
-  const closesFromAir=technique.cues.some(c=>['slash','slam'].includes(c.kind)||c.ram);
+  const closesFromAir=technique.cues.some(c=>['slash','slam'].includes(c.kind));
   const windup=(air)=>({sp:true,isAir:air,armor:true,dur:.42,wpn:[[0,technique.weapon]],spNext:air?'SPA_ATTACK':'SP_ATTACK',
     ...(!air&&{spHold:'SPC_CH'}),clip:new Clip([frame(0,poses.ready),frame(.32,base),frame(.42,base)],stance),ev:air&&closesFromAir?[[.01,'archive-dive'],[.02,'burst']]:[[.01,'burst']]});
   const strike=(air)=>{
@@ -69,7 +71,7 @@ const point=(hero,forward,side=0,height=1.8)=>{
   return vec(hero.pos.x+sn*forward+cs*side,hero.pos.y+height,hero.pos.z+cs*forward-sn*side);
 };
 const aimPoint=e=>e.pos?vec(e.pos.x,e.pos.y+1.75,e.pos.z):vec(e.x,e.y+1.65,e.z);
-function targets(hero,reach=48,entities=false) {
+function targets(hero,reach=48) {
   const g=hero.game, lock=g.lockTarget?.(hero);
   const list=[];
   const sn=Math.sin(hero.heading),cs=Math.cos(hero.heading);
@@ -85,31 +87,7 @@ function targets(hero,reach=48,entities=false) {
   }
   for(const enemy of g.commanders.list)consider(enemy,true);
   for(const enemy of g.crowd.list)consider(enemy,false);
-  return list.sort((a,b)=>a.score-b.score).map(item=>entities?item.enemy:aimPoint(item.enemy));
-}
-
-// Acquire five firing lanes once per burst, then follow the exact same live
-// contacts until the guns fold. A defeated target leaves its last aim point.
-export function getArchiveSalvoTargets(hero) {
-  if(hero.suit.id!=='freedom'||hero.state!=='musou'||!hero.moveName?.endsWith('_ATTACK')||hero.moveT<.30)return null;
-  const cast=hero.archiveCast??={};
-  if(!cast.salvo){
-    const sn=Math.sin(hero.heading),cs=Math.cos(hero.heading);
-    const relative=e=>{const p=e.pos||e;return {x:p.x-hero.pos.x,z:p.z-hero.pos.z};};
-    const lateral=e=>{const p=relative(e);return p.x*cs-p.z*sn;};
-    const visible=targets(hero,52,true).filter(enemy=>{
-      const p=relative(enemy);
-      return p.x*sn+p.z*cs>Math.hypot(p.x,p.z)*.4;
-    }).slice(0,5).sort((a,b)=>lateral(a)-lateral(b));
-    cast.locks=Array.from({length:5},(_,i)=>visible[Math.round(i*(visible.length-1)/4)]??null);
-    cast.salvo=cast.locks.map((enemy,i)=>enemy?aimPoint(enemy):point(hero,28,(i-2)*3,2.2));
-  }
-  cast.locks.forEach((enemy,i)=>{
-    if(!enemy?.alive||enemy.hp<=0||enemy.state==='dying')return;
-    const p=enemy.pos||enemy;
-    cast.salvo[i].set(p.x,(p.y??0)+(enemy.pos?1.75:1.65),p.z);
-  });
-  return cast.salvo;
+  return list.sort((a,b)=>a.score-b.score).map(item=>aimPoint(item.enemy));
 }
 
 function line(hero,a,b,color,width=.12,life=.22) {specialShape(hero,'beam',a,b,color,life,width);}
@@ -147,26 +125,17 @@ function muzzle(hero, source='hand', side=-1, slot=0) {
   const out=new T.Vector3();
   return hero.loadout.mount?.(out,source,side,slot) || (source==='hand'?hero.muzzle(out):null);
 }
-const freedomBattery=[
-  {source:'shoulders',side:-1,color:0xff5e97,width:.64},
-  {source:'waist',side:-1,color:0xffc674,width:.42,bullet:true},
-  {source:'hand',side:-1,color:0x77ff9f,width:.52},
-  {source:'waist',side:1,color:0xffc674,width:.42,bullet:true},
-  {source:'shoulders',side:1,color:0xff5e97,width:.64}
-];
 function emitBeam(hero,action,aims,stored) {
   const cnt=action.count??1;
   for(let i=0;i<cnt;i++){
     const lane=cnt>1?i/(cnt-1)*2-1:0;
-    const emitter=action.battery?{...action,...freedomBattery[i]}:action;
-    const side=emitter.side??(i%2?1:-1);
-    const from=muzzle(hero,emitter.source,side);
+    const side=action.side??(i%2?1:-1);
+    const from=muzzle(hero,action.source,side);
     if(!from)continue;
     const saved=action.fixed?stored.sight?.clone():null;
-    const locked=action.battery?getArchiveSalvoTargets(hero)?.[i]:null;
-    const p=locked?.clone()||saved||aims[action.targets?i%Math.max(1,aims.length):0]?.clone()||point(hero,26);
+    const p=saved||aims[action.targets?i%Math.max(1,aims.length):0]?.clone()||point(hero,26);
     p.y+=action.lift??0;
-    if(!locked && (!action.targets || !aims.length || i>=aims.length)) {
+    if(!action.targets || !aims.length || i>=aims.length) {
       const sn=Math.sin(hero.heading),cs=Math.cos(hero.heading);
       const angle=(action.spread??0)*lane+(action.sweep??0);
       const lat=Math.tan(angle)*Math.max(4,Math.hypot(p.x-from.x,p.z-from.z));
@@ -174,11 +143,11 @@ function emitBeam(hero,action,aims,stored) {
     }
     // A limited-traverse weapon fires along its actual barrel even when a
     // target crosses underneath it at point-blank range.
-    if(emitter.source==='waist'||emitter.source==='shoulders'){
-      const axis=hero.rig.archiveArmor?.hardpointDirection?.(new T.Vector3(),emitter.source,side,0);
+    if(action.source==='waist'||action.source==='shoulders'){
+      const axis=hero.rig.archiveArmor?.hardpointDirection?.(new T.Vector3(),action.source,side,0);
       if(axis)p.copy(from).addScaledVector(axis,48);
     }
-    ray(hero,emitter,from,p);
+    ray(hero,action,from,p);
     if(action.shock)hero.game.projectiles.heroBlast(hero,p,3.4,action.shock,4,3,{lite:true,sp:true,big:false});
   }
   hero.game.audio.play(action.bullet?'spray':'rifle',{at:hero.pos,vol:action.bullet ? .4 : .68});
@@ -204,7 +173,7 @@ function sweep(hero,a,color){
 function dash(hero,a,color,target) {
   const origin=hero.pos.clone();
   const range=Math.hypot(target.x-origin.x,target.z-origin.z);
-  const advance=a.ram?a.dist:Math.min(a.dist,Math.max(0,range-1.9));
+  const advance=Math.min(a.dist,Math.max(0,range-1.9));
   const candidate=point(hero,advance,a.side||0,0);
   if(hero.suit.id==='gundam-f91'){
     specialShape(hero,'echo',origin,origin,color,.42);
@@ -220,19 +189,7 @@ function dash(hero,a,color,target) {
   }
   if(a.echo)specialShape(hero,'echo',origin,origin,color,.48);
   line(hero,origin.clone().add(vec(0,1.5,0)),hero.pos.clone().add(vec(0,1.5,0)),color,.12,.37);
-  if(a.ram) {
-    const dir=hero.pos.clone().sub(origin);
-    if(dir.lengthSq()>.01){
-      const g=hero.game,id=++g.projectiles.serial,mul=g.combat.dmgMul(hero),end=hero.pos.clone().addScaledVector(dir.normalize(),1.6);
-      let hits=0;
-      g.combat.beamSweep(origin.x,origin.y+1.5,origin.z,end.x,end.y+1.5,end.z,1.65,(enemy,boss)=>{
-        const ok=boss?enemy.damage(a.ram*mul,9,3,origin.x,origin.z,id,{sp:true}):
-          g.crowd.damage(enemy,a.ram*mul,9,3,origin.x,origin.z,id);
-        if(ok){hits++;g.fx.hit(aimPoint(enemy),color);}
-      });
-      if(hits)g.combat.registerHits(hits,{sp:true},hero);
-    }
-  }
+
 }
 // Fade images are snapshots of the equipped model. The F91 itself crosses the
 // same collision-checked route continuously between firing poses.
@@ -312,15 +269,6 @@ export function performArchiveSpecial(hero,event,index){
       cache.sight=target.clone();
       const from=muzzle(hero,'hand');
       if(from)g.fx.aimLine(from,cache.sight,.78);
-      break;
-    }
-    case 'lock-fan':{
-      const locks=getArchiveSalvoTargets(hero)||[];
-      const shown=[];
-      for(const p of locks)if(!shown.some(at=>at.distanceToSquared(p)<.01)){
-        shown.push(p);
-        g.fx.ring(p,2.4,.55,a.color,.38,p.y,[.65,.1]);
-      }
       break;
     }
     case 'deploy':cache.remotes=a.count;break;

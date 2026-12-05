@@ -74,7 +74,7 @@ function assemble(T,source){
     if(name==='Chest'&&a>=8036&&a<8806&&pos.getX(a)<0)hiltIndices.push(a,b,c);
   }
 
-  function geometry(sets,origin,glowing=false){
+  function geometry(sets,origin,glowing=false,headOptics=false){
     const p=[],n=[],t=[],u=[],c=[],index=[],point=new T.Vector3(),normal=new T.Vector3(),tan=new T.Vector3();
     const sampleLight=[0,0,0],tangents=attributes.tangent;
     for(const {ids,matrix,adjust} of sets){
@@ -94,7 +94,12 @@ function assemble(T,source){
             dst=p.length/3;seen.set(j,dst);
             point.fromBufferAttribute(pos,j).applyMatrix4(matrix);if(adjust)adjust(point);
             normal.fromBufferAttribute(norm,j).applyMatrix3(normals).normalize();
-            if(glowing)point.addScaledVector(normal,.00020);
+            const lens=headOptics && light[j*3]>.35 && light[j*3]>light[j*3+1]*1.15;
+            if(glowing)point.addScaledVector(normal,lens?.0025:.00020);
+            if(lens){
+              // Keep the original sloping outline readable beneath the brow at combat distance.
+              point.y=origin.y+.101+(point.y-origin.y-.101)*1.18;
+            }
             p.push(point.x-origin.x,point.y-origin.y,point.z-origin.z);n.push(normal.x,normal.y,normal.z);
             u.push(uv.getX(j),uv.getY(j));
             if(tangents){
@@ -103,7 +108,7 @@ function assemble(T,source){
             }
             const off=j*3;
             // Fallback colors also render in a native vertex-painted mesh without the optional PBR finish.
-            for(let h=0;h<3;h++)c.push(glowing?light[off+h]*(.40+colors[off+h]):colors[off+h]);
+            for(let h=0;h<3;h++)c.push(glowing?light[off+h]*(.40+colors[off+h])*(lens?3.8:1):colors[off+h]);
           }
           index.push(dst);
         }
@@ -163,7 +168,7 @@ function assemble(T,source){
     const result={};
     for(const part of Object.keys(sets))result[part]={
       solid:geometry(sets[part],t[part]),
-      glow:part==='head'||part==='torso'?geometry(sets[part],t[part],true):null
+      glow:part==='head'||part==='torso'?geometry(sets[part],t[part],true,part==='head'):null
     };
     if(!equipment){
       const m=source.material.clone();m.vertexColors=false;

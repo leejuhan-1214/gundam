@@ -218,14 +218,23 @@ function groundVisual(actor,seconds) {
   rig.root.position.y+=(deck+pos.y-floor)*(1-lift);
   actor.sortieLift=rig.root.position.y-pos.y;
   rig.root.updateMatrixWorld(true);
-  for (const eye of s.optics) eye.visible=t>=ignition;
+  for (const eye of s.optics) {
+    if(actor.suit.id==='gundam'){
+      if(!eye.userData.rxOptic){eye.material=eye.material.clone();eye.userData.rxOptic=true;}
+      eye.visible=true;
+      eye.material.color.setScalar(.48+.52*smooth(ignition-.15,ignition+.20,t));
+    }else eye.visible=t>=ignition;
+  }
   actor.game.camera.sortie?.(actor,Math.min(1,progress));
 }
 
 function releaseSortie(actor) {
   actor.sortieLift=0;
   if (actor.state==='intro') actor.game.camera.sortie?.(actor,1);
-  if (actor.sortieGround) for (const eye of actor.sortieGround.optics) eye.visible=true;
+  if (actor.sortieGround) for (const eye of actor.sortieGround.optics) {
+    eye.visible=true;
+    if(eye.userData.rxOptic)eye.material.color.setScalar(1);
+  }
 }
 
 export function withGroundSortie(Base) {
