@@ -123,7 +123,8 @@ export function advanceWaveRider(hero,t){
   g.combat.beamSweep(from.x,from.y,from.z,start.x+dx*end,y,start.z+dz*end,1.0,(enemy,boss)=>{
     if(run.hit.has(enemy))return;
     run.hit.add(enemy);
-    const damage=123*g.combat.dmgMul(hero);
+    // A full pass concentrates this special's former multi-hit damage in one impact.
+    const damage=270*g.combat.dmgMul(hero);
     const ok=boss?enemy.damage(damage,12,4,from.x,from.z,run.serial,{sp:true}):
       g.crowd.damage(enemy,damage,12,4,from.x,from.z,run.serial);
     if(ok){
