@@ -6,8 +6,6 @@ import {buildRosterGeometry} from './roster-armor.js';
 import {prepareCloseEnemies} from './legacy-amphibious.js';
 import {prepareHeavyEnemies} from './legacy-heavy.js';
 import {prepareArchiveJoints} from './archive-rig.js';
-import {archiveUCIds, buildArchiveUC, updateArchiveUCEquipment} from './archive-uc-frames.js';
-import {AU_FRAME_IDS, buildAUFrame, updateAUEquipment} from './archive-au-frames.js';
 
 const makers = new Map();
 let prepared;
@@ -23,14 +21,6 @@ async function loadModels() {
   for (const id of ['ball','gm']) makers.set(id, def => buildRosterGeometry(THREE, def, id));
   for (const id of ['gouf','zgok','char-zgok']) makers.set(id, close);
   for (const id of ['dom','rickdom']) makers.set(id, heavy);
-  for (const id of archiveUCIds) makers.set(id, def => buildArchiveUC(THREE,def,id));
-  for (const id of AU_FRAME_IDS) makers.set(id, def => buildAUFrame(THREE,def,id));
-}
-
-
-export function archiveKitAnimation(id) {
-  if (archiveUCIds.includes(id)) return updateArchiveUCEquipment;
-  if (AU_FRAME_IDS.has(id)) return updateAUEquipment;
 }
 
 export function prepareMusouModels() {

@@ -33,4 +33,4 @@ https://creativecommons.org/licenses/by/4.0/
 플레이어용 자쿠 II·구프·즈고크의 공격 모션과 기술 연계는 이 게임을 위해 새로 제작했습니다.
 기동전사 건담의 등장인물과 원작 디자인의 권리는 소츠와 선라이즈에 있습니다.
 
-추가 출격 기체 30기의 원작자, 원본 작품 주소 및 모델별 라이선스는 archive-models/CREDITS.txt에 있습니다.
+추가 출격 기체 17기의 원작자, 원본 작품 주소 및 모델별 라이선스는 archive-models/CREDITS.txt에 있습니다.

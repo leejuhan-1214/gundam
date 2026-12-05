@@ -2,8 +2,6 @@ import {makeArchiveGun} from './archive-support-guns.js';
 // The conversion keeps carried weapons from the original mesh. Only supply
 // missing equipment, or the active blade when the pilot changes to melee.
 import * as T from 'three';
-import {archiveUCPoint} from './archive-uc-frames.js';
-import {archiveAUPoint} from './archive-au-frames.js';
 import {voxelMesh} from 'dwg-original/src/core/voxel.js';
 import {gundamWeapons, GUNDAM_VOXEL} from './definitions.js';
 
@@ -66,11 +64,10 @@ function physicalBlade(group,token,tint) {
 }
 export function archiveBladeColor(suit) {
   if(['sazabi','sinanju'].includes(suit.id))return 0xffce55;
-  if(['deathscythe-hell','wing-zero-ew'].includes(suit.id))return 0x8aed69;
   if(steelBlades.has(suit.id))return 0xd7dfec;
   return 0xff83bc;
 }
-const steelBlades=new Set(['astray-red-frame','exia-repair-iv','barbatos-lupus-rex-frame','vidar']);
+const steelBlades=new Set(['exia-repair-iv','barbatos-lupus-rex-frame']);
 
 function handheld(id,token,tint) {
   const group=new T.Group();
@@ -95,10 +92,9 @@ export function createArchiveGear(hero,profile) {
   const {rig,suit}=hero;
   const nodes=rig.nodes, right=nodes.hand, left=nodes.handL ?? nodes.fArmL;
   const variants=new Map();
-  const imported=suit.archive.imported;
   let visible=null, leftItem=null;
   function set(token) {
-    if (!imported || token===visible) return;
+    if (token===visible) return;
     if(variants.has(visible)) variants.get(visible).visible=false;
     if(leftItem) leftItem.visible=false;
     visible=token;
@@ -127,16 +123,12 @@ export function createArchiveGear(hero,profile) {
       const active=variants.get(visible);
       if(active?.userData.muzzle)return active.localToWorld(out.copy(active.userData.muzzle));
       return rig.archiveArmor?.muzzle(out)
-        || archiveUCPoint(rig,'muzzle','R',out)
-        || archiveAUPoint(rig,'muzzle','R',out)
         || right.localToWorld(out.set(0,.06,profile.rangedWeapon==='sniper'?1.83:1.36));
     },
     edge(out,side,tip){
       const node=side==='L'?left:right;
-      const kind=tip?'edgeTip':'edgeBase';
       const reach=profile.meleeWeapon==='mace'?1.85:2.18;
-      return archiveUCPoint(rig,kind,side,out) || archiveAUPoint(rig,kind,side,out)
-        || node.localToWorld(out.set(0,0,tip?reach:.48));
+      return node.localToWorld(out.set(0,0,tip?reach:.48));
     }
   };
 }

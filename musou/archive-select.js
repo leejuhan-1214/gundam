@@ -90,13 +90,11 @@ export class SuitSelect extends OriginalSelect {
     if(!unit)return;
     const details=document.createElement('details');details.className='archive-credit';
     const summary=document.createElement('summary');
-    summary.textContent=unit.imported?'전시 모델 이식 · 제작 정보':'원형·무장 재현 · 제작 정보';
+    summary.textContent='전시 모델 이식 · 제작 정보';
     const by=document.createElement('div');
-    by.append(document.createTextNode(unit.imported?'모델 제작 ':'전시 참고 작품 '),creditLink(unit.credit.artist,unit.credit.source));
-    if(unit.imported){
-      by.append(' · ',creditLink(unit.credit.license,unit.credit.licenseUrl),' · 게임용 관절 분할 및 경량화');
-    }
-    const sheet=creditLink('30기 모델 비교표',new URL('./cards/archive-lineup.png',import.meta.url).href);
+    by.append('모델 제작 ',creditLink(unit.credit.artist,unit.credit.source),' · ',
+      creditLink(unit.credit.license,unit.credit.licenseUrl),' · 게임용 관절 분할 및 경량화');
+    const sheet=creditLink('17기 모델 비교표',new URL('./cards/archive-lineup.png?v=5b37b063feb5',import.meta.url).href);
     details.append(summary,by,sheet);this.detail.append(details);
     if(hasArchiveAsset(unit.id)) {
       this.loadState.textContent='기체 불러오는 중…';

@@ -8,33 +8,20 @@ function loadout(melee, gun, meleeLabel, rangedLabel, normal, charge, speed = 1)
 const suits = {
   'nu-gundam':loadout('saber','rifle','대형 빔 사벨','빔 라이플','cut back shield rise thrust spin','rise shot shield remote crossfire'),
   sazabi:loadout('axe','rifle','빔 토마호크','빔 샷 라이플','hook back shield cleave rake smash','cleave spread shield remote crossfire',.95),
-  'hyaku-shiki':loadout('saber','rifle','빔 사벨','빔 라이플','cut snap thrust back kick rise','rise shot kick shell burst',1.07),
-  kampfer:loadout('saber','launcher','빔 사벨','샷건','shotgun snap kick back shotgun cleave','kick shotgun shell twinShell spread',1.1),
   freedom:loadout('dual','rifle','라케르타 빔 사벨','루푸스 빔 라이플','cut twin back kick cross spin','cross shot rise rails battery',1.07),
-  'deathscythe-hell':loadout('scythe','gatling','빔 시저스','머리 발칸','hook rake pole thrust reap spin','rake reap plunge pole spin',.96),
-  'astray-red-frame':loadout('katana','rifle','가베라 스트레이트','빔 라이플','draw back thrust draw rise cleave','draw thrust rushcut rise cleave',1.12),
   'gundam-f91':loadout('saber','rifle','빔 사벨','빔 라이플','snap cut kick back thrust spin','rise shot spin vsbr pierce',1.14),
   sinanju:loadout('axe','rifle','빔 액스','빔 라이플','hook thrust shield back rake spin','rise grenade shield rushcut spin',1.1),
   'hi-nu':loadout('saber','rifle','빔 사벨','빔 라이플','thrust cut back shield rise cleave','rise burst shield aperture crossfire',1.03),
   'rx-78-2':loadout('saber','rifle','빔 사벨','빔 라이플','cut back cleave shield thrust spin','rise shell shield thrust cleave'),
   'gundam-mk-ii':loadout('saber','rifle','빔 사벨','빔 라이플','shield cut thrust back rise cleave','shield shell rise burst dashshot'),
   'zeta-gundam':loadout('saber','rifle','빔 사벨','빔 라이플','thrust cut shield back kick rise','thrust grenade shield rushcut pierce',1.05),
-  'unicorn-gundam':loadout('saber','rifle','빔 톤파','빔 매그넘','jab elbow back twin cross cleave','elbow magnum cross rise magnum',1.03),
-  'xi-gundam':loadout('saber','rifle','빔 사벨','빔 라이플','cut shield back thrust volley cleave','shield volley rise missiles rushcut',.96),
-  'gundam-gp01fb':loadout('saber','rifle','빔 사벨','빔 라이플','snap kick cut thrust back rise','rise dashshot shield rushcut spin',1.13),
   'gundam-alex':loadout('saber','gatling','빔 사벨','팔뚝 개틀링','cut wrist jab back rise cleave','jab wrist shield wrist storm',1.03),
   'gundam-ez8':loadout('saber','rifle','빔 사벨','빔 라이플','shield cut jab back thrust cleave','shield burst kick groundshot cleave',.98),
   'gundam-ground-type':loadout('saber','sniper','빔 사벨','180mm 캐논','cut shield back kick thrust brace','shield groundshot rise shell groundshot',.96),
   'ex-s-gundam':loadout('saber','sniper','빔 사벨','빔 스마트건','brace back burst thrust remote cleave','rise scope remote aperture pierce',.94),
   'barbatos-lupus-rex-frame':loadout('mace','cannon','초대형 메이스','팔뚝 기관포','jab claw pole hook cleave smash','claw rake smash plunge crush',.90),
-  aerial:loadout('saber','rifle','빔 사벨','빔 라이플','cut back shield bits thrust rise','shield shot bits aperture crossfire',1.06),
   'exia-repair-iv':loadout('katana','rifle','GN 타치','GN 베요넷 라이플','draw thrust back twin snap cross','draw rushcut cross dashshot rise',1.14),
-  'wing-zero-ew':loadout('saber','rifle','빔 사벨','트윈 버스터 라이플','cut back burst thrust rise spin','rise twinshot rushcut battery pierce',1.04),
-  'aile-strike':loadout('saber','rifle','빔 사벨','빔 라이플','cut shield kick back snap thrust','rise shot kick dashshot rushcut',1.09),
-  'heavyarms-kai-ew':loadout('gatling','gatling','더블 개틀링','더블 개틀링','burst brace burst kick volley storm','burst volley storm missiles battery',.96),
   virtue:loadout('saber','cannon','GN 빔 사벨','GN 바주카','brace cut burst cleave twinshot smash','cleave cannon rise battery pierce',.9),
-  vidar:loadout('katana','rifle','버스트 사벨','라이플','thrust kick snap heel thrust lunge','heel burst thrust rushcut lunge',1.14),
-  'infinite-justice':loadout('dual','rifle','빔 사벨 · 그리폰 빔 블레이드','빔 라이플','twin kick back heel cross spin','heel cross rise rushcut spin',1.12),
   'dynames-repair-iii':loadout('saber','sniper','GN 빔 사벨','GN 바주카','brace shot back jab scope rise','shield scope thrust pierce groundshot',.96),
 };
 
@@ -114,16 +101,11 @@ const fireModes = {
 };
 const ammo = {rifle:'beam',gatling:'round',sniper:'precision',launcher:'pellet',cannon:'heavybeam'};
 const shotOverride = {
-  kampfer:{kind:'pellet',count:4,spacing:0,fan:.088,power:.52},
-  'deathscythe-hell':{kind:'round',count:4,spacing:.04,from:'head',power:.55},
   'barbatos-lupus-rex-frame':{kind:'round',count:3,spacing:.073,from:'forearm',power:.78},
   'gundam-ez8':{kind:'round',count:3,spacing:.065,power:.68},
   'gundam-ground-type':{kind:'shell',power:1.15},
   'gundam-alex':{kind:'round',count:5,spacing:.045,from:'forearm',power:.56},
-  'heavyarms-kai-ew':{kind:'round',count:6,spacing:.046,from:'both',power:.57},
   'sazabi':{kind:'beam',count:3,spacing:0,fan:.085,power:.68},
-  'unicorn-gundam':{kind:'heavybeam',power:1.25},
-  'wing-zero-ew':{kind:'beam',count:2,spacing:.035,from:'both',power:.82},
 };
 
 function keyed(keys,stance,scale) {
