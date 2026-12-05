@@ -70,6 +70,14 @@ export class Stage extends SideSeven {
   }
 
   get lines(){
+    const chosen = this.game.hero.suit.archive;
+    if (chosen) return {...super.lines,
+      order:chosen.name + ', 광장에 적 기체 진입. 출격하라!',
+      launch:chosen.name + ', 출격합니다.', bases:'착륙 지점 셋을 차례로 확보하겠다.',
+      denim:'지휘관기 격파. 다음 목표로 이동한다.', zone:'적 보급선에 틈이 생겼다. 계속 전진하라.',
+      warn:'붉은 기체 접근! 속도에 주의하라.', char:'어디, 그 기체의 성능을 보여 다오.',
+      meet:'붉은 기체를 포착했다. 교전한다!', kit:'보급품을 투하했다. 수신 바란다.',
+      bye:'이만 물러나지. 다시 만나게 될 거다.'};
     const call = playerCalls[this.game.hero.suit.id];
     if (!call) return super.lines;
     return {...super.lines,
@@ -81,6 +89,11 @@ export class Stage extends SideSeven {
   }
 
   wingmanSay(unit){
+    if(unit.suit.archive){
+      const a=unit.suit.archive;
+      this.game.hud.say(unit.suit.pilot,a.pilotName,a.name+' 합류. 측면을 엄호한다.',3);
+      return;
+    }
     const call = playerCalls[unit.suit.id];
     if (!call) return super.wingmanSay(unit);
     const pilot = suitInfo(unit.suit.id);

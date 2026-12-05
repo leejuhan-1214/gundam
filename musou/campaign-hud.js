@@ -1,3 +1,4 @@
+import {archiveSpecials} from './archive-special-patterns.js';
 import {HUD as SideSevenHUD} from 'dwg-original/src/ui/hud.js?native';
 import {drawOperationZone, showOperationBearing} from './operation-navigation.js';
 export * from 'dwg-original/src/ui/hud.js?native';
@@ -40,6 +41,15 @@ function createTriStarPanel(objective) {
 }
 
 export class HUD extends SideSevenHUD {
+  cutin(pilot) {
+    const unit=this.game.local?.suit;
+    const special=archiveSpecials[unit?.id];
+    const title=this.el.cutin.querySelector('.cutin-en');
+    title.textContent=special?.name || 'SP 필살기';
+    title.classList.toggle('archive-special-title',!!special);
+    super.cutin(pilot);
+  }
+
   reset() {
     super.reset();
     this.triStarPanel?.root.remove();

@@ -12,6 +12,8 @@ import { PROFILE as goufGuide } from './gouf-moves.js';
 import { PROFILE as zgokGuide } from './zgok-moves.js';
 import { withGundamPower } from './sortie-balance.js';
 import { withGroundSortie } from './sortie.js';
+import {archiveUnits} from './archive-index.js';
+import {archiveEntry} from './archive-hero.js';
 
 const suits = [
   {
@@ -174,7 +176,7 @@ const suits = [
 
 // The native title, training, room and network puppet paths share this lookup.
 // An unavailable saved or network ID uses the RX-78-2.
-export const ROSTER = suits.map(entry => {
+export const ROSTER = [...suits, ...archiveUnits.map(archiveEntry)].map(entry => {
   const playable = withGundamPower(entry);
   return {...playable, cls: withGroundSortie(playable.cls)};
 });

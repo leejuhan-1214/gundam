@@ -11,6 +11,7 @@ import {gmDef as gmSuit} from 'dwg-original/src/models/gm.js?native';
 export * from 'dwg-original/src/models/gm.js?native';
 import {zakuDef as zakuSuit, charDef as redSuit, commanderDef as officerSuit, captainDef as leaderSuit} from 'dwg-original/src/models/zaku.js?native';
 export * from 'dwg-original/src/models/zaku.js?native';
+import {hasArchiveAsset,makeArchiveFrame} from './archive-rig.js';
 
 function armor(factory, id) {
   return (...args) => {
@@ -40,6 +41,23 @@ export const captainDef = armor(leaderSuit, 'captain');
 
 const assaultFrames = new Map();
 let officerFrame;
+const archiveFrames = new Map();
+let archiveBase;
+
+export function archiveDef(id) {
+  if (!archiveFrames.has(id)) {
+    if (hasArchiveAsset(id)) archiveFrames.set(id,makeArchiveFrame(id));
+    else {
+      // Each game-made kit owns its adjusted pivots. The published Gundam's
+      // bind pose and the other archive kits keep their own coordinates.
+      archiveBase ??= gundamSuit();
+      const parts = Object.fromEntries(Object.entries(archiveBase.parts).map(([n,p]) =>
+        [n,{...p,pivot:p.pivot.slice()}]));
+      archiveFrames.set(id,{...archiveBase,parts,armorId:id,archiveKit:true,_geoms:undefined,_order:undefined});
+    }
+  }
+  return archiveFrames.get(id);
+}
 
 // The restored assault suits replace the commander's pivots when their armor
 // is first fitted. Each design owns its pivots; each actor owns its pose.

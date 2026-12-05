@@ -1,0 +1,17 @@
+#app .archive-picker{display:flex;align-items:center;gap:7px;margin-top:8px;min-width:0}
+.archive-picker label,.archive-picker span,.archive-load,.archive-credit{font:600 13px/1.45 var(--hangul);color:#b9c8d6}
+.archive-picker select,.archive-picker button{background:#182634;color:#edf4fc;border:1px solid #546775;font:650 14px/1.3 var(--hangul);border-radius:3px;min-height:33px}
+.archive-picker select{min-width:60px;flex:1;padding:3px 5px;color-scheme:dark}
+.archive-picker button{cursor:pointer}.archive-picker span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.archive-load{margin-left:8px}.archive-credit{margin-top:10px;font-weight:400}
+.archive-credit summary,.archive-credit a{color:#cbe0e9}.archive-credit summary{cursor:pointer;width:fit-content}
+#app .sel-card[hidden]{display:none}
+#app #sel-cards .archive-card img:not(.sc-suit){width:66px;height:45px;object-fit:contain;object-position:center;border-radius:3px}
+#app #sel-cards .archive-card .sc-unit{font:750 clamp(12px,1.25vw,16px)/1.25 var(--hangul)}
+@media(max-width:650px){#app .archive-picker label{display:none}#app #sel-cards{grid-template-columns:repeat(2,minmax(0,1fr))}#app .sel-card{min-width:0;gap:5px}#app #sel-cards .archive-card img:not(.sc-suit){width:41px;height:33px}#app .archive-picker{gap:4px}}
+
+#app .archive-special-title{max-width:60vw;font-size:clamp(16px,3vw,30px);line-height:1.15;letter-spacing:0}
+@media (orientation:portrait) and (pointer:coarse){
+  #app:has(#title:not(.hidden),#select:not(.hidden)) #rotate{display:none}
+  #app #select{padding-inline:12px;box-sizing:border-box}
+}

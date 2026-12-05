@@ -1,0 +1,150 @@
+전시 기체의 게임용 모델 제작 정보
+
+게임용으로 이식한 모델
+
+아래 17개 GLB는 원본 모델을 경량화하고, 보행과 전투에 맞춰 부품을 나누고 관절을 배치한 파생 모델입니다. 각 파생 GLB와 그 모델을 렌더링한 선택 카드에는 해당 항목에 표기한 원본과 동일한 라이선스가 적용됩니다.
+
+뉴 건담 · nu-gundam.glb
+RX-93 ν gundam / ylabo0717
+https://sketchfab.com/3d-models/rx-93-gundam-0cbf876df619407eaa738861aee8ff0e
+CC BY-NC-SA 4.0 / https://creativecommons.org/licenses/by-nc-sa/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-053/0cbf876df619407eaa738861aee8ff0e.glb
+
+사자비 · sazabi.glb
+gundam Sazabi ver ka / cosmos28
+https://sketchfab.com/3d-models/gundam-sazabi-ver-ka-5d707cf9ba9c4cb88cd942f97c7bf65c
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-074/5d707cf9ba9c4cb88cd942f97c7bf65c.glb
+
+프리덤 건담 · freedom.glb
+Freedom Gundam / Ammer
+https://sketchfab.com/3d-models/freedom-gundam-e04d497c3765423886597443b4ce825e
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-153/e04d497c3765423886597443b4ce825e.glb
+
+건담 F91 · gundam-f91.glb
+F91 Gundam / JUSTGAME
+https://sketchfab.com/3d-models/f91-gundam-76de079c2d5e4c569884df89e6af63d1
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://thunderstore.io/c/repo/p/That_One_Kobold/TheDoohickeyCompendium/v/0.6.0/
+
+시난주 · sinanju.glb
+Sinanju 3D Model / Mr.Kimono
+https://sketchfab.com/3d-models/sinanju-3d-model-01703db211c44aca8c378dd2f8296f94
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-158/01703db211c44aca8c378dd2f8296f94.glb
+
+하이뉴 건담 · hi-nu.glb
+HI nu gundam (novel colour) low poly / totalatomic
+https://sketchfab.com/3d-models/hi-nu-gundam-novel-colour-low-poly-ca758633eaca401b94bb1a18b70271c7
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-031/ca758633eaca401b94bb1a18b70271c7.glb
+
+RX-78-2 건담 · 전시 사양 · rx-78-2.glb
+Gundam RX-78 / Davix
+https://sketchfab.com/3d-models/gundam-rx-78-60142fe11f9d41ddb412e1b67ee855ad
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-124/60142fe11f9d41ddb412e1b67ee855ad.glb
+
+건담 Mk-II · gundam-mk-ii.glb
+Gundam RX 178 MK II / cosmos28
+https://sketchfab.com/3d-models/gundam-rx-178-mk-ii-8d4bf8343fd346e4a18bde44fb129fd1
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-046/8d4bf8343fd346e4a18bde44fb129fd1.glb
+
+Z 건담 · zeta-gundam.glb
+msz-006 Zeta Gundam / cosmos28
+https://sketchfab.com/3d-models/msz-006-zeta-gundam-c79a648bdd1b4ccfbf11f2dc5f836a66
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-109/c79a648bdd1b4ccfbf11f2dc5f836a66.glb
+
+건담 NT-1 알렉스 · gundam-alex.glb
+RX-78-NT Alex Gundam Textured WIP / Ethan Savage
+https://sketchfab.com/3d-models/rx-78-nt-alex-gundam-textured-wip-536f567cf24b42b9850fefe237514aa5
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-020/536f567cf24b42b9850fefe237514aa5.glb
+
+건담 Ez8 · gundam-ez8.glb
+Mobile Suit Gundam Figurine / Tyler Jackson
+https://sketchfab.com/3d-models/mobile-suit-gundam-figurine-c08999aa75fb4635afdd3376cb94110d
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-156/c08999aa75fb4635afdd3376cb94110d.glb
+
+육전형 건담 · gundam-ground-type.glb
+Gundam RX-79[G] / zakk628
+https://sketchfab.com/3d-models/gundam-rx-79g-a8256387c980408b9319b2243fe190ad
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-156/a8256387c980408b9319b2243fe190ad.glb
+
+Ex-S 건담 · ex-s-gundam.glb
+MS Gundam EX-S Sentinel / tipatat
+https://sketchfab.com/3d-models/ms-gundam-ex-s-sentinel-543e42f9391348238239cf8bd7badcc9
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-151/543e42f9391348238239cf8bd7badcc9.glb
+
+건담 발바토스 루프스 렉스 · 이너 프레임 · barbatos-lupus-rex-frame.glb
+Gundam Barbatos Lupus Rex Frame / Zedohs
+https://sketchfab.com/3d-models/gundam-barbatos-lupus-rex-frame-a46f462859fe452b83e2a4aa5109cbb3
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-025/a46f462859fe452b83e2a4aa5109cbb3.glb
+
+건담 엑시아 리페어 IV · exia-repair-iv.glb
+Gundam Exia Repair 4 / ayoc
+https://sketchfab.com/3d-models/gundam-exia-repair-4-47b45ca5d209427f9546f13cf70001e4
+CC BY-NC-SA 4.0 / https://creativecommons.org/licenses/by-nc-sa/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-154/47b45ca5d209427f9546f13cf70001e4.glb
+
+건담 버체 · virtue.glb
+Gundam Virtue / cosmos28
+https://sketchfab.com/3d-models/gundam-virtue-7f3bc6b2e4544c809a6bfd4cf77db777
+CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-099/7f3bc6b2e4544c809a6bfd4cf77db777.glb
+
+건담 듀나메스 리페어 III · dynames-repair-iii.glb
+Gundam Dynames Repair 3 / ayoc
+https://sketchfab.com/3d-models/gundam-dynames-repair-3-5144720a899c48a181e17d455ac1f421
+CC BY-NC-SA 4.0 / https://creativecommons.org/licenses/by-nc-sa/4.0/
+배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-039/5144720a899c48a181e17d455ac1f421.glb
+
+게임용으로 재현한 기체
+
+아래 13기는 작품에 나오는 외형과 무장을 참고해 게임용 메시와 관절을 별도로 제작했습니다. 기체마다 전시에서 참고한 작가와 작품을 표기합니다.
+
+백식 · krit yamsaso (กฤษณ์ แย้มสระโส)
+https://sketchfab.com/3d-models/babar-hyaku-shiki-4d5cb4be91af4806b1677c67ee232c7b
+
+캠퍼 · 兰草茶
+https://sketchfab.com/3d-models/ms-18e-kampfer-495f31d55d7344b5917aedc5c3eddca7
+
+건담 데스사이즈 헬 (EW) · FCGplace
+https://sketchfab.com/3d-models/ew-deathscythe-hell-gundam-309c2d4c22e44dd4ab0ec7063a678f42
+
+건담 아스트레이 레드 프레임 · Voon Hong Liang
+https://sketchfab.com/3d-models/gundam-astray-red-frame-8ac729fed2d64811b0a9d1a5ffc4b783
+
+유니콘 건담 · Miguel Bandera
+https://sketchfab.com/3d-models/rx-0-unicorn-gundam-photogrammetry-scan-f209e47fd9fd4baf8760a55d27fabfb6
+
+크시 건담 · toxiccoat
+https://sketchfab.com/3d-models/rx-105-xi-gundam-6c3bb16d45de4c1d8b724365007eecb3
+
+건담 GP01Fb 풀 버니언 · richard chik
+https://sketchfab.com/3d-models/gp01fb-ver10-bfc1bfa6ba7a4e48884aa5f76c01c4cb
+
+건담 에어리얼 · Momomizu
+https://sketchfab.com/3d-models/gundam-aerial-850ea5699b624e6a8abda8fe05fdf904
+
+윙 건담 제로 EW · wintrez
+https://sketchfab.com/3d-models/wing-zero-custom-d8fd79ad29544842916ab14c34a61b5b
+
+에일 스트라이크 건담 · Shynn
+https://sketchfab.com/3d-models/aile-strike-gundam-gat-x105-5f6804a86a5446039439cd3dc1fe0d4b
+
+건담 헤비암즈 개 EW · pakyucangkun
+https://sketchfab.com/3d-models/gundam-heavyarms-custom-fanmade-4dc60e2155664d5ab1d52caa393bf628
+
+건담 비다르 · number107
+https://sketchfab.com/3d-models/gundam-vidar-62400639a96842de97a33eb2534e0e07
+
+인피니트 저스티스 건담 · 512ui3
+https://sketchfab.com/3d-models/infinite-justice-gundam-zgmf-x19a-4b9c21f69f2f4623a8a497792212811d

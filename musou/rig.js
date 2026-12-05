@@ -1,6 +1,7 @@
 import {RigObject as NativeRig, InstancedRig as NativeCrowd, partGeoms as nativeParts} from 'dwg-original/src/core/rig.js?native';
 import {crowdWalkPoses, levelInstance, soleDepth} from './footing.js';
-import {armorProvider} from './models.js';
+import {armorProvider, archiveKitAnimation} from './models.js';
+import {bindArchiveArmor} from './archive-rig.js';
 export * from 'dwg-original/src/core/rig.js?native';
 
 const fitted = new WeakSet();
@@ -13,6 +14,7 @@ function applyAtlas(def, material) {
 }
 
 export function partGeoms(def) {
+  if (def.archiveModel) return def._geoms;
   const make = armorProvider(def);
   if (!make) return nativeParts(def);
   if (fitted.has(def)) return def._geoms;
@@ -42,11 +44,24 @@ export class RigObject extends NativeRig {
     this.boots=[this.nodes.footR,this.nodes.footL].filter(Boolean);
     this.soleDepth=soleDepth(def);
     applyAtlas(def, this.solidMat);
-    armorProvider(def)?.applyPaint?.(this);
+    if (def.archiveModel) this.archiveArmor=bindArchiveArmor(this,options?.shadows ?? true);
+    else armorProvider(def)?.applyPaint?.(this);
+    if (def.archiveKit) {
+      this.animateKit=archiveKitAnimation(def.armorId);
+      this.updateArchiveEquipment({mode:'idle',progress:0,moving:false});
+    }
   }
   applyPose(pose) {
     super.applyPose(pose);
     this.poseGroundFeet?.();
+  }
+  updateArchiveEquipment(state) {
+    this.animateKit?.(this,state);
+    this.archiveArmor?.equipment(state);
+  }
+  setFlash(value,color=0xffffff) {
+    super.setFlash(value,color);
+    this.archiveArmor?.flash(value,color);
   }
 }
 

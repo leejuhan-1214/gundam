@@ -1,0 +1,273 @@
+// Articulated rigid armor follows the same pivots that drive combat, ground
+// contact, the launch cutscene and network puppets. Only the selected suits load.
+import {
+  BufferGeometry, Color, DataTexture, EquirectangularReflectionMapping, Float32BufferAttribute,
+  Group, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, RGBAFormat, SRGBColorSpace, Vector3,
+} from 'three';
+
+const parts = {
+  hips:null, torso:'hips', head:'torso',
+  uArmR:'torso', fArmR:'uArmR', hand:'fArmR', uArmL:'torso', fArmL:'uArmL', handL:'fArmL',
+  thighR:'hips', shinR:'thighR', footR:'shinR', thighL:'hips', shinL:'thighL', footL:'shinL',
+};
+const directory = new URL('./archive-models/', import.meta.url);
+const hidden = new MeshBasicMaterial({visible:false});
+const assets = new Map();
+const attachedRigs = new Map();
+let joints, parser, sky;
+
+export async function prepareArchiveJoints() {
+  const response = await fetch(new URL('joints.json', directory), {cache:'no-cache'});
+  if (!response.ok) throw new Error('기체 관절 자료를 불러올 수 없습니다.');
+  joints = await response.json();
+}
+
+export function hasArchiveAsset(id) {
+  return !!joints && Object.hasOwn(joints, id);
+}
+
+export function makeArchiveFrame(id) {
+  const bind = joints[id], definitions = {}, contacts = {};
+  for (const [name, parent] of Object.entries(parts)) {
+    const at = bind[name], origin = parent ? bind[parent] : [0, bind.hips[1], 0];
+    if (!at) throw new Error(id + ' 기체 관절 누락 · ' + name);
+    definitions[name] = {parent, pivot:at.map((n, i) => n - origin[i]), model:null};
+    const points = bind.$support?.[name];
+    let solid = null;
+    if (points?.length) {
+      // The launch camera and foot solver can sample the original casting
+      // immediately, before the larger textured model finishes downloading.
+      solid = new BufferGeometry();
+      solid.setAttribute('position', new Float32BufferAttribute(points.flat(), 3));
+      solid.computeBoundingBox();
+    }
+    contacts[name] = {solid, glow:null};
+  }
+  return {archiveModel:id, armorId:id, scale:1, hipHeight:bind.hips[1], parts:definitions,
+    _order:Object.keys(parts), _geoms:contacts};
+}
+
+async function loader() {
+  if (!parser) {
+    parser = Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('three/addons/libs/meshopt_decoder.module.js'),
+    ]).then(([{GLTFLoader}, {MeshoptDecoder}]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder))
+      .catch(error => { parser = null; throw error; });
+  }
+  return parser;
+}
+
+async function loadAsset(id) {
+  const bind = joints[id], path = new URL(id + '.glb', directory);
+  if (bind.$version) path.searchParams.set('v', bind.$version);
+  const {scene} = await (await loader()).loadAsync(path.href);
+  scene.updateMatrixWorld(true);
+  const plates = [];
+  scene.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    let bone = mesh, rifle = false;
+    while (bone && !Object.hasOwn(parts, bone.name)) {
+      if (bone.name === 'archiveRifle') rifle = true;
+      bone = bone.parent;
+    }
+    if (!bone) throw new Error(id + ' · 관절에 연결되지 않은 메시 ' + mesh.name);
+    const [x,y,z] = bind[bone.name];
+    const matrix = new Matrix4().makeTranslation(-x,-y,-z).multiply(mesh.matrixWorld);
+    plates.push({name:mesh.name, bone:bone.name, rifle, geometry:mesh.geometry, material:mesh.material, matrix});
+  });
+  if (!plates.length) throw new Error(id + ' 기체 장갑을 읽을 수 없습니다.');
+  return plates;
+}
+
+function releaseAsset(plates) {
+  const geometries = new Set(), materials = new Set(), textures = new Set();
+  for (const plate of plates) {
+    geometries.add(plate.geometry);
+    for (const mat of [plate.material].flat()) materials.add(mat);
+  }
+  for (const mat of materials) {
+    for (const value of Object.values(mat)) if (value?.isTexture) textures.add(value);
+    mat.dispose();
+  }
+  for (const g of geometries) g.dispose();
+  for (const map of textures) {
+    map.dispose();
+    map.source.data?.close?.();
+  }
+}
+
+function trimCache() {
+  const idle = [...assets].filter(([,slot]) => slot.plates && !slot.users);
+  for (const [id,slot] of idle.slice(0, -2)) {
+    assets.delete(id);
+    releaseAsset(slot.plates);
+  }
+}
+
+function requestAsset(id) {
+  let slot = assets.get(id);
+  if (!slot) {
+    slot = {users:0, plates:null};
+    slot.ready = loadAsset(id).then(plates => {
+      slot.plates = plates;
+      trimCache();
+      return plates;
+    }).catch(error => {
+      assets.delete(id);
+      throw error;
+    });
+    assets.set(id,slot);
+  } else {
+    assets.delete(id);
+    assets.set(id,slot);
+  }
+  return slot;
+}
+
+export function waitForArchiveRig(id) {
+  if (!hasArchiveAsset(id)) return Promise.resolve();
+  const {ready} = requestAsset(id);
+  for (const attach of attachedRigs.get(id) || []) attach();
+  return ready;
+}
+
+// The field is lit by a sun and hemisphere light. Give preserved metal
+// surfaces a sky reflection too, without replacing the battlefield environment.
+function reflectionSky() {
+  if (sky) return sky;
+  const w=64, h=32, bytes=new Uint8Array(w*h*4);
+  const ground=new Color(0x85786b), horizon=new Color(0xd1d8d6), top=new Color(0x91b0c6);
+  const sample=new Color();
+  for (let y=0; y<h; y++) {
+    const rise = 2*y/(h-1)-1;
+    sample.copy(horizon).lerp(rise>0?top:ground, Math.abs(rise)).convertLinearToSRGB();
+    for (let x=0; x<w; x++) {
+      const i=4*(y*w+x);
+      bytes[i]=Math.round(255*sample.r); bytes[i+1]=Math.round(255*sample.g);
+      bytes[i+2]=Math.round(255*sample.b); bytes[i+3]=255;
+    }
+  }
+  sky = new DataTexture(bytes,w,h,RGBAFormat);
+  sky.mapping=EquirectangularReflectionMapping;
+  sky.minFilter=sky.magFilter=LinearFilter;
+  sky.colorSpace=SRGBColorSpace;
+  sky.needsUpdate=true;
+  return sky;
+}
+
+export function bindArchiveArmor(rig, shadows = true) {
+  const id = rig.def.archiveModel;
+  const bind = joints[id];
+  for (const node of Object.values(rig.nodes)) {
+    for (const child of node.children) if (child.isMesh) {
+      // Keep these support points available to the launch contact solver.
+      child.material=hidden; child.castShadow=false;
+    }
+  }
+
+  let current=null, elements=[], palette=new Map(), lastAmount, lastColor;
+  let rifleGrip=null, showRifle=true, aimRifle=false;
+  const axis = bind.$rifleAxis && new Vector3(...bind.$rifleAxis).normalize();
+  const muzzle = bind.$rifleMuzzle && new Vector3(...bind.$rifleMuzzle);
+  function positionRifle() {
+    if (!rifleGrip) return;
+    rifleGrip.visible=showRifle;
+    // The native aim layer turns the wrist's +Z towards the target. At rest,
+    // leave the barrel at the angle authored in the original model.
+    if (aimRifle && axis) rifleGrip.quaternion.setFromUnitVectors(axis,forward);
+    else rifleGrip.quaternion.identity();
+  }
+  function materialFor(source) {
+    if (!palette.has(source)) {
+      const material = source.clone();
+      if (material.isMeshStandardMaterial && !material.envMap) {
+        material.envMap = reflectionSky();
+        material.envMapIntensity = .5;
+      }
+      palette.set(source,material);
+    }
+    return palette.get(source);
+  }
+  function attach() {
+    if (current) return;
+    const slot = current = requestAsset(id);
+    slot.users++;
+    slot.ready.then(plates => {
+      if (current !== slot || elements.length) return;
+      for (const p of plates) {
+        const mat = Array.isArray(p.material) ? p.material.map(materialFor) : materialFor(p.material);
+        const mesh = new Mesh(p.geometry,mat);
+        mesh.name=p.name;
+        mesh.matrixAutoUpdate=false;
+        mesh.matrix.copy(p.matrix);
+        mesh.castShadow=shadows; mesh.receiveShadow=true;
+        if (p.rifle && !rifleGrip) {
+          rifleGrip=new Group();
+          rifleGrip.name='archiveRifle';
+          rig.nodes.hand.add(rifleGrip);
+          positionRifle();
+        }
+        (p.rifle ? rifleGrip : rig.nodes[p.bone]).add(mesh);
+        elements.push(mesh);
+      }
+      lastAmount=undefined;
+    }).catch(error => {
+      if (current === slot) {
+        current=null;
+        slot.users--;
+        console.error('기체 외장 로딩 실패 · '+id, error);
+      }
+    });
+  }
+  function detach() {
+    if (!current) return;
+    current.users--;
+    current=null;
+    for (const mesh of elements) mesh.removeFromParent();
+    rifleGrip?.removeFromParent();
+    rifleGrip=null;
+    for (const mat of palette.values()) mat.dispose();
+    elements=[]; palette.clear();
+    trimCache();
+  }
+  rig.root.addEventListener('added',() => {
+    if (!attachedRigs.has(id)) attachedRigs.set(id,new Set());
+    attachedRigs.get(id).add(attach);
+    attach();
+  });
+  rig.root.addEventListener('removed',() => {
+    const listeners = attachedRigs.get(id);
+    listeners?.delete(attach);
+    if (!listeners?.size) attachedRigs.delete(id);
+    detach();
+  });
+  return {
+    // Also reattach after a recoverable load error when a pilot retries.
+    attach,
+    equipment(state) {
+      const show = !state.weapon || ranged.has(state.weapon);
+      const aim = show && state.mode !== 'idle';
+      if (showRifle===show && aimRifle===aim) return;
+      showRifle=show; aimRifle=aim;
+      positionRifle();
+    },
+    muzzle(out) {
+      return rifleGrip?.visible && muzzle ? rifleGrip.localToWorld(out.copy(muzzle)) : null;
+    },
+    flash(amount,color) {
+      if (lastAmount===amount && (!amount || lastColor===color)) return;
+      lastAmount=amount; lastColor=color;
+      const tint = flashColor.set(color);
+      const light = flashLight.copy(tint).multiplyScalar(amount);
+      for (const [source,material] of palette) {
+        if (material.emissive) material.emissive.copy(source.emissive).add(light);
+        else if (material.color) material.color.copy(source.color).lerp(tint,amount);
+      }
+    },
+  };
+}
+
+const flashColor = new Color(), flashLight = new Color();
+const forward = new Vector3(0,0,1);
+const ranged = new Set(['rifle','sniper','gatling','launcher','cannon','remote']);

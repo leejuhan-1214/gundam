@@ -9,7 +9,7 @@ const dark=0x26303b,iron=0x475462,alloy=0x81909b;
 const tau=Math.PI*2,front=[Math.PI/2,0,0],side=[0,0,Math.PI/2];
 const power=(x,e)=>Math.sign(x)*Math.abs(x)**e;
 
-function casting(T,scale){
+export function casting(T,scale){
   const make=()=>({p:[],n:[],c:[],i:[]}),solid=make(),glow=make(),mat=new T.Matrix4(),normalMat=new T.Matrix3();
   const v=new T.Vector3(),n=new T.Vector3(),quat=new T.Quaternion(),rot=new T.Euler(),pos=new T.Vector3(),sz=new T.Vector3();
   function add(g,color,at=[0,0,0],size=[1,1,1],angles=[0,0,0],lit=false){
