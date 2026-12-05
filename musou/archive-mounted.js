@@ -31,7 +31,7 @@ const cableColor=new LineBasicMaterial({color:0x7a8791});
 const remoteRoles=new Set(['fin-funnel','funnel','reflector-incom']);
 const beamRoles=new Set(['vesbr','railgun','plasma-cannon','shoulder-cannon','gn-cannon']);
 const sourceFor={'vesbr':'waist','railgun':'waist','plasma-cannon':'shoulders','shoulder-cannon':'shoulders','gn-cannon':'shoulders'};
-const remoteEnd={'hi-nu':1.54,sazabi:1.35,'ex-s-gundam':1.52};
+const remoteSuits=new Set(['hi-nu','sazabi','ex-s-gundam']);
 const onAttack=s=>/ATTACK/.test(s.moveName||'');
 const onWindup=s=>/SP.*(?:START|IN|CH)/.test(s.moveName||'');
 
@@ -198,7 +198,7 @@ export function createMountedEquipment(rig){
     if(!records.size)return;
     const dt=clamp(s.dt??1/30,0,.1), clock=s.elapsed??0, progress=s.progress??0;
     const special=s.mode==='special', strike=special&&onAttack(s);
-    const remote=Boolean(remoteEnd[id]), deploy=remote&&(strike || s.mode==='ranged'&&s.weapon==='remote');
+    const remote=remoteSuits.has(id), deploy=remote&&(strike || s.mode==='ranged'&&s.weapon==='remote');
     if(deploy && s.target?.isVector3){rememberedAim.copy(s.target);hasAim=true;}
     if(deploy)flightClock=clock;
     const recalling=!deploy&&spread>.0001;
@@ -206,15 +206,15 @@ export function createMountedEquipment(rig){
       if(remoteRoles.has(m.rec.role)){m.recallFrom.copy(m.lastWorld);m.recallAt=spread;}
     }
     if(deploy){
-      if(strike)spread=ease(.035,.39,remoteEnd[id],remoteEnd[id]+.49,clock);
+      if(strike)spread=ease(.035,.39,s.duration-.51,s.duration-.02,clock);
       else spread=ease(.015,.33,.82,1,progress);
     }else spread=Math.max(0,spread-dt*3.8);
     wasDeploying=deploy;
     if(!deploy && !spread)hasAim=false;
     let h=0;
     if(id==='gundam-f91'){
-      if(strike)h=(.30+.70*smooth(0,.43,clock))*(1-smooth(1.29,1.76,clock));
-      else if(special&&onWindup(s))h=.30*smooth(0,.40,clock);
+      if(strike&&s.weapon==='vsbr')h=(.30+.70*smooth(0,.43,clock))*(1-smooth(s.duration-.50,s.duration,clock));
+      else if(special&&s.weapon==='vsbr'&&onWindup(s))h=.30*smooth(0,.40,clock);
       else if(s.mode==='ranged'&&s.weapon==='vsbr')h=ease(0,.24,.76,1,progress);
     }else if(id==='virtue' && s.weapon==='cannon' && s.mode!=='idle')h=1;
     hinge=h>hinge||force?h:Math.max(h,hinge-dt*4.0);

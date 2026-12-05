@@ -1,9 +1,11 @@
 import * as T from 'three';
 import {waveRiderMoves} from './wave-rider.js';
 import {Clip} from 'dwg-original/src/core/rig.js';
-import {archiveSpecials} from './archive-special-patterns.js';
+import {beamImpact} from './special-impact.js';
+import {beginFlight,flyPath} from './special-flight.js';
+import {archiveSpecials,aerialSpecials} from './archive-special-patterns.js';
 import {specialShape,installArchiveSpecialFX} from './archive-special-fx.js';
-export {archiveSpecials,installArchiveSpecialFX};
+export {archiveSpecials,aerialSpecials,installArchiveSpecialFX};
 
 const poses = {
   ready:{torso:[.06,-.12,0],uArmR:[-.48,0,-.20],fArmR:[-.71,0,0],uArmL:[-.35,0,.23],fArmL:[-.61,0,0],thighR:[-.22,0,-.10],shinR:[.31,0,0],thighL:[-.14,0,.11],shinL:[.25,0,0]},
@@ -30,6 +32,7 @@ function cuePose(action,profile,index) {
       if (profile.weapon==='vsbr') return mergePose('brace',{torso:[.03,0,0],uArmR:[-.67,.08,-.27],uArmL:[-.67,-.08,.27],
         fArmR:[-.74,0,0],fArmL:[-.74,0,0],head:[-.08,0,0]});
       if (action.source==='belly') return mergePose('brace',{torso:[-.09,0,0],uArmR:[-.35,.14,-.64],uArmL:[-.35,-.14,.64]});
+      if(action.source==='battery')return mergePose('brace',{torso:[.45,0,0],head:[.32,0,0]});
       if (action.source==='forearm' && action.side) {
         const hand=action.side===-1?'uArmR':'uArmL';
         return mergePose('guns',{[hand]:[-1.42,0,action.side*.17],torso:[.07,action.side*.20,0]});
@@ -43,26 +46,49 @@ function cuePose(action,profile,index) {
   }
 }
 export function createArchiveSpecialMoves(id,stance) {
-  if(id==='zeta-gundam')return waveRiderMoves(stance,poses.ready);
-  const technique=archiveSpecials[id], base=mergePose(technique.choreography);
-  const closesFromAir=technique.cues.some(c=>['slash','slam'].includes(c.kind));
-  const windup=(air)=>({sp:true,isAir:air,armor:true,dur:.42,wpn:[[0,technique.weapon]],spNext:air?'SPA_ATTACK':'SP_ATTACK',
-    ...(!air&&{spHold:'SPC_CH'}),clip:new Clip([frame(0,poses.ready),frame(.32,base),frame(.42,base)],stance),ev:air&&closesFromAir?[[.01,'archive-dive'],[.02,'burst']]:[[.01,'burst']]});
-  const strike=(air)=>{
-    const keys=[frame(0,base)], wpn=[[0,technique.weapon]];
-    const events=technique.cues.map((action,i)=>{
-      keys.push(frame(action.at,cuePose(action,technique,i),'snap'));
+  const ground=archiveSpecials[id],air=aerialSpecials[id];
+  function windup(profile,airborne){
+    const ready=airborne?mergePose('wing',{roll:-.27,pitch:.18}):mergePose(profile.choreography);
+    return {sp:true,isAir:airborne,armor:true,dur:.46,wpn:[[0,profile.weapon]],
+      spNext:airborne?'SPA_ATTACK':'SP_ATTACK',...(!airborne&&{spHold:'SPC_CH'}),
+      clip:new Clip([frame(0,poses.ready),frame(.35,ready),frame(.46,ready)],stance),ev:[[.04,'burst']]};
+  }
+  function strike(profile,airborne){
+    const base=mergePose(airborne?'wing':profile.choreography),keys=[frame(0,base)],wpn=[[0,profile.weapon]];
+    let turns=0;
+    const cuts=[];
+    const events=profile.cues.map((action,i)=>{
+      const pose=cuePose(action,profile,i);
+      if(airborne){
+        pose.roll=Math.sin(action.at*2.6)*.36;pose.pitch=action.kind==='slam'?.61:.16;
+        pose.thighR=[-.61,0,-.20];pose.thighL=[.30,0,.17];pose.shinR=[.88,0,0];pose.shinL=[.54,0,0];
+      }
+      if(action.kind==='slash')cuts.push({t:action.at-.18,t1:action.at+.13,side:action.left?'L':'R'});
+      if(action.spin){
+        const sign=action.left?-1:1;
+        const wind=Math.max(keys.at(-1).t+.005,action.at-.22);
+        keys.push(frame(wind,{...pose,yaw:turns-sign*.54,torso:[-.07,-sign*.68,0]}));
+        keys.push(frame(action.at,{...pose,yaw:turns+sign*3.84},'smooth'));
+        turns+=sign*2*Math.PI;
+        keys.push(frame(action.at+.12,{...pose,yaw:turns,torso:[.23,sign*.72,0]},'out'));
+      }else keys.push(frame(action.at,{...pose,yaw:turns+(pose.yaw||0)},action.kind==='slash'?'snap':'smooth'));
       if(action.weapon)wpn.push([action.at,action.weapon]);
       return [action.at,'archive-special',i];
     });
-    const last=technique.cues.at(-1);
-    const dur=last.at+(technique.weapon==='vsbr'?.56:last.kind==='recall'?.51:.35);
-    keys.push(frame(dur,poses.ready));
-    return {sp:true,isAir:air,armor:true,wpn,dur,clip:new Clip(keys,stance),ev:events};
-  };
-  return {SP_IN:windup(false),SPA_IN:windup(true),SP_ATTACK:strike(false),SPA_ATTACK:strike(true),
-    SPC_CH:{sp:true,armor:true,chargeAura:true,dur:.78,spcStep:.55,spNext:'SP_ATTACK',wpn:[[0,technique.weapon]],
-      clip:new Clip([frame(0,base),frame(.78,base)],stance),ev:[[.03,'charge']]}};
+    const dur=profile.cues.at(-1).at+.50;
+    keys.push(frame(dur,{...poses.ready,pitch:0,yaw:turns,roll:0}));
+    return {sp:true,isAir:airborne,armor:true,wpn,dur,rate:1,cuts,clip:new Clip(keys,stance),ev:events};
+  }
+  if(id==='zeta-gundam'){
+    const z=waveRiderMoves(stance,poses.ready),airStrike=strike(air,true);
+    z.SPA_ATTACK.ev=airStrike.ev;
+    z.SP_ATTACK.spNext='SP_FOLLOW';
+    z.SP_FOLLOW=strike(ground,false);
+    return z;
+  }
+  return {SP_IN:windup(ground,false),SPA_IN:windup(air,true),SP_ATTACK:strike(ground,false),SPA_ATTACK:strike(air,true),
+    SPC_CH:{sp:true,armor:true,chargeAura:true,dur:.78,spcStep:.55,spNext:'SP_ATTACK',wpn:[[0,ground.weapon]],
+      clip:new Clip([frame(0,mergePose(ground.choreography)),frame(.78,mergePose(ground.choreography))],stance),ev:[[.03,'charge']]}};
 }
 
 const vec=(x,y,z)=>new T.Vector3(x,y,z);
@@ -100,6 +126,7 @@ function ray(hero,action,from,target) {
   const width=action.width??.48;
   line(hero,from,through,action.color,width*.26,action.bullet ? .07 : .21);
   const g=hero.game;
+  if(action.splash)beamImpact(hero,from,dir,range,width,action.splash,action.damage*.66,action.color);
   g.fx.muzzle(from,dir,action.color,action.bullet ? .60 : width*1.6);
   if(action.bullet) {
     // The kinetic guns use their own tracers. A physical round strikes the
@@ -148,7 +175,6 @@ function emitBeam(hero,action,aims,stored) {
       if(axis)p.copy(from).addScaledVector(axis,48);
     }
     ray(hero,action,from,p);
-    if(action.shock)hero.game.projectiles.heroBlast(hero,p,3.4,action.shock,4,3,{lite:true,sp:true,big:false});
   }
   hero.game.audio.play(action.bullet?'spray':'rifle',{at:hero.pos,vol:action.bullet ? .4 : .68});
 }
@@ -193,7 +219,12 @@ function dash(hero,a,color,target) {
 }
 // Fade images are snapshots of the equipped model. The F91 itself crosses the
 // same collision-checked route continuously between firing poses.
-export function advanceArchiveSpecialMotion(hero,time) {
+export function advanceArchiveSpecialMotion(hero,time,dt) {
+  if(hero.state==='musou' && hero.moveName==='SPA_ATTACK'){
+    const run=hero.aerialFlight??=beginFlight(hero);
+    flyPath(hero,run,aerialSpecials[hero.suit.id].choreography,time/hero.move.dur,dt);
+    return;
+  }
   if(hero.suit.id==='gundam-f91' && hero.state==='musou' && hero.moveName?.endsWith('_ATTACK') && time>=.43){
     const tracked=hero.game.lockTarget?.(hero)||hero.equipmentTarget;
     if(tracked && tracked.alive!==false){
@@ -228,19 +259,15 @@ export function advanceArchiveSpecialMotion(hero,time) {
 }
 
 export function performArchiveSpecial(hero,event,index){
-  if(event==='archive-dive'){
-    const locked=hero.game.lockTarget?.(hero);
-    hero.spAirY=Math.min(hero.spAirY??hero.pos.y,(locked?.y??0)+.72);
-    return true;
-  }
   if(event!=='archive-special')return false;
-  const profile=archiveSpecials[hero.suit.id], base=profile?.cues[index];
+  const profile=(hero.spKind==='air'?aerialSpecials:archiveSpecials)[hero.suit.id],base=profile?.cues[index];
   if(!base || hero.game.net?.role==='guest')return true;
   const a={color:profile.color,...base};
   const cache=index===0 ? (hero.archiveCast={}) : (hero.archiveCast??={});
   const g=hero.game, aims=targets(hero,a.range||52);
+  if(aims.length && a.offset){const n=a.offset%aims.length;aims.push(...aims.splice(0,n));}
   const tracked=hero.frame?.target;
-  const target=tracked?.isVector3?tracked:aims[0]||point(hero,18);
+  const target=(!a.offset&&tracked?.isVector3?tracked:aims[0])||point(hero,18);
   // The F91's articulated cannons and its selected target must agree after a
   // lateral step. The remote emitter axes use this same replicated aim point.
   if(profile.weapon==='vsbr' && tracked?.isVector3)aims[0]=tracked;
@@ -256,7 +283,7 @@ export function performArchiveSpecial(hero,event,index){
       g.audio.play('bazooka',{at:hero.pos,vol:.66});break;
     case 'slash':sweep(hero,a,a.color);break;
     case 'slam':{
-      const at=point(hero,3.1,0,.18);
+      const at=point(hero,hero.spKind==='air'?0:3.1,0,.18);
       g.fx.shock(at,a.reach,a.color,.55);blast(hero,at,a.reach,a.damage,true);break;
     }
     case 'rush':dash(hero,a,a.color,target);break;
@@ -271,13 +298,15 @@ export function performArchiveSpecial(hero,event,index){
       if(from)g.fx.aimLine(from,cache.sight,.78);
       break;
     }
+    case 'echo':specialShape(hero,'echo',hero.pos,hero.pos,a.color,.43);break;
     case 'deploy':cache.remotes=a.count;break;
     case 'volley':
       for(let i=0;i<(cache.remotes||0);i++){
         const port=(i+(a.rotate||0))%cache.remotes;
         const from=muzzle(hero,'orbit',port%2?1:-1,Math.floor(port/2));
         if(!from)continue;
-        ray(hero,{...a,width:.36,range:Math.max(6,from.distanceTo(target)+3)},from,target);
+        const to=a.targets&&aims.length?aims[port%aims.length]:target;
+        ray(hero,{...a,width:.54,range:Math.max(6,from.distanceTo(to)+3)},from,to);
       }
       break;
     case 'recall':cache.remotes=0;break;

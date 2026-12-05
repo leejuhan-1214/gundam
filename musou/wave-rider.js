@@ -20,13 +20,16 @@ export function waveRiderMoves(stance,ready){
   const run=air=>({sp:true,isAir:air,armor:true,dur:endMove,wpn:[[0,'rifle']],
     clip:new Clip([k(0,folded),k(.54,{...folded,roll:.09}),k(.88,{...folded,roll:-.055}),
       k(endRun,folded),k(endMove,upright)],stance)});
-  return {SP_IN:windup(false),SPA_IN:windup(true),SP_ATTACK:run(false),SPA_ATTACK:run(true),
+  return {SP_IN:windup(false),SPA_IN:windup(true),SP_ATTACK:run(false),SPA_ATTACK:{...run(true),rate:1,dur:3.88,clip:new Clip([k(0,folded),
+      k(.80,{...folded,roll:-.66}),k(1.75,{...folded,roll:.65}),k(2.48,{...folded,roll:.28}),
+      k(3.12,{...folded,pitch:1.86,roll:-.20}),k(3.36,folded),k(3.88,upright)],stance)},
     SPC_CH:{sp:true,armor:true,chargeAura:true,dur:.78,spcStep:.55,spNext:'SP_ATTACK',wpn:[[0,'rifle']],
       clip:new Clip([k(0,folded),k(.78,folded)],stance),ev:[[.03,'charge']]}};
 }
 export function foldAmount(state){
   if(state.mode!=='special')return 0;
   if(state.moveName.endsWith('_IN'))return smooth(state.elapsed,0,.57);
+  if(state.moveName==='SPA_ATTACK')return 1-smooth(state.elapsed,3.36,3.88);
   if(state.moveName.endsWith('_ATTACK'))return 1-smooth(state.elapsed,endRun,endMove);
   return state.moveName==='SPC_CH'?1:0;
 }

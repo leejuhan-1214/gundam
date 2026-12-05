@@ -7,7 +7,7 @@ const forward = new T.Vector3(0, 0, 1);
 const mark = new T.Object3D();
 const ray = new T.Ray(), box = new T.Box3(), wall = new T.Vector3();
 
-function sceneryLimit(world, start, dir, length) {
+export function sceneryLimit(world, start, dir, length) {
   let limit = dir.y < 0 ? Math.min(length, -start.y / dir.y) : length;
   ray.set(start, dir);
   const half = length * .5;

@@ -1,3 +1,4 @@
+import {nativeSpecialMove,nativeSpecialCue,moveNativeFlier,fireAirTank,specialLabels} from './sortie-specials.js';
 import {P,Clip} from 'dwg-original/src/core/rig.js';
 import {BLADE} from 'dwg-original/src/game/moves.js';
 
@@ -26,16 +27,16 @@ const weapons = {
   ball:{strike:.76,finish:.52,sp:.82,air:1.7,charge:.43},
   gm:{opening:23,strike:.74,volley:.45,sp:1.55,air:1.5,charge:.59},
   zaku:{opening:25,reach:1.28,strike:.79,finish:1.09,tap:.58,sp:4.04,air:2.65,charge:1.82},
-  gouf:{reach:1.28,strike:1.32,tap:.61,sp:4.8,air:2.3,charge:3.15},
+  gouf:{reach:1.28,strike:1.32,tap:.61,sp:3.65,air:2.3,charge:3.15},
   zgok:{opening:32,strike:1.12,finish:1.03,reach:1.32,sp:3.9,air:2.6,charge:1.91},
-  guntank:{sp:1.14},
+  guntank:{sp:2.05,air:1.65},
   sazabi:{opening:50,reach:1.14,strike:1.13,tap:.35,sp:1.04},
   'gundam-f91':{opening:47,reach:1.16,tap:.56,sp:1.64},
   sinanju:{tap:.57,sp:1.90},
   'hi-nu':{opening:48,reach:1.16,tap:.59,sp:.91},
   'gundam-mk-ii':{opening:30,reach:1.19,tap:.61,sp:1.80},
   'zeta-gundam':{opening:27,reach:1.11,tap:.57,sp:1.69},
-  'gundam-alex':{opening:58,reach:1.24,strike:.87,finish:.86,tap:.55,sp:1.47},
+  'gundam-alex':{opening:58,reach:1.24,strike:.87,finish:.86,tap:.55,sp:1.47,air:2.03},
   'gundam-ez8':{opening:48,reach:1.24,finish:1.85,volley:1.72,tap:.70,sp:1.41},
   'gundam-ground-type':{reach:1.10,finish:1.08,tap:.70,sp:2.12},
   'ex-s-gundam':{opening:50,reach:1.22,strike:1.09,finish:.87,volley:.63,tap:.47,sp:1.55},
@@ -83,10 +84,10 @@ function accentMelee(move){
   return clip;
 }
 
-function fitMoves(moves,unit) {
+function fitMoves(moves,unit,id) {
   if(!moves)return;
   return Object.fromEntries(Object.entries(moves).map(([name,move])=>{
-    if(move.sp)return [name,move];
+    if(move.sp)return [name,nativeSpecialMove(id,name,move)];
     const tap=move.shot;
     const strike=(/^C[2-6]/.test(name)?unit.finish:unit.strike)??1;
     const shot=(tap?unit.tap:unit.volley)??1;
@@ -125,7 +126,7 @@ export function withGundamPower(entry) {
   if(!drive||entry.cls[fitted])return entry;
   const native=entry.cfg??tankConfig, unit=weapons[entry.id]??{};
   const cfg={...native,...drive};
-  const moves=fitMoves(native.moves,unit);
+  const moves=fitMoves(native.moves,unit,entry.id);
   if(moves)cfg.moves=moves;
   const Native=entry.cls;
   class SortieSuit extends Native {
@@ -138,7 +139,27 @@ export function withGundamPower(entry) {
       this.run=cfg.run;
       if(this.gaitSpec)this.gaitSpec={...this.gaitSpec,speed:cfg.run};
     }
+    update(dt,act,input){
+      this.jumpSpecial=!!act.musou && (act.jump||this.state==='air'||(this.state==='attack'&&this.move?.isAir));
+      super.update(dt,act,input);
+    }
+    spPhase(name,dir,again){
+      if(name==='SP_IN'&&this.takeoff!==null&&this.takeoff!==undefined){
+        this.spKind='air';this.pos.y=this.takeoff;name='SPA_IN';
+      }
+      super.spPhase(name,dir,again);
+    }
+    moveEvent(name,arg){
+      if(name==='sortie-special')nativeSpecialCue(this,arg);
+      else super.moveEvent(name,arg);
+    }
+    updateMusou(dt,...args){
+      if(entry.id!=='guntank')moveNativeFlier(this,dt);
+      super.updateMusou(dt,...args);
+    }
     startMusou(){
+      this.takeoff=(this.jumpSpecial||this.state==='air'||this.move?.isAir&&this.state==='attack')?this.pos.y:null;
+      this.specialBeat=0;this.sortieFlight=null;this.flightTime=0;
       // Native activation already pushes nearby enemies away before the first
       // shot. Focused gun specials deal part of their budget on that same pulse.
       this.openingSpecial=true;
@@ -170,6 +191,16 @@ export function withGundamPower(entry) {
     }
   };
   if(entry.id==='guntank')cls=class SortieTank extends SortieSuit {
+    startMusou(){
+      const air=this.jumpSpecial||this.state==='air';
+      this.spKind=air?'air':'ground';super.startMusou();
+    }
+    updateMusou(dt,dir){
+      if(this.spKind==='air'){fireAirTank(this,dt);return;}
+      const elapsed=this.stateT;this.stateT=elapsed*.75;
+      super.updateMusou(dt,dir);
+      if(this.state==='musou')this.stateT=elapsed;
+    }
     burst(){super.burst();this.cool+=.20;}
     cannon(){super.cannon();this.cool+=.28;}
     drive(dt,dir,mul){super.drive(dt,dir,mul*cfg.run/native.run);}
@@ -179,5 +210,12 @@ export function withGundamPower(entry) {
       this.dodgeDir.z*=32/26;
     }
   };
-  return {...entry,cls,...(entry.cfg?{cfg}:{}),stats:cardStats(entry,cfg)};
+  const labels=specialLabels[entry.id];
+  let guide=entry.guide;
+  if(labels){
+    const old=(guide||[]).filter(row=>!['S','U S'].includes(row[0]));
+    guide=[...old,['S',labels[0],'SP','new'],['U S',labels[1],'SPA','new']];
+  }
+  const listed=labels?[...entry.moves.filter(([key])=>key!=='SP'),['I',labels[0]],['Space + I',labels[1]]]:entry.moves;
+  return {...entry,cls,guide,moves:listed,...(entry.cfg?{cfg}:{}),stats:cardStats(entry,cfg)};
 }

@@ -7,7 +7,7 @@ import {archiveDef} from './definitions.js';
 import {archiveAttacks} from './archive-attacks.js';
 import {fireArchiveShot,updateArchiveGrip,clearArchiveGrip} from './archive-fire.js';
 import {ZeonTracers} from './zeon-tracers.js';
-import {archiveSpecials, createArchiveSpecialMoves, installArchiveSpecialFX, performArchiveSpecial,
+import {archiveSpecials,aerialSpecials, createArchiveSpecialMoves, installArchiveSpecialFX, performArchiveSpecial,
   advanceArchiveSpecialMotion} from './archive-specials.js';
 import {archiveBladeColor, createArchiveGear} from './archive-gear.js';
 
@@ -45,7 +45,7 @@ class ArchiveHero extends Hero {
     this.loadout.update(this.frame);
   }
   gunOut(){
-    return !(this.suit.id==='zeta-gundam'&&this.state==='musou')&&super.gunOut();
+    return !(this.suit.id==='zeta-gundam'&&this.state==='musou'&&this.moveName!=='SP_FOLLOW')&&super.gunOut();
   }
   rounds(){
     if(!this.archiveTracers){
@@ -68,6 +68,7 @@ class ArchiveHero extends Hero {
     clearArchiveGrip(this);
     this.archiveStep=null;
     this.waveRun=null;
+    this.aerialFlight=null;
     this.archiveCast=null;
     for(const trail of this.bladeTrails){
       trail.hist.length=0;trail.intensity=0;trail.mesh.visible=false;
@@ -80,6 +81,7 @@ class ArchiveHero extends Hero {
   onMoveStart(m,weapon){
     clearArchiveGrip(this);
     this.waveRun=null;
+    this.aerialFlight=null;
     this.equipmentTarget=null;
     this.onWeapon(weapon);
   }
@@ -90,8 +92,8 @@ class ArchiveHero extends Hero {
   }
   onMoveTick(m,t,prevT,dt){
     // Projectiles sample the animated barrel before the render pass.
-    if(this.suit.id==='zeta-gundam')advanceWaveRider(this,t);
-    else advanceArchiveSpecialMotion(this,t);
+    if(this.suit.id==='zeta-gundam' && this.moveName==='SP_ATTACK')advanceWaveRider(this,t);
+    else advanceArchiveSpecialMotion(this,t,dt);
     this.rig.root.position.copy(this.pos);
     this.rig.root.rotation.y=this.heading;
     this.preVisuals(dt,true);
@@ -122,7 +124,8 @@ class ArchiveHero extends Hero {
     this.loadout.update(frame);
   }
   postVisuals(dt,active){
-    const hit=active && meleeTokens.has(this.wpn) && this.move?.hits?.find(h=>this.moveT>=h.t-.055&&this.moveT<=h.t1+.055);
+    const windows=this.move?.hits||this.move?.cuts;
+    const hit=active && meleeTokens.has(this.wpn) && windows?.find(h=>this.moveT>=h.t-.055&&this.moveT<=h.t1+.055);
     for(let i=0;i<this.bladeTrails.length;i++){
       const trail=this.bladeTrails[i],side=i?'L':'R';
       const tracing=!!hit && (this.wpn==='dual' || (hit.side||'R')===side);
@@ -183,14 +186,14 @@ export function archiveEntry(unit) {
     spColor:unit.tint,spAura:unit.tint,spDome:unit.tint,spAirY:4.8,spAirReach:7.5,
     debris:[0x424b57,0xa5b0b9,unit.tint],
   };
-  const guide=[...profile.attackGuide,['S',special.name,'SP'],['U S',special.name+' · 공중 전개','SPA']];
+  const guide=[...profile.attackGuide,['S',special.name,'SP'],['U S',aerialSpecials[unit.id].name,'SPA']];
   return {
     id:unit.id,cls:class extends ArchiveHero{constructor(game){super(game,cfg);}},cfg,
     archive:unit,pilot:unit.pilot,pilotName:unit.pilotName,pilotJp:unit.pilotName,
     unit:unit.name,unitShort:unit.name,unitJp:unit.code,
     role:special.name+' · '+special.description,
     equipment:[profile.meleeLabel,profile.rangedLabel],
-    moves:guide.slice(0,3).map(([key,text])=>[key,text]).concat([['SP',special.name]]),guide,
+    moves:guide.slice(0,3).map(([key,text])=>[key,text]).concat([['I',special.name],['Space + I',aerialSpecials[unit.id].name]]),guide,
     stats:{MELEE:Math.round(600/cfg.defense),SHOT:unit.tuning==='support'?810:650,
       DEFENSE:Math.round(485/cfg.defense),ARMOR:Math.round(10000*cfg.hp/1200),
       MOBILITY:Math.round(800*cfg.run/9.4),THRUSTER:Math.round(1000*cfg.boostTime*cfg.boostSpeed/43.7)},
