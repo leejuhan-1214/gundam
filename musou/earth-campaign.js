@@ -1,28 +1,23 @@
 // The host runs these battles. The existing game replicates the troops, pilots,
 // damage and HUD, and War carries the battlefield ID in each snapshot.
+import {operationRoutes, operationIntercepts} from './operation-routes.js';
 import {rememberChapter} from './campaign-select.js';
 
 export const earthOperations = {
   desert: {
-    name: '사막의 추격전', next: 'odessa', target: 12,
-    order: '화이트 베이스를 따라붙은 랄 특공대를 차단하라.',
-    wave: '추격대 저지', groups: [[-11, 3, 7], [13, 10, 7]], flank: [-16, -2, 6],
+    name: '사막의 추격전', next: 'odessa',
     bosses: [['ral', 0, 22]], bossGoal: '람바 랄의 구프 격파',
     contact: '푸른 구프가 접근한다. 핑거 발칸의 사선을 벗어나!',
     clear: '랄 특공대 돌파', transfer: '화이트 베이스, 오데사 방면으로 이동',
   },
   odessa: {
-    name: '오데사 전선', next: 'jaburo', target: 15,
-    order: '광산 진입로 양쪽에 자쿠가 매복했다. 길을 열어라.',
-    wave: '진입로 돌파', groups: [[-18, 3, 8], [18, 6, 8]], flank: [0, 21, 7],
+    name: '오데사 전선', next: 'jaburo',
     bosses: [['gaia', 0, 18], ['mash', -7, 23], ['ortega', 7, 28]],
     bossGoal: '검은 삼연성 격파', contact: '돔 세 기가 종대로 접근한다. 선두가 비키면 그 뒤를 경계해!',
     clear: '오데사 돌파', transfer: '화이트 베이스, 자브로 기지로 진입',
   },
   jaburo: {
-    name: '자브로 방어전', next: null, target: 16,
-    order: '지온 상륙 부대가 지하 도크에 진입했다. 격납고 앞에서 저지하라.',
-    wave: '도크 방어', groups: [[-13, 13, 9], [17, 8, 8]], flank: [-12, -4, 8],
+    name: '자브로 방어전', next: null,
     bosses: [['char-zgok', 0, 19]], bossGoal: '샤아 전용 즈고크 격퇴',
     contact: '수로에서 붉은 기체가 올라온다. 클로와 양팔의 메가 입자포를 조심해!',
     clear: '자브로 방어 성공',
@@ -53,12 +48,10 @@ export class EarthCampaign {
   enter(id) {
     const g = this.game;
     this.operation = earthOperations[id];
-    this.stage.phase = 'sortie-wave';
-    this.stage.squads = [];
+    this.route = operationRoutes[id];
+    this.sectorIndex = -1;
     this.stage.char = null;
     this.stage.dropMeter = 0;
-    this.kills = 0;
-    this.flankDeployed = false;
     this.bosses = [];
     this.sweep = null;
     this.sweepTimer = 7;
@@ -89,28 +82,183 @@ export class EarthCampaign {
     g.camera.target.set(0, 2, -13);
     g.cutsceneT = .65;
     g.hud.whiteFlash(.35);
-    g.hud.announce(this.operation.name, this.operation.wave);
-    g.hud.say('bright', '브라이트 노아', this.operation.order, 3.2);
     g.audio.playMusic('battle');
-    for (const group of this.operation.groups) this.sendSquad(group);
-    this.waveObjective();
+    this.startSector(0);
+    g.hud.announce(this.operation.name, this.sector.name);
   }
 
-  sendSquad([x, z, size]) {
-    const squad = this.stage.garrison(x, z, size, null);
-    squad.engaged = squad.rally = true;
-    return squad;
+  startSector(index) {
+    this.sectorIndex = index;
+    this.sector = this.route[index];
+    this.waveIndex = 0;
+    this.kills = 0;
+    this.hold = 0;
+    this.total = this.sector.waves.flat().reduce((n, group) => n + group[2], 0);
+    this.fieldOfficers = [];
+    this.stage.squads = [];
+    this.stage.phase = 'sortie-march';
+    this.objective = '';
+    const {center:[x, z], name, radius, order} = this.sector;
+    this.point = {x, z, label:name, radius};
+    this.game.war.setWaypoint(this.point);
+    this.game.hud.say('bright', '브라이트 노아', order, 3.6);
+    this.deployWave();
+    this.fieldObjective(name + ' 진입');
   }
 
-  waveObjective() {
-    const {name, wave, target} = this.operation;
-    this.game.hud.setObjective(name + ' · ' + wave + ' ' + this.kills + '/' + target);
+  deployWave() {
+    const groups = this.sector.waves[this.waveIndex++];
+    for (const [x, z, size] of groups) {
+      // The first line guards the objective. Reserves enter the battle from
+      // the two mapped approaches as the front thins out.
+      const squad = this.stage.garrison(x, z, size, null);
+      squad.rally = squad.engaged = this.stage.phase === 'sortie-wave';
+      this.total -= size - squad.n;
+    }
+    if (this.waveIndex > 1) this.game.hud.toast(this.sector.name + ' · 적 증원', '#ffc58a');
+    if (this.waveIndex === this.sector.waves.length) {
+      this.fieldOfficers = this.sector.officers.map(args => this.spawnOfficer(...args));
+    }
   }
 
-  onGruntDown() {
-    if (this.stage.phase !== 'sortie-wave' || this.kills >= this.operation.target) return;
-    this.kills++;
-    this.waveObjective();
+  fieldObjective(order) {
+    const text = (this.sectorIndex + 1) + '/' + this.route.length + ' · ' + order;
+    if (text === this.objective) return;
+    this.objective = text;
+    this.game.hud.setObjective(text);
+  }
+
+  onGruntDown(enemy) {
+    if (enemy?.squad && this.stage.squads.includes(enemy.squad)) this.kills++;
+  }
+
+  inside(point) {
+    return this.game.players.some(p => p.alive && p.pos.y < 8 &&
+      Math.hypot(p.pos.x - point.x, p.pos.z - point.z) <= point.radius);
+  }
+
+  lastHoldout(point, officers) {
+    // The team shares a waypoint. Choose the survivor nearest to a living
+    // pilot, even if a pilot has already crossed the sector boundary.
+    const pilots = this.game.players.filter(p => p.alive);
+    let closest = Infinity, target = null;
+    const consider = (x, z, label) => {
+      for (const pilot of pilots) {
+        const distance = Math.hypot(pilot.pos.x - x, pilot.pos.z - z);
+        if (distance >= closest) continue;
+        closest = distance;
+        target = {x, z, radius:6, label};
+      }
+    };
+    for (const officer of officers) consider(officer.pos.x, officer.pos.z, '잔여 지휘관');
+    for (const e of this.game.crowd.list) {
+      if (e.alive && e.hp > 0 && this.stage.squads.includes(e.squad)) consider(e.x, e.z, '잔여 수비대');
+    }
+    return target && Math.hypot(target.x - point.x, target.z - point.z) > point.radius ? target : null;
+  }
+
+  checkSector(dt) {
+    const {game:g, sector, point} = this;
+    const present = this.inside(point);
+    if (this.stage.phase === 'sortie-march') {
+      if (!present) return;
+      this.stage.phase = 'sortie-wave';
+      for (const squad of this.stage.squads) squad.rally = squad.engaged = true;
+    }
+
+    const defending = sector.kind === 'defend', capturing = sector.kind === 'capture';
+    const securedAt = capturing ? 8 : 25;
+    let contested = false;
+    if (capturing || defending) {
+      const inner = point.radius * .76;
+      const insideRing = (x,z) => Math.hypot(x - point.x, z - point.z) < inner;
+      contested = g.crowd.list.some(e => e.alive && e.hp > 0 && insideRing(e.x, e.z)) ||
+        this.fieldOfficers.some(c => c.alive && insideRing(c.pos.x, c.pos.z));
+      if (present && (defending || !contested)) this.hold = Math.min(securedAt, this.hold + dt);
+      else if (defending && contested && !present) this.hold = Math.max(0, this.hold - dt);
+    }
+
+    const remaining = this.stage.squads.reduce((n, sq) => n + sq.n, 0);
+    const reserves = this.waveIndex < sector.waves.length;
+    if (reserves && (remaining <= 4 || (defending && remaining <= 10 && this.hold >= this.waveIndex * 9))) {
+      this.deployWave();
+      return;
+    }
+
+    const officers = this.fieldOfficers.filter(c => c.alive);
+    const repelled = !reserves && !remaining && !officers.length;
+    const ready = sector.kind === 'assault' ||
+      (present && (this.hold >= securedAt || (defending && repelled)));
+    if (repelled && ready) {
+      this.finishSector();
+      return;
+    }
+
+    const holdout = !reserves && !repelled && remaining + officers.length <= 3
+      ? this.lastHoldout(point, officers) : null;
+    let goal = sector.name + ' · ' + (holdout ? holdout.label + ' 추격' : sector.action);
+    if (this.kills < this.total) goal += ' ' + this.kills + '/' + this.total;
+    if (officers.length) goal += ' · 지휘관 ' + officers.length + '기';
+    if (!holdout && (capturing || defending)) {
+      if (!present) goal += ' · 거점 복귀';
+      else if (capturing && contested && this.hold < securedAt) goal += ' · 점령 경합';
+      else goal += ' · ' + (capturing ? '점령 ' : '방어 ') + Math.floor(100 * this.hold / securedAt) + '%';
+    }
+    this.fieldObjective(goal);
+    g.war.setWaypoint(holdout || point);
+  }
+
+  finishSector() {
+    const g = this.game;
+    g.hud.toast(this.sector.name + ' 확보', '#a6e2cf');
+    if (this.sectorIndex + 1 < this.route.length) {
+      this.startSector(this.sectorIndex + 1);
+      return;
+    }
+    this.stage.phase = 'sortie-rally';
+    this.intercept = operationIntercepts[g.war.chapter];
+    const [, x, z] = this.operation.bosses[0];
+    // Meet the enemy short of its line. Co-op pilots can approach from either side.
+    const [px,pz] = g.world.resolve(x, z - 17, 1.8, [x, z - 17]);
+    this.point = {x:px, z:pz, radius:9, label:'결전 지점'};
+    g.war.setWaypoint(this.point);
+    g.hud.setObjective(this.intercept.name + ' · 결전 지점으로 이동');
+  }
+
+  deployIntercept(index) {
+    this.stage.phase = 'sortie-intercept';
+    this.interceptIndex = index;
+    this.kills = 0;
+    this.stage.squads = [];
+    const wave = this.intercept.waves[index];
+    for (const [x, z, size] of wave.groups) {
+      const squad = this.stage.garrison(x, z, size, null, !!wave.airborne);
+      squad.engaged = squad.rally = true;
+    }
+    this.fieldOfficers = wave.officers.map(args => this.spawnOfficer(...args));
+    this.game.war.setWaypoint(null);
+    this.game.hud.say('bright', '브라이트 노아', wave.order, 3.6);
+    this.updateIntercept();
+  }
+
+  updateIntercept() {
+    const waves = this.intercept.waves;
+    const troops = this.stage.squads.reduce((n, squad) => n + squad.n, 0);
+    const officers = this.fieldOfficers.filter(c => c.alive);
+    const remaining = troops + officers.length;
+    if (!remaining) {
+      if (this.interceptIndex + 1 < waves.length) this.deployIntercept(this.interceptIndex + 1);
+      else this.startBossFight();
+      return;
+    }
+    const wing = waves[this.interceptIndex];
+    const goal = this.intercept.name + ' ' + (this.interceptIndex + 1) + '/' + waves.length +
+      ' · ' + wing.name + ' · ' + (troops ? '잔여 ' + remaining : '지휘관 ' + officers.length) + '기';
+    if (this.objective !== goal) {
+      this.objective = goal;
+      this.game.hud.setObjective(goal);
+    }
+    this.game.war.setWaypoint(remaining <= 3 ? this.lastHoldout(this.point, officers) || this.point : null);
   }
 
   spawnOfficer(id, x, z) {
@@ -124,6 +272,7 @@ export class EarthCampaign {
   startBossFight() {
     const g = this.game, op = this.operation;
     this.stage.phase = 'sortie-boss';
+    g.war.setWaypoint(null);
     this.bosses = op.bosses.map(args => this.spawnOfficer(...args));
     g.audio.playMusic('boss');
     g.showcase(this.bosses[0], 1.9);
@@ -159,6 +308,7 @@ export class EarthCampaign {
 
   advance(next, title, destination) {
     this.stage.phase = 'advance';
+    this.game.war.setWaypoint(null);
     this.next = next;
     this.delay = 3.8;
     this.coverRetreat();
@@ -201,13 +351,12 @@ export class EarthCampaign {
       }
       return;
     }
-    if (phase === 'sortie-wave') {
-      if (!this.flankDeployed && this.kills >= Math.floor(this.operation.target / 2)) {
-        this.flankDeployed = true;
-        this.sendSquad(this.operation.flank);
-        if (g.war.chapter === 'jaburo') this.spawnOfficer('zgok', -16, 2);
-      }
-      if (this.kills >= this.operation.target) this.startBossFight();
+    if (phase === 'sortie-march' || phase === 'sortie-wave') {
+      this.checkSector(dt);
+    } else if (phase === 'sortie-rally') {
+      if (this.inside(this.point)) this.deployIntercept(0);
+    } else if (phase === 'sortie-intercept') {
+      this.updateIntercept();
     } else if (phase === 'sortie-boss') {
       this.jetStream(dt);
       if (!this.supplied && this.bosses.some(c => c.alive && c.hp < c.maxHp * .48)) {

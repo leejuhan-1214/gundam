@@ -1,4 +1,5 @@
 import {HUD as SideSevenHUD} from 'dwg-original/src/ui/hud.js?native';
+import {drawOperationZone, showOperationBearing} from './operation-navigation.js';
 export * from 'dwg-original/src/ui/hud.js?native';
 
 function diamond(ctx, x, z, size) {
@@ -11,7 +12,80 @@ function diamond(ctx, x, z, size) {
   ctx.fill();
 }
 
+const triStars = new Map([['gaia','가이아'], ['mash','매시'], ['ortega','오르테가']]);
+
+function createTriStarPanel(objective) {
+  const root = document.createElement('div');
+  root.className = 'tristar-panel';
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-label', '검은 삼연성 체력');
+  const cells = new Map();
+  for (const [id, pilot] of triStars) {
+    const cell = document.createElement('div');
+    cell.className = 'tristar-pilot';
+    const name = document.createElement('span');
+    name.textContent = pilot;
+    const status = document.createElement('span');
+    status.className = 'tristar-status';
+    const track = document.createElement('div');
+    track.className = 'tristar-track';
+    const lag = document.createElement('i'), fill = document.createElement('i');
+    track.append(lag, fill);
+    cell.append(name, status, track);
+    root.append(cell);
+    cells.set(id, {cell, status, meter: {root: track, fill, lag}});
+  }
+  objective.after(root);
+  return {root, cells};
+}
+
 export class HUD extends SideSevenHUD {
+  reset() {
+    super.reset();
+    this.triStarPanel?.root.remove();
+    this.triStarPanel = null;
+  }
+
+  updateBosses() {
+    let present = false, fighting = false;
+    for (const c of this.game.commanders.list) {
+      if (!triStars.has(c.name)) continue;
+      present = true;
+      this.triStarPanel ??= createTriStarPanel(this.el.objective);
+      const {cell, status, meter} = this.triStarPanel.cells.get(c.name);
+      const down = !c.alive || c.hp <= 0;
+      fighting ||= !down;
+      cell.classList.toggle('is-down', down);
+      cell.classList.toggle('is-locked', !down && this.game.lock === c);
+      const percent = Math.ceil(100 * c.hp / c.maxHp);
+      const value = down ? '격파' : Math.min(percent, 100) + '%';
+      if (status.textContent !== value) status.textContent = value;
+      // Supply the native health renderer with the meter in this pilot's
+      // cell. It animates damage and removes the meter when the pilot dies.
+      if (c.state !== 'dead' && !this.bossEls.has(c)) {
+        cell.append(meter.root);
+        this.bossEls.set(c, meter);
+      }
+    }
+    if (this.triStarPanel) {
+      if (this.triStarPanel.root.hidden !== !fighting) this.triStarPanel.root.hidden = !fighting;
+      if (!present) {
+        this.triStarPanel.root.remove();
+        this.triStarPanel = null;
+      }
+    }
+    super.updateBosses();
+  }
+
+  updateTags() {
+    super.updateTags();
+    if (!this.triStarPanel) return;
+    // Lock-on retains its normal reticle and name on the selected Dom.
+    for (const [c, tag] of this.tagEls) {
+      if (triStars.has(c.name)) tag.root.classList.toggle('hidden', true);
+    }
+  }
+
   show(on) {
     // The host's title packet takes a guest back to the lobby via HUD.show.
     if (this.game.net.role === 'guest') {
@@ -19,6 +93,12 @@ export class HUD extends SideSevenHUD {
       else this.game.war.setChapter(null);
     }
     super.show(on);
+  }
+
+  updateMarker() {
+    const point = this.game.war.waypoint;
+    if (point && showOperationBearing(this, point)) return;
+    super.updateMarker();
   }
 
   drawMap() {
@@ -43,6 +123,8 @@ export class HUD extends SideSevenHUD {
     const edge = g.world.bounds;
     ctx.strokeStyle = 'rgba(255,100,95,.55)';
     ctx.strokeRect(-edge, -edge, edge * 2, edge * 2);
+
+    drawOperationZone(ctx, g.war.waypoint, pilot.pos, g.camera.yaw, width / (2 * scale));
 
     ctx.fillStyle = '#ff6555';
     for (const e of g.crowd.list) {

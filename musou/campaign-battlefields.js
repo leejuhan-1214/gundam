@@ -230,6 +230,8 @@ function construct(game, id) {
       sandstone(x,z,w,d,h);
       sandstone(x+w*.44,z+d*.4,w*.45,d*.44,h*.41);
     }
+    sandstone(-53,15,12,13,8);
+    sandstone(-22,-5,11,14,7);
     const geology = new T.BufferGeometry();
     geology.setAttribute('position',new T.Float32BufferAttribute(rockPositions,3));
     geology.setAttribute('color',new T.Float32BufferAttribute(rockColors,3)); geology.computeVertexNormals();
@@ -245,6 +247,18 @@ function construct(game, id) {
     building(0x806e54,-54,78,1.35,1.35,13);
     for(const side of [-1,1]) beam(0x5e5f50,-54,11.5,78,-54+side*2.1,13.5,78,.18);
     box(0xf7cc7b,-54,13.2,78,.45,.36,.45,light);
+    // A supply tractor and its stranded fuel trailer mark the southern road.
+    building(0x70654b,6,18,3.2,5.2,.88);
+    box(0xbc9c72,6,1.88,19.25,3.2,2,2.5);
+    box(0x414843,6,2.23,20.54,2.72,.76,.12);
+    building(0x83765a,6,25,3.2,6.5,1.2);
+    frame.position.set(6,1.8,25); frame.rotation.set(Math.PI/2,0,0);
+    frame.scale.set(2.9,6.3,2.9); record(drumGeo,steel,0xb0a081);
+    wall(6,25,2.9,6.3,3.25);
+    for (const z of [16.3,19.6,23.3,26.9]) for (const side of [-1,1]) {
+      frame.position.set(6+side*1.5,.66,z);frame.rotation.set(0,0,Math.PI/2);
+      frame.scale.set(1.32,.56,1.32);record(drumGeo,steel,0x44453c);
+    }
   } else if (id === 'odessa') {
     for(const [x,z,dir] of [[57,38,1],[-64,72,-1],[-86,-43,-1],[115,-104,1]]) minehead(x,z,dir);
     // A cut-and-cover loading tunnel and the elevated ore conveyor.
@@ -258,6 +272,13 @@ function construct(game, id) {
       beam(0x675e53,x,7+i*.6,z,x+4,7.6+i*.6,z-4.5,2.6,1.7);
       beam(0xa89e85,x,8.2+i*.6,z,x+4,8.8+i*.6,z-4.5,.5,3.2);
     }
+    // The elevated belt empties into this screening plant.
+    building(0x686d64,94,-8,8,8,5);
+    frame.position.set(94,7.25,-8);frame.rotation.set(Math.PI,0,0);
+    frame.scale.set(11,4.5,10);record(ledgeGeo,steel,0x9a8572);
+    box(0x5c625d,94,9.8,-8,10,.65,8);
+    for(const side of [-1,1]) box(0xb6a779,94+side*4.65,10.46,-8,.28,.95,7.8);
+    beam(0x74634e,93,11.7,-3,94,10,-7,2.4,1.4);
     for (const x of [-44,-41.7]) box(0x5e5a4c,x,.026,0,.12,.07,330);
     for (let z=-165;z<165;z+=2.8) box(0x746349,-42.85,.025,z,3.65,.064,.42);
     // Ore wagons, lined steel hoppers and exposed running gear.
@@ -299,6 +320,14 @@ function construct(game, id) {
         }
       }
     }
+    // Cargo crane on the north apron, with its hook over the side canal.
+    building(0x556c6c,47,68,4.2,5.5,2.3);
+    box(0xb09b70,47,8.1,68,1.4,11.6,1.4);wall(47,68,1.4,1.4,14);
+    box(0xc8af76,51.4,14.3,68,21,1.1,1.8);
+    box(0x5c6868,42,14.4,68,3.7,2.55,2.1);
+    beam(0x938363,47,10.4,68,55.5,14.1,68,.55);
+    box(0x5f6970,58,11.35,68,.13,5,.13);
+    box(0xdaa451,58,8.68,68,.9,.53,.75);
     for (const z of [-97,-50,0,50,97]) {
       for (const side of [-1,1]) {
         building(0x607773,side*48,z,2.6,3.8,18);

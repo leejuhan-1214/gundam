@@ -1,0 +1,56 @@
+/* Dock all three pilots below the current objective, clear of the aim point. */
+#stage-info:has(.tristar-panel:not([hidden])) .stage-name,
+#stage-info:has(.tristar-panel:not([hidden])) ~ #boss-bars { display: none; }
+#stage-info:has(.tristar-panel:not([hidden])) #objective {
+  display: block;
+  width: fit-content;
+  margin-top: 5px;
+}
+.tristar-panel:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: max-content;
+  margin-top: 3px;
+  padding: 3px 0 4px;
+  border-left: 3px solid #e19977;
+  background: var(--panel);
+}
+.tristar-pilot {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 4px;
+  row-gap: 2px;
+  align-items: baseline;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.tristar-pilot + .tristar-pilot { border-left: 1px solid var(--line); }
+.tristar-status {
+  color: #eac7ae;
+  font: 700 11px/1.15 Rajdhani, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.tristar-track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 3px;
+  background: rgba(255,255,255,.15);
+}
+.tristar-track i { position: absolute; inset: 0; transform-origin: left; }
+.tristar-track i:first-child { background: white; transition: transform .3s ease-out; }
+.tristar-track i:last-child { background: #ff966b; }
+.tristar-pilot.is-locked { color: #aaf3ff; outline: 1px solid #7cc6d5; outline-offset: -1px; }
+.tristar-pilot.is-locked .tristar-status { color: #c1f4ff; }
+.tristar-pilot.is-locked .tristar-track i:last-child { background: #78e7f7; }
+.tristar-pilot.is-down, .tristar-pilot.is-down .tristar-status { color: #a4b0ba; }
+.tristar-pilot.is-down .tristar-track { visibility: hidden; }
+@media (max-height: 480px) {
+  #stage-info:has(.tristar-panel:not([hidden])) .stage-jp { font-size: 21px; }
+  #stage-info:has(.tristar-panel:not([hidden])) #objective {
+    margin-top: 4px;
+    padding-block: 2px;
+  }
+}

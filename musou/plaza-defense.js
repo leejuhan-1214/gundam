@@ -52,6 +52,7 @@ export class War extends SideSevenWar {
   reset() {
     super.reset();
     this.guestSortiePending = false;
+    this.waypoint = null;
     this.setChapter(null);
   }
 
@@ -64,6 +65,7 @@ export class War extends SideSevenWar {
     }
     const g = this.game;
     this.chapter = chapter;
+    this.waypoint = null;
     this._nav = null;
     setBattlefield(g, chapter);
     g.lock = null;
@@ -76,6 +78,16 @@ export class War extends SideSevenWar {
     const [title, subtitle] = chapterNames[chapter] || ['사이드 7', '사이드 7 · 우주세기 0079'];
     document.querySelector('#stage-info .stage-jp').textContent = title;
     document.querySelector('#stage-info .stage-name').textContent = subtitle;
+  }
+
+  setWaypoint(point) {
+    this.waypoint = this.chapter && point && Number.isFinite(point.x) && Number.isFinite(point.z) &&
+      Number.isFinite(point.radius) && point.radius > 0 && typeof point.label === 'string' ? point : null;
+  }
+
+  update(dt) {
+    super.update(dt);
+    if (this.waypoint && this.game.stage.phase === 'lose') this.waypoint = null;
   }
 
   begin(config) {
@@ -96,12 +108,13 @@ export class War extends SideSevenWar {
 
   netState() {
     const fields = super.netState();
-    return this.chapter ? {chapter: this.chapter, fields} : fields;
+    return this.chapter ? {chapter: this.chapter, waypoint: this.waypoint, fields} : fields;
   }
 
   applyNet(state) {
     const chapter = this.chapter;
     this.setChapter(state?.chapter);
+    this.setWaypoint(state?.waypoint);
     super.applyNet(Array.isArray(state) ? state : state?.fields);
     if (this.guestSortiePending && this.chapter === chapter) {
       // A host can retry the same chapter without returning to the lobby.

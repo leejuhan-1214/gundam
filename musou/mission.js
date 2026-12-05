@@ -121,15 +121,16 @@ export class Stage extends SideSeven {
     return c;
   }
 
-  onSupportKill() {
-    this.earth.onGruntDown();
+  onSupportKill(enemy) {
+    this.earth.onGruntDown(enemy);
   }
 
   onKill(enemy){
     if (this.earth.operation) {
-      if (this.phase === 'sortie-wave' || this.phase === 'sortie-boss') {
+      if (this.phase === 'sortie-march' || this.phase === 'sortie-wave' ||
+          this.phase === 'sortie-intercept' || this.phase === 'sortie-boss') {
         super.onKill(enemy);
-        this.earth.onGruntDown();
+        this.earth.onGruntDown(enemy);
       }
       return;
     }
