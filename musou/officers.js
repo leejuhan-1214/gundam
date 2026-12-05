@@ -4,15 +4,19 @@ import * as T from 'three';
 import {Commander as Officer,Commanders as Officers} from 'dwg-original/src/game/commander.js?native';
 import {poseFrom,lerpPose,P,RY} from 'dwg-original/src/core/rig.js';
 import {poseBoots} from './footing.js';
+import {updateCharClaws} from './char-claws.js';
 import {localizedOfficer} from './mission.js';
 export * from 'dwg-original/src/game/commander.js?native';
 
+const aquaCommandBeam=0xffa9ac;
 const heavySocket={part:'gun',point:[0,.31,1.2],axis:[0,0,1]};
 const tactics={
   gouf:{shots:5,interval:.095,windup:.67,cool:5.4,near:11,far:27,damage:1.28,flash:0xffb859,
     shoulder:'uArmL',socket:{part:'fArmL',point:[.282495,-.891596,.031474],axis:[.132554,-.990516,-.036153]},attacks:[['N1','N2'],['N3','N4']]},
   zgok:{shots:2,interval:.28,windup:.69,cool:4.6,near:8,far:21,damage:2.40,flash:0x8de4ff,
     shoulder:'uArmR',socket:{part:'hand',point:[-.023686,-.207372,.006452],axis:[0,-1,0]},attacks:[['N1','N2'],['N3']]},
+  'char-zgok':{shots:3,interval:.21,windup:.58,cool:3.6,near:8,far:32,damage:2.9,flash:0xff8c95,
+    shoulder:'uArmR',attacks:[['N3','N2'],['N1','N2','N4'],['N5','N6']]},
   dom:{shots:1,interval:0,windup:.92,cool:4.1,near:8,far:35,damage:5.1,flash:0xff984c,
     shoulder:'uArmR',socket:heavySocket,attacks:[['N3'],['N2','N3']]},
   rickdom:{shots:2,interval:.44,windup:.82,cool:3.7,near:8,far:42,damage:3.9,flash:0xffb44e,
@@ -33,7 +37,16 @@ const claw=poseFrom({torso:[.15,-.25,0],uArmR:[-1.48,0,-.13],hand:[0,0,0],
 class AssaultOfficer extends Officer{
   constructor(game,cfg){
     super(game,cfg);
-    this.tactics=tactics[cfg.name];
+    this.chassis=cfg.chassis || cfg.name;
+    this.tactics={...tactics[this.chassis], ...cfg.tactics};
+    this.isPalmGun=this.chassis==='zgok' || this.chassis==='char-zgok';
+    if (this.chassis==='char-zgok') {
+      const right = cfg.def.enemySockets.muzzle;
+      this.leftMuzzle = {part:'palmL', point:[-right.point[0],...right.point.slice(1)], axis:[-right.axis[0],...right.axis.slice(1)]};
+      this.shudder=0;
+      this.dodgeSign=1;
+      this.nextDodge=0;
+    }
     this.salvo=0;
     this.muzzle=new T.Vector3();
     this.bearing=new T.Vector3();
@@ -49,11 +62,15 @@ class AssaultOfficer extends Officer{
       // endpoint instead, once per simulated frame, including replicated guests.
       const push=this.trail.push.bind(this.trail);
       this.trail.push=(base,tip,active)=>{
-        const n=this.rig.nodes[collisionEdge.part];
+        const left=this.clawSide==='L';
+        const n=this.rig.nodes[left?'clawL1':collisionEdge.part];
         if(n&&active){
           this.animateGear(this.bladeReach||0);
-          tip.fromArray(collisionEdge.point);n.localToWorld(tip);
-          base.fromArray(collisionEdge.axis).transformDirection(n.matrixWorld).multiplyScalar(-.25).add(tip);
+          tip.fromArray(collisionEdge.point);
+          base.fromArray(collisionEdge.axis);
+          if(left){tip.x=-tip.x;base.x=-base.x;}
+          n.localToWorld(tip);
+          base.transformDirection(n.matrixWorld).multiplyScalar(-.25).add(tip);
         }
         push(base,tip,active);
       };
@@ -61,8 +78,25 @@ class AssaultOfficer extends Officer{
   }
 
   setState(state){
+    if (state==='guard' && this.chassis==='char-zgok' && this.game.time>=this.nextDodge) {
+      this.evade();
+      return;
+    }
     super.setState(state);
     if(state==='aim'){this.fired=0;this.aimLocked=false;}
+  }
+
+  evade(){
+    super.evade();
+    if (this.chassis!=='char-zgok') return;
+    const sideX=Math.cos(this.heading), sideZ=-Math.sin(this.heading);
+    for (const sign of [this.dodgeSign,-this.dodgeSign]) {
+      if (this.game.world.blocked(this.pos.x+sign*sideX*4,this.pos.z+sign*sideZ*4,this.radius)) continue;
+      this.evadeDir={x:sign*sideX,z:sign*sideZ};
+      this.dodgeSign=-sign;
+      break;
+    }
+    this.nextDodge=this.game.time+2.8;
   }
 
   startCombo(){
@@ -73,7 +107,7 @@ class AssaultOfficer extends Officer{
   }
 
   walkPose(target,dt,post){
-    if(this.name!=='dom'&&this.name!=='rickdom')return super.walkPose(target,dt,post);
+    if(this.chassis!=='dom'&&this.chassis!=='rickdom')return super.walkPose(target,dt,post);
     // The hover drive banks the hull as one unit. The feet stay under the skirts.
     target.set(steady);
     const forward=this.vel.x*Math.sin(this.heading)+this.vel.z*Math.cos(this.heading);
@@ -87,18 +121,20 @@ class AssaultOfficer extends Officer{
   }
 
   muzzleSocket(){
+    if (this.leftMuzzle && this.fired%2===1) return this.leftMuzzle;
     return this.cfg.def.enemySockets?.muzzle||this.tactics.socket;
   }
 
   aimGun(socket,dir){
-    const rig=this.rig,n=rig.nodes[socket.part],shoulder=rig.nodes[this.tactics.shoulder];
+    const shoulderName=socket.part==='palmL'?'uArmL':this.tactics.shoulder;
+    const rig=this.rig,n=rig.nodes[socket.part],shoulder=rig.nodes[shoulderName];
     rig.root.updateMatrixWorld(true);
     this.fireAxis.fromArray(socket.axis).transformDirection(n.matrixWorld);
     this.targetQuaternion.setFromUnitVectors(this.fireAxis,dir);
     shoulder.getWorldQuaternion(this.jointQuaternion);
     shoulder.parent.getWorldQuaternion(this.parentQuaternion).invert();
     shoulder.quaternion.copy(this.parentQuaternion.multiply(this.targetQuaternion).multiply(this.jointQuaternion)).normalize();
-    const p=P[this.tactics.shoulder]*3;
+    const p=P[shoulderName]*3;
     this.pose[p]=shoulder.rotation.x;this.pose[p+1]=shoulder.rotation.y;this.pose[p+2]=shoulder.rotation.z;
     shoulder.updateWorldMatrix(false,true);
     n.localToWorld(this.muzzle.fromArray(socket.point));
@@ -115,7 +151,7 @@ class AssaultOfficer extends Officer{
       const diff=Math.atan2(Math.sin(desired-this.heading),Math.cos(desired-this.heading));
       this.heading+=diff*(1-Math.exp(-dt*12));
     }
-    const goal=this.name==='gouf'?finger:this.name==='zgok'?claw:steady;
+    const goal=this.chassis==='gouf'?finger:this.isPalmGun?claw:steady;
     lerpPose(this.pose,this.prev,goal,Math.min(1,this.t/.20));
     rig.root.position.copy(this.pos);rig.root.rotation.y=this.heading;rig.applyPose(this.pose);
     rig.nodes.gun.visible=true;rig.nodes.hawk.visible=false;rig.setFlash(this.flash,0xffffff);
@@ -132,9 +168,10 @@ class AssaultOfficer extends Officer{
       this.bearing.subVectors(this.aimPoint,this.muzzle).normalize();
       const rounds=g.projectiles.bullets,count=rounds.length;
       g.projectiles.enemyBullet(this.muzzle,this.bearing,a.damage);
-      if(this.name!=='gouf'&&rounds.length>count)this.weaponShots.push({round:rounds[count],last:this.muzzle.clone(),next:0});
-      g.fx.muzzle(this.muzzle,this.bearing,a.flash,this.name==='gouf'?.54:this.name==='zgok'?.89:1.42);
-      if(this.name==='dom'||this.name==='rickdom')g.audio.play('bazooka',{vol:.68,at:this.muzzle});
+      if(this.chassis!=='gouf'&&rounds.length>count)this.weaponShots.push({round:rounds[count],last:this.muzzle.clone(),next:0});
+      g.fx.muzzle(this.muzzle,this.bearing,a.flash,this.chassis==='gouf'?.54:this.isPalmGun?.89:1.42);
+      if(this.chassis==='char-zgok')g.audio.play('bcannon',{vol:.66,at:this.muzzle});
+      if(this.chassis==='dom'||this.chassis==='rickdom')g.audio.play('bazooka',{vol:.68,at:this.muzzle});
       this.fired++;
     }
     this.trailOn=false;this.trail.mesh.visible=false;
@@ -148,12 +185,12 @@ class AssaultOfficer extends Officer{
   }
 
   roundEffects(dt){
-    const g=this.game,beam=this.name==='zgok';
+    const g=this.game,beam=this.isPalmGun;
     for(let i=this.weaponShots.length-1;i>=0;i--){
       const shot=this.weaponShots[i],round=shot.round,live=g.projectiles.bullets.includes(round);
       shot.next-=dt;
       if(!live||shot.next<=0){
-        if(beam)g.fx.streak(shot.last,round.p,0xa8ecff);
+        if(beam)g.fx.streak(shot.last,round.p,this.chassis==='char-zgok'?aquaCommandBeam:0xa8ecff);
         else if(live)g.fx.puff(round.p,1,.43,.60,.38,.15);
         else if(round.life<round.max){g.fx.sparks(round.p,11,0xffaf64,8);g.fx.puff(round.p,3,.42,.76,1.1,.7);}
         shot.last.copy(round.p);shot.next=beam?.08:.13;
@@ -166,6 +203,11 @@ class AssaultOfficer extends Officer{
     const g=this.game,a=this.tactics;
     this.roundEffects(dt);
     const hero=this.npcTarget?.alive?this.npcTarget:g.players[this.targetIdx||0]||g.hero;
+    if (this.chassis==='char-zgok' && this.state==='combo' && this.shudder<=0) {
+      updateCharClaws(this,hero,dt);
+      return;
+    }
+    this.clawSide='R';
     const away=this.home&&Math.hypot(hero.pos.x-this.home.x,hero.pos.z-this.home.z)>(this.cfg.leash||30);
     const range=Math.hypot(hero.pos.x-this.pos.x,hero.pos.z-this.pos.z);
     if(this.state==='idle'&&!away&&hero.alive&&hero.state!=='intro'&&this.cd<=0&&g.time>=this.nextShot&&range>=a.near&&range<a.far){
@@ -181,12 +223,17 @@ class AssaultOfficer extends Officer{
     this.bladeReach=melee;
   }
 
-  netState(){return {...super.netState(),blade:this.bladeReach||0};}
+  netState(){
+    const state={...super.netState(),blade:this.bladeReach||0};
+    if(this.clawSide==='L') state.leftClaw=true;
+    return state;
+  }
 
   applyNet(snapshot,dt){
+    this.clawSide=snapshot.leftClaw?'L':'R';
+    this.bladeReach=snapshot.blade||0;
     super.applyNet(snapshot,dt);
     this.trailOn=snapshot.tr;
-    this.bladeReach=snapshot.blade||0;
     this.animateGear(this.bladeReach);
   }
 }
@@ -194,7 +241,7 @@ class AssaultOfficer extends Officer{
 export class Commanders extends Officers{
   add(config){
     let c;
-    if(Object.hasOwn(tactics,config.name)) {
+    if(Object.hasOwn(tactics,config.chassis || config.name)) {
       c=new AssaultOfficer(this.game,config);
       c.netId=config.netId??++this.serial;
       this.list.push(c);

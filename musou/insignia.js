@@ -1,5 +1,5 @@
 const aliases = {zaku2:'zaku', zaku2c:'commander', zaku2s:'char'};
-const portraits = ['gundam','guncannon','guntank','ball','gm','zaku','captain','commander','denim','gene','char','gouf','zgok','dom','rickdom'];
+const portraits = ['gundam','guncannon','guntank','ball','gm','zaku','captain','commander','denim','gene','char','gouf','zgok','char-zgok','dom','rickdom'];
 const cardVersion = 'fd9d84f03d9f';
 export const UNITS = [...portraits, ...Object.keys(aliases)];
 

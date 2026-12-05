@@ -31,7 +31,7 @@ export function gaitSpec(def, speed, style) {
   });
   if (!shoe.boundingBox) shoe.computeBoundingBox();
   const {lt, ls} = legs[0];
-  const broad = def.armorId === 'zgok' || def.armorId === 'guncannon';
+  const broad = def.armorId === 'zgok' || def.armorId === 'char-zgok' || def.armorId === 'guncannon';
   return {
     ...spec, legs, lt, ls, len: lt + ls, hy: spec.hy + shoe.boundingBox.min.y,
     stride: broad ? 1.06 : 1.18, duty: [.59, .36], reach: .991, crouch: 0, back: .02,

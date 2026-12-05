@@ -2,6 +2,8 @@
 import {Stage as SideSeven, officerCfg as originalOfficer, setTimeoutGame} from 'dwg-original/src/game/stage.js?native';
 import {assaultDef,CMD_COLORS} from './definitions.js';
 import {suitInfo} from './roster.js';
+import {EarthCampaign, campaignOfficers, earthOperations} from './earth-campaign.js';
+import {selectedChapter} from './campaign-select.js';
 import {insideSortieYard} from './sortie-yard.js';
 import {LZ_SITES} from 'dwg-original/src/game/bases.js';
 import {ARENA} from 'dwg-original/src/world/world.js';
@@ -35,12 +37,29 @@ export function localizedOfficer(cfg){
 }
 
 export function officerCfg(name){
+  const ace = campaignOfficers[name];
+  if (ace) {
+    const frame = ace.chassis;
+    const colors = frame === 'char-zgok' ? {DG:0xa24149, LG:0xdc8d92} : paint[frame];
+    return {...enemies[frame], ...ace, name, unit:frame, kind:frame === 'char-zgok' ? 'char' : 'officer',
+      colors:{...CMD_COLORS,...colors}, def:assaultDef(frame)};
+  }
   if(!Object.hasOwn(enemies,name))return localizedOfficer(originalOfficer(name));
   const kind=name==='zgok'||name==='dom'?'captain':'officer';
   return {...enemies[name],name,unit:name,kind,colors:{...CMD_COLORS,...paint[name]},def:assaultDef(name)};
 }
 
 export class Stage extends SideSeven {
+  begin() {
+    const chapter = selectedChapter();
+    if (Object.hasOwn(earthOperations, chapter)) {
+      this.earth.enter(chapter);
+      return;
+    }
+    super.begin();
+    this.game.hud.setObjective('사이드 7 · 출격 준비');
+  }
+
   garrison(x,z,count,base,drop=false){
     // The launch bay occupies the old southwestern post. Its squad now
     // guards the west approach, with room for the full native formation.
@@ -70,6 +89,7 @@ export class Stage extends SideSeven {
 
   reset(){
     super.reset();
+    this.earth = new EarthCampaign(this, officerCfg);
     this.gouf=null;
     this.rickDom=null;
     this.plazaHeld=false;
@@ -101,7 +121,18 @@ export class Stage extends SideSeven {
     return c;
   }
 
+  onSupportKill() {
+    this.earth.onGruntDown();
+  }
+
   onKill(enemy){
+    if (this.earth.operation) {
+      if (this.phase === 'sortie-wave' || this.phase === 'sortie-boss') {
+        super.onKill(enemy);
+        this.earth.onGruntDown();
+      }
+      return;
+    }
     if(this.phase==='plaza'&&!this.gouf&&this.plazaKos+1>=16)this.gouf=this.addOfficer('gouf');
     super.onKill(enemy);
   }
@@ -129,7 +160,27 @@ export class Stage extends SideSeven {
     if(!this.rickDom.alive)super.startChar();
   }
 
+  onCharRetreated() {
+    if (this.phase === 'char') {
+      this.earth.advance('desert', '사이드 7 방어 성공', '화이트 베이스, 지구 강하');
+    }
+  }
+
+  update(dt) {
+    if (this.earth.operation || this.phase === 'advance') this.earth.update(dt);
+    else super.update(dt);
+  }
+
   onCommanderDefeated(c){
+    if (this.earth.operation) {
+      this.earth.onOfficerDown(c);
+      return;
+    }
+    if (c.name === 'char') {
+      super.onCommanderDefeated(c);
+      this.onCharRetreated();
+      return;
+    }
     if(c.name==='gouf'){
       if(this.phase==='plaza'&&this.plazaHeld)this.startBases();
     }else if(c.name==='zgok'||c.name==='dom'){
@@ -140,6 +191,7 @@ export class Stage extends SideSeven {
   }
 
   onCommanderExploded(c){
+    if (this.earth.operation || this.phase === 'advance') return;
     if(!Object.hasOwn(enemies,c.name))return super.onCommanderExploded(c);
     if(c===this.rickDom&&this.phase==='rickdom'){
       this.phase='prechar';

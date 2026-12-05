@@ -237,7 +237,38 @@ export function withGroundSortie(Base) {
         this.rig,this.state==='move',this.footDt??0,this.footDeck??0,this.state==='intro');
     }
 
+    deployOnGround(x,z) {
+      releaseSortie(this);
+      if (this.sortieBerth) this.sortieBerth.group.visible=false;
+      this.pos.set(x,0,z);
+      this.vel.set(0,0,0);
+      this.state='move';
+      this.stateT=0;
+      this.heading=0;
+      this.invuln=2;
+      this.respawnT=0;
+      this.rig.root.visible=true;
+      this.rig.root.position.copy(this.pos);
+      this.rig.root.rotation.y=this.heading;
+      this.footDeck=0;
+      this.footDt=0;
+      if (tank) {
+        this.queue.length=0;
+        this.pose.fill(0);
+      } else {
+        this.pose.set(this.stance);
+        this.target.set(this.stance);
+        this.blendT=1;
+        this.twist=0;
+      }
+      this.rig.applyPose(this.pose);
+    }
+
     startIntro(x=0,z=-16) {
+      if (this.game.war?.chapter) {
+        this.deployOnGround(x,z);
+        return;
+      }
       this.state='intro';
       this.stateT=0;
       installSortieYard(this.game);

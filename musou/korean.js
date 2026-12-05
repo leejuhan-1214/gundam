@@ -1,11 +1,11 @@
 import {translateField} from './korean-field.js';
 
 const labels = {
-  'Gundam Musou: Side 7':'건담무쌍 · 사이드 7', 'サイド7':'사이드 7', 'SIDE 7 · U.C. 0079':'사이드 7 · 우주세기 0079',
+  'Gundam Musou: Side 7':'건담무쌍 · 일년전쟁', 'サイド7':'사이드 7', 'SIDE 7 · U.C. 0079':'사이드 7 · 우주세기 0079',
   'Repel the Zeon raid':'지온군의 습격을 저지하라', 'KO':'격추', 'HITS':'연속 명중', 'TRAINING':'훈련',
   'CLEAR!':'성공!', 'CLEAR':'완료', 'SP READY · I':'SP 준비 · I', 'SP READY':'SP 준비', 'BOOST':'부스트',
   'ENEMY COMMANDER':'적 지휘관', 'WARNING · THE RED COMET':'경고 · 붉은 혜성', '必殺':'필살', 'SP ATTACK':'SP 필살기',
-  '機動戦士ガンダム':'기동전사 건담', 'GUNDAM':'건담', 'MUSOU':'무쌍', 'VOXEL WARRIORS · SIDE 7 INCIDENT':'복셀 워리어스 · 사이드 7 사건',
+  '機動戦士ガンダム':'기동전사 건담', 'GUNDAM':'건담', 'MUSOU':'무쌍', 'VOXEL WARRIORS · SIDE 7 INCIDENT':'우주세기 0079 · 일년전쟁',
   'MISSION 01':'작전 01', 'The Zaku raid':'자쿠의 습격',
   'Zeon has breached Side 7. Pick a mobile suit, clear the plaza, take the three Zeon landing zones, defeat their commanders, and drive off the Red Comet.':'지온군이 사이드 7에 침입했다. 기체를 골라 광장을 확보하고 적의 착륙 지점 세 곳을 탈환하라. 지휘관을 격파하고 붉은 혜성을 물리쳐라.',
   'EASY':'쉬움', 'NORMAL':'보통', 'HARD':'어려움', 'LAUNCH':'출격', 'LEARN THE CONTROLS':'기본 조작 익히기',
@@ -171,7 +171,7 @@ function localizeTree(root) {
 
 export function installKorean(app) {
   document.documentElement.lang='ko';
-  document.title='건담무쌍 · 사이드 7';
+  document.title='건담무쌍 · 일년전쟁';
   // These sentences surround inline keycaps, names and external links. Give
   // them natural Korean word order without replacing any interactive element.
   const help=app.querySelector('#title .hint');

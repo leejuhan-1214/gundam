@@ -10,7 +10,7 @@ const metadata = new Map();
 const paintData = new WeakMap();
 const painted = new WeakSet();
 const empty = Object.freeze({solid:null, glow:null});
-const dataURL = new URL('./legacy-amphibious.bin?v=bc68fc2fcd82', import.meta.url);
+const dataURL = new URL('./legacy-amphibious.bin?v=27186b872a34', import.meta.url);
 
 async function loadTile(T, bytes, mime, color) {
   const url = URL.createObjectURL(new Blob([bytes], {type:mime}));
@@ -25,7 +25,7 @@ async function loadTile(T, bytes, mime, color) {
   }
 }
 
-function decodeGeometry(T, count, indexCount, vertexBlock, indexBlock, layers) {
+function decodeGeometry(T, count, indexCount, vertexBlock, indexBlock, layers, commanderPaint) {
   const packed = new Uint8Array(count * 16);
   MeshoptDecoder.decodeVertexBuffer(packed, count, 16, vertexBlock);
   const indices = count <= 65535 ? new Uint16Array(indexCount) : new Uint32Array(indexCount);
@@ -36,12 +36,24 @@ function decodeGeometry(T, count, indexCount, vertexBlock, indexBlock, layers) {
   const normal = new Float32Array(count * 3);
   const color = new Float32Array(count * 3);
   const uv = new Float32Array(count * 2);
+  const commanderColor = commanderPaint && color.slice();
+  let changed = false;
   for (let i = 0; i < count; i++) {
     const offset = i * 16;
     for (let k = 0; k < 3; k++) {
       position[i*3+k] = data.getInt16(offset + k*2, true) / 8192;
       normal[i*3+k] = data.getInt8(offset + 6 + k) / 127;
       color[i*3+k] = (packed[offset + 9 + k] / 255) ** 2.2;
+    }
+    if (commanderColor) {
+      const rgb = packed[offset+9] * 65536 + packed[offset+10] * 256 + packed[offset+11];
+      const replacement = commanderPaint.get(rgb);
+      if (replacement) {
+        commanderColor.set(replacement, i*3);
+        changed = true;
+      } else {
+        for (let k = 0; k < 3; k++) commanderColor[i*3+k] = color[i*3+k];
+      }
     }
     uv[i*2] = T.DataUtils.fromHalfFloat(data.getUint16(offset + 12, true));
     uv[i*2+1] = T.DataUtils.fromHalfFloat(data.getUint16(offset + 14, true));
@@ -56,7 +68,15 @@ function decodeGeometry(T, count, indexCount, vertexBlock, indexBlock, layers) {
     if (material >= 0) geometry.addGroup(first, length, material);
   }
   geometry.computeBoundingSphere();
-  return geometry;
+  // Both liveries use the exact same shell, UVs, joints, optics and cast markings.
+  if (!changed) return [geometry, geometry];
+  const painted = new T.BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) painted.setAttribute(name, attribute);
+  painted.setAttribute('color', new T.BufferAttribute(commanderColor, 3));
+  painted.setIndex(geometry.index);
+  painted.groups = geometry.groups;
+  painted.boundingSphere = geometry.boundingSphere;
+  return [geometry, painted];
 }
 
 async function readCastings(T) {
@@ -83,12 +103,27 @@ async function readCastings(T) {
     units[id] = {definition, geometry:{}, finish:finishes[id]};
     metadata.set(id, definition);
   }
+  const commander = units['char-zgok'] = {...units.zgok, geometry:{}};
+  metadata.set('char-zgok', commander.definition);
+  // This palette was sampled from the original MSM-07S casting, including its baked shadows.
+  const commanderPaint = new Map(Object.entries(header.zgokCommanderColors).map(([from,to]) => [
+    parseInt(from, 16), to.match(/../g).map(byte => (parseInt(byte, 16) / 255) ** 2.2)
+  ]));
   for (const [id, name, count, indexCount, vertexBytes, indexBytes, layers] of header.parts) {
     const unit = units[id], glowing = name.endsWith('*'), part = glowing ? name.slice(0,-1) : name;
-    const geometry = decodeGeometry(T, count, indexCount, next(vertexBytes), next(indexBytes), layers);
+    const [geometry, red] = decodeGeometry(T, count, indexCount, next(vertexBytes), next(indexBytes), layers,
+      id === 'zgok' && !glowing ? commanderPaint : null);
     geometry.name = id + '/' + part + (glowing ? '/optics' : '/armor');
     if (!glowing) geometry.userData.armorMap = unit.finish.map;
-    (unit.geometry[part] ??= {solid:null, glow:null})[glowing ? 'glow' : 'solid'] = geometry;
+    const channel = glowing ? 'glow' : 'solid';
+    (unit.geometry[part] ??= {solid:null, glow:null})[channel] = geometry;
+    if (id === 'zgok') {
+      if (red !== geometry) {
+        red.name = 'char-zgok/' + part + '/armor';
+        red.userData.armorMap = unit.finish.map;
+      }
+      (commander.geometry[part] ??= {solid:null, glow:null})[channel] = red;
+    }
   }
   if (offset !== file.byteLength) throw new Error('모빌슈트 모델 데이터의 길이가 맞지 않습니다.');
   models.set(T, units);
@@ -110,7 +145,7 @@ export function closeEnemySockets(id) {
 }
 
 export function buildCloseEnemies(T, def, id) {
-  if (id !== 'gouf' && id !== 'zgok') return null;
+  if (id !== 'gouf' && id !== 'zgok' && id !== 'char-zgok') return null;
   const unit = models.get(T)?.[id];
   if (!unit) throw new Error('prepareCloseEnemies must finish before creating ' + id);
   const {definition, geometry} = unit, parts = {...def.parts};

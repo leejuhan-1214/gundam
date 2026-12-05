@@ -18,7 +18,7 @@ async function loadModels() {
   for (const id of ['guncannon','guntank']) makers.set(id, support);
   for (const id of ['zaku','captain','commander','char']) makers.set(id, zeon);
   for (const id of ['ball','gm']) makers.set(id, def => buildRosterGeometry(THREE, def, id));
-  for (const id of ['gouf','zgok']) makers.set(id, close);
+  for (const id of ['gouf','zgok','char-zgok']) makers.set(id, close);
   for (const id of ['dom','rickdom']) makers.set(id, heavy);
 }
 

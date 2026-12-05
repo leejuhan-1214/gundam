@@ -1,4 +1,5 @@
 import {installKorean} from './korean.js';
+import {installCampaignSelect} from './campaign-select.js';
 
 // The import map is registered against this deployment, before the native UI
 // gets its original asset base. All game, UI and co-op modules use the same pin.
@@ -15,6 +16,10 @@ function externalLink(label, url) {
 }
 
 async function mountInterface() {
+  const chapterStyle = document.createElement('link');
+  chapterStyle.rel = 'stylesheet';
+  chapterStyle.href = new URL('./campaign-select.css?v=8c5a1efc3a98', import.meta.url).href;
+  document.head.append(chapterStyle);
   const response = await fetch(new URL('index.html', reference));
   if (!response.ok) throw new Error('Reference interface returned HTTP ' + response.status);
   const page = new DOMParser().parseFromString(await response.text(), 'text/html');
@@ -35,6 +40,7 @@ async function mountInterface() {
   const mounted = document.importNode(app, true);
   document.body.replaceChildren(mounted);
   installKorean(mounted);
+  installCampaignSelect(mounted);
 }
 
 function bridgeAssetOrigin() {
