@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {Commander as Officer,Commanders as Officers} from 'dwg-original/src/game/commander.js?native';
 import {poseFrom,lerpPose,P,RY} from 'dwg-original/src/core/rig.js';
+import {ZeongOfficer} from './zeong-officer.js';
 import {poseBoots} from './footing.js';
 import {updateCharClaws} from './char-claws.js';
 import {localizedOfficer} from './mission.js';
@@ -11,6 +12,11 @@ export * from 'dwg-original/src/game/commander.js?native';
 const aquaCommandBeam=0xffa9ac;
 const heavySocket={part:'gun',point:[0,.31,1.2],axis:[0,0,1]};
 const tactics={
+  gelgoog:{shots:3,interval:.23,windup:.65,cool:3.8,near:7,far:34,damage:3.65,flash:0xff9ed4,
+    shoulder:'uArmR',attacks:[['N1','N2'],['N3','N4']]},
+  'char-gelgoog':{shots:4,interval:.21,windup:.62,cool:3.35,near:7,far:38,damage:4.3,flash:0xff90ba,
+    shoulder:'uArmR',attacks:[['N3','N2'],['N1','N2','N4'],['N5','N3']]},
+
   gouf:{shots:5,interval:.095,windup:.67,cool:5.4,near:11,far:27,damage:1.28,flash:0xffb859,
     shoulder:'uArmL',socket:{part:'fArmL',point:[.282495,-.891596,.031474],axis:[.132554,-.990516,-.036153]},attacks:[['N1','N2'],['N3','N4']]},
   zgok:{shots:2,interval:.28,windup:.69,cool:4.6,near:8,far:21,damage:2.40,flash:0x8de4ff,
@@ -39,6 +45,7 @@ class AssaultOfficer extends Officer{
     super(game,cfg);
     this.chassis=cfg.chassis || cfg.name;
     this.tactics={...tactics[this.chassis], ...cfg.tactics};
+    this.isRifleBeam=this.chassis==='gelgoog'||this.chassis==='char-gelgoog';
     this.isPalmGun=this.chassis==='zgok' || this.chassis==='char-zgok';
     if (this.chassis==='char-zgok') {
       const right = cfg.def.enemySockets.muzzle;
@@ -170,7 +177,7 @@ class AssaultOfficer extends Officer{
       g.projectiles.enemyBullet(this.muzzle,this.bearing,a.damage);
       if(this.chassis!=='gouf'&&rounds.length>count)this.weaponShots.push({round:rounds[count],last:this.muzzle.clone(),next:0});
       g.fx.muzzle(this.muzzle,this.bearing,a.flash,this.chassis==='gouf'?.54:this.isPalmGun?.89:1.42);
-      if(this.chassis==='char-zgok')g.audio.play('bcannon',{vol:.66,at:this.muzzle});
+      if(this.chassis==='char-zgok'||this.isRifleBeam)g.audio.play('bcannon',{vol:.66,at:this.muzzle});
       if(this.chassis==='dom'||this.chassis==='rickdom')g.audio.play('bazooka',{vol:.68,at:this.muzzle});
       this.fired++;
     }
@@ -185,7 +192,7 @@ class AssaultOfficer extends Officer{
   }
 
   roundEffects(dt){
-    const g=this.game,beam=this.isPalmGun;
+    const g=this.game,beam=this.isPalmGun||this.isRifleBeam;
     for(let i=this.weaponShots.length-1;i>=0;i--){
       const shot=this.weaponShots[i],round=shot.round,live=g.projectiles.bullets.includes(round);
       shot.next-=dt;
@@ -241,8 +248,9 @@ class AssaultOfficer extends Officer{
 export class Commanders extends Officers{
   add(config){
     let c;
-    if(Object.hasOwn(tactics,config.chassis || config.name)) {
-      c=new AssaultOfficer(this.game,config);
+    const chassis=config.chassis||config.name;
+    if(chassis==='zeong'||Object.hasOwn(tactics,chassis)) {
+      c=chassis==='zeong'?new ZeongOfficer(this.game,config):new AssaultOfficer(this.game,config);
       c.netId=config.netId??++this.serial;
       this.list.push(c);
     } else c=super.add(localizedOfficer(config));

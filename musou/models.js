@@ -5,15 +5,16 @@ import {loadZeonArmor} from './zeon-armor.js';
 import {buildRosterGeometry} from './roster-armor.js';
 import {prepareCloseEnemies} from './legacy-amphibious.js';
 import {prepareHeavyEnemies} from './legacy-heavy.js';
+import {loadOrbitalArmor} from './orbital-armor.js';
 import {prepareArchiveJoints} from './archive-rig.js';
 
 const makers = new Map();
 let prepared;
 
 async function loadModels() {
-  const [rx, support, zeon, close, heavy] = await Promise.all([
+  const [rx, support, zeon, close, heavy, orbital] = await Promise.all([
     loadRxArmor(THREE), loadSupportArmor(THREE), loadZeonArmor(THREE),
-    prepareCloseEnemies(THREE), prepareHeavyEnemies(THREE), prepareArchiveJoints()
+    prepareCloseEnemies(THREE), prepareHeavyEnemies(THREE), loadOrbitalArmor(), prepareArchiveJoints()
   ]);
   makers.set('gundam', rx);
   for (const id of ['guncannon','guntank']) makers.set(id, support);
@@ -21,6 +22,7 @@ async function loadModels() {
   for (const id of ['ball','gm']) makers.set(id, def => buildRosterGeometry(THREE, def, id));
   for (const id of ['gouf','zgok','char-zgok']) makers.set(id, close);
   for (const id of ['dom','rickdom']) makers.set(id, heavy);
+  for (const id of ['zeong','gelgoog','char-gelgoog']) makers.set(id, orbital);
 }
 
 export function prepareMusouModels() {

@@ -6,6 +6,7 @@ const chapterNames = {
   desert: ['중앙아시아 사막', '람바 랄 추격전'],
   odessa: ['오데사', '검은 삼연성 요격전'],
   jaburo: ['자브로', '지하 기지 방어전'],
+  blockade: ['궤도 조선소', '지온 봉쇄선 돌파'],
 };
 
 function clearBattleEffects(fx) {

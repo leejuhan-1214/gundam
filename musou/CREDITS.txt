@@ -29,6 +29,9 @@ CC BY 4.0에 따라 기존 게임 모델의 장갑과 바주카를 전투 관절
 https://sketchfab.com/3d-models/gundam-dom-e8a7b9e09b9e4b61afa6affd4e0263a6
 https://creativecommons.org/licenses/by/4.0/
 
+궤도 조선소의 지옹 · Kunihiro Ando (kxkx5150), MIT. 원본과 적용 내역은 ../assets/zeong-CREDIT.txt에 있습니다.
+겔구그의 어깨 방열구 · Vincent Lewis (Lowielo), CC BY-SA 3.0. 조립에 사용한 파일과 출처는 ../assets/classic-zeon-CREDIT.txt에 있습니다.
+
 기체 선택 화면의 그림은 게임에서 사용하는 3D 모델로 렌더링했습니다.
 cards/f91-sp-comparison.mp4는 JUSTGAME의 F91 Gundam을 사용한 지상·공중 필살기 플레이 영상입니다. 모델 라이선스는 CC BY 4.0이며 출처는 archive-models/CREDITS.txt의 건담 F91 항목에 있습니다.
 cards/combat-refit.webp는 Davix의 RX-78-2, JUSTGAME의 F91, cosmos28의 Z 건담으로 게임의 발광·관절·무장 변경을 렌더링한 미리보기입니다.

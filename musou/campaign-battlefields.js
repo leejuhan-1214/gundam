@@ -6,6 +6,10 @@ import {installSortieYard} from './sortie-yard.js';
 
 const deployed = new WeakMap();
 const fields = {
+  blockade: {
+    name:'궤도 조선소', seed:108, ground:[0x2e3a4d,0x566279],
+    fog:[0x121b2a,170,520], sun:[0xffe9cc,2.4,-52,76,-35], ambient:[0xadcfff,0x667680,1.75],
+  },
   desert: {
     name: '사막 전선', seed: 35, ground: [0xae794b, 0xebcc95], sky: ['#6288a4','#e4ceaa'],
     fog: [0xe2c8a0, 82, 455], sun: [0xffebc2, 2.55, -68, 59, -44], ambient: [0xffeed7, 0x89755a, 1.56]
@@ -42,13 +46,44 @@ function skyTexture(top, horizon, random) {
   return texture;
 }
 
+function orbitalSky(random) {
+  const canvas=document.createElement('canvas');
+  canvas.width=1024;canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#080f1d';ctx.fillRect(0,0,1024,512);
+  for(let i=0;i<850;i++){
+    const x=random()*1024,y=random()*512,size=random()>.96?2:1;
+    ctx.fillStyle='rgba(191,223,255,'+(.20+random()*.62)+')';
+    ctx.fillRect(x,y,size,size);
+  }
+  // The planet stays outside the navigable deck, above the northwestern truss.
+  const x=657,y=171,r=79;
+  const globe=ctx.createRadialGradient(x-35,y-42,6,x+19,y+18,100);
+  globe.addColorStop(0,'#9cc5dd');globe.addColorStop(.49,'#436887');
+  globe.addColorStop(.81,'#24405a');globe.addColorStop(1,'#101b2c');
+  ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();
+  ctx.fillStyle=globe;ctx.fillRect(x-r,y-r,r*2,r*2);
+  ctx.rotate(-.19);
+  for(let n=0;n<24;n++){
+    const band=ctx.createLinearGradient(520,0,780,0);
+    band.addColorStop(0,'#e6eff900');band.addColorStop(.38,'#afdaef56');band.addColorStop(1,'#b2d9ef00');
+    ctx.fillStyle=band;
+    ctx.beginPath();ctx.ellipse(672,229+n*5.3,108+random()*31,2+random()*14,random()*.09,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle='#739ab17c';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;map.mapping=T.EquirectangularReflectionMapping;
+  return map;
+}
+
 function fieldFloor(id, spec, bounds, random) {
   const tile = document.createElement('canvas'); tile.width = tile.height = 128;
   const context = tile.getContext('2d'), grit = context.createImageData(128, 128);
   for (let v = 0; v < 128; v++) for (let u = 0; u < 128; u++) {
     const x = u * Math.PI / 64, z = v * Math.PI / 64;
     const ripples = id === 'desert' ? Math.sin(x * 4 + z * 7 + Math.sin(x * 2)) * 12 : 0;
-    const seam = id === 'jaburo' && (v < 2 || (u + (v >> 6) * 64) % 128 < 2) ? -36 : 0;
+    const seam = (id === 'jaburo' || id === 'blockade') && (v < 2 || (u + (v >> 6) * 64) % 128 < 2) ? -36 : 0;
     const value = 220 + (random() - .5) * 28 + ripples + seam;
     const i = (v * 128 + u) * 4;
     grit.data[i] = grit.data[i+1] = grit.data[i+2] = value; grit.data[i+3] = 255;
@@ -63,7 +98,7 @@ function fieldFloor(id, spec, bounds, random) {
     const x = pos.getX(i), z = pos.getZ(i);
     const ridge = .5 + .22*Math.sin(.033*z + .012*x) + .14*Math.cos(.061*x - .052*z) + random()*.08;
     const outside = T.MathUtils.smoothstep(Math.max(Math.abs(x),Math.abs(z)), bounds+8, bounds+86);
-    pos.setY(i, -.007 + outside * (ridge * (id==='desert' ? 26 : 14)));
+    pos.setY(i, -.007 + (id==='blockade' ? 0 : outside * ridge * (id==='desert' ? 26 : 14)));
     color.copy(base).lerp(high, ridge); colors.push(color.r,color.g,color.b);
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors,3)); geometry.computeVertexNormals();
@@ -80,7 +115,7 @@ function construct(game, id) {
   const bounds = game.world.bounds, colliders = [], smoke = [];
   group.name = '작전 전장 · '+spec.name;
   const floor = fieldFloor(id,spec,bounds,random); group.add(floor);
-  if(id!=='jaburo') {
+  if(id!=='jaburo'&&id!=='blockade') {
     // Supply treads cross the fighting ground. The continuous path and worn
     // edges avoid a repeating road rectangle or raised edges under the feet.
     const cv=document.createElement('canvas');cv.width=64;cv.height=96;
@@ -142,7 +177,7 @@ function construct(game, id) {
   }
 
   // Monuments on the horizon sit completely outside the playable square.
-  for (let i=0;i<42;i++) {
+  for (let i=0;i<(id==='blockade'?0:42);i++) {
     const angle=i*Math.PI/21+range(-.035,.035), dx=Math.sin(angle), dz=Math.cos(angle);
     const radius=(bounds+range(88,134))/Math.max(Math.abs(dx),Math.abs(dz));
     const x=dx*radius,z=dz*radius,w=range(60,147),h=range(20,61);
@@ -291,7 +326,7 @@ function construct(game, id) {
         for(let j=-2;j<=2;j++) box(0x655e50,x+side*1.88,1.96,z+j*1.35,.10,1.65,.13);
       }
     }
-  } else {
+  } else if (id === 'jaburo') {
     // Low water in a side canal. The submerged apron is level with the other
     // walkable surfaces. Dock buildings and portal columns carry the collision.
     box(0x427976,55,.014,0,12,.036,290);
@@ -359,19 +394,73 @@ function construct(game, id) {
     roof.setAttribute('color',new T.Float32BufferAttribute(colors,3)); roof.computeVertexNormals();
     group.add(new T.Mesh(roof,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})));
   }
+  if(id==='blockade'){
+    const rail=0x52728a, plate=0x303c50, amber=0xffba59, cyan=0x64d8f5;
+    for(const sign of [-1,1]){
+      for(const x of [5.5,7.4,31,32.2,69]){
+        box(rail,sign*x,.015,29,.13,.032,230);
+        for(let z=-80;z<128;z+=8)box(x===7.4?amber:cyan,sign*x,.05,z,.17,.041,2.4,light);
+      }
+      // Modular gantry fields leave a clear central lane for boss charges.
+      for(let z=-48;z<=118;z+=32){
+        building(plate,sign*80,z,5,5,14);
+        box(cyan,sign*80,12.3,z-2.52,2.2,.41,.09,light);
+        beam(rail,sign*80,14.3,z,sign*58,23,z,1.75,1.3);
+        beam(rail,sign*80,10.5,z,sign*80,14.2,z+32,1.18,1.4);
+        box(plate,sign*73,1.7,z,5,3.4,11);
+      }
+      for(const [x,z,w,d,h] of [[35,-3,6,11,3],[38,17,10,7,4],[28,34,8,5,4],[29,58,6,6,4],
+        [35,89,8,9,5],[19,110,7,6,4],[10,-9,6,4,2.7]]) {
+        building(sign>0?0x4b4555:0x364657,sign*x,z,w,d,h);
+        for(let n=-d/2+1;n<d/2;n+=1.25)box(rail,sign*x,h*.62,z+n,w+.08,h*.56,.16);
+        box(amber,sign*x,h+.08,z,w*.72,.14,.26,light);
+      }
+      for(const z of [-91,-61,-31,-1,29,59,89,119,149,179]){
+        building(plate,sign*99,z,8,24,8);
+        box(rail,sign*99,9,z,10,2,25);
+        box(cyan,sign*94.4,7,z,.15,.24,16,light);
+      }
+      const jointZ=128;
+      building(plate,sign*47,jointZ,10,10,28);
+      beam(rail,sign*47,27,jointZ,0,44,jointZ,3.2,4.4);
+      beam(rail,sign*47,21,jointZ,0,37,jointZ,1.8,2.6);
+      box(cyan,sign*46,22,jointZ-5.1,3.6,.34,.15,light);
+      for(const z of [-52,10,60,97])box(rail,sign*69,.07,z,17,.10,.55);
+    }
+    const mark=0x8db1be;
+    for(const [x,z,w,d] of [[0,12,19,18],[-45,49,16,14],[0,61,20,22],[0,95,25,21]]){
+      for(const side of [-1,1]){
+        box(mark,x+side*w/2,.041,z,.54,.047,d);
+        box(mark,x,.041,z+side*d/2,w,.047,.54);
+      }
+    }
+    // Communications array against the horizon, away from the capture zone.
+    building(plate,-68,50,6,7,11);
+    beam(rail,-68,11,50,-68,23,50,1.2);
+    for(const y of [16,19,22]){
+      box(rail,-68,y,50,12,.28,1);
+      box(amber,-73.4,y+.24,50,.74,.30,1,light);
+    }
+    const entryLights=new T.Group();entryLights.name='발진 갑판 유도등';
+    for(const sign of [-1,1]){
+      const lamp=new T.PointLight(cyan,95,42,2);
+      lamp.position.set(sign*21,8,94);entryLights.add(lamp);
+    }
+    group.add(entryLights);
+  }
   for(const batch of batches.values()) {
     const mesh = new T.InstancedMesh(batch.shape,batch.material,batch.matrices.length);
     batch.matrices.forEach((matrix,i) => { mesh.setMatrixAt(i,matrix); mesh.setColorAt(i,batch.colors[i]); });
     mesh.castShadow = mesh.receiveShadow = batch.material!==light;
     mesh.computeBoundingSphere(); group.add(mesh);
   }
-  const background = id==='jaburo' ? new T.Color(spec.sky[0]) : skyTexture(...spec.sky,random);
+  const background = id==='blockade' ? orbitalSky(random) : id==='jaburo' ? new T.Color(spec.sky[0]) : skyTexture(...spec.sky,random);
   const fog = new T.Fog(...spec.fog);
   function dispose() {
     group.removeFromParent();
     group.traverse(node=>{ if(node.isInstancedMesh) node.dispose(); });
-    for(const geometry of new Set(group.children.map(o=>o.geometry))) geometry.dispose();
-    for(const material of new Set(group.children.map(o=>o.material))) {
+    for(const geometry of new Set(group.children.filter(o=>o.geometry).map(o=>o.geometry))) geometry.dispose();
+    for(const material of new Set(group.children.filter(o=>o.material).map(o=>o.material))) {
       material.map?.dispose(); material.dispose();
     }
     background.dispose?.();

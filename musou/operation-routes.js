@@ -1,6 +1,26 @@
 // World-space coordinates. Each relief wave enters from two approaches to
 // its objective so pilots can read the attack direction from the terrain.
 export const operationRoutes = {
+  blockade: [
+    {
+      name:'화물 하역 갑판', action:'경비대 격파', kind:'assault', center:[0,12], radius:11,
+      order:'화물선 양쪽에서 자쿠가 진입한다. 뒤쪽의 겔구그부터 사격선을 끊어라.',
+      waves:[[[-15,7,7],[12,17,7]], [[-26,17,8],[20,2,7]], [[-18,30,8],[19,26,8]]],
+      officers:[['yard-gelgoog',0,25],['gouf',13,22]],
+    },
+    {
+      name:'서쪽 통신 중계소', action:'통신 중계소 확보', kind:'capture', center:[-45,49], radius:10,
+      order:'중계소에서 포착한 함대 신호를 해독 중이다. 릭 돔의 바주카를 피해 중계소를 확보하라.',
+      waves:[[[-58,52,7],[-37,64,6]], [[-57,34,8],[-26,55,7]], [[-64,46,8],[-33,37,8]]],
+      officers:[['rickdom',-55,60],['yard-gelgoog',-37,45]],
+    },
+    {
+      name:'북쪽 발진 갑판', action:'발진 갑판 방어', kind:'defend', center:[0,61], radius:12,
+      order:'지옹의 출격 신호를 잡았다. 양쪽 통로에서 밀려드는 겔구그를 막고 전방 갑판을 열어라.',
+      waves:[[[-12,63,7],[18,54,7]], [[-22,76,8],[28,79,8]], [[-13,78,9],[15,75,9]]],
+      officers:[['yard-gelgoog',-15,70],['rickdom',18,71]],
+    },
+  ],
   desert: [
     {
       name:'남부 보급로', action:'추격 선봉대 차단', kind:'assault', center:[-6,34], radius:11,
@@ -65,6 +85,15 @@ export const operationRoutes = {
 
 // Each counterattack turns the front toward a different approach to the rally point.
 export const operationIntercepts = {
+  blockade: {
+    name:'조선소 차단선',
+    waves:[
+      {name:'동쪽 추진기 분대', order:'우측 통로에서 릭 돔이 올라온다. 난간과 화물 적재물을 엄폐물로 써라.',
+        groups:[[27,81,8],[21,95,8]], officers:[['rickdom',24,92]]},
+      {name:'겔구그 지휘 소대', order:'붉은 지휘관기가 방패를 들었다. 측면에서 호위기를 먼저 떼어내라.',
+        groups:[[-19,82,9],[13,100,9]], officers:[['yard-gelgoog',-13,91],['yard-char-gelgoog',4,91]]},
+    ],
+  },
   desert: {
     name:'사막 돌파전',
     waves:[

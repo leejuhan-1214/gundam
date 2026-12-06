@@ -22,6 +22,7 @@ const originalNames = {
   char: {title:'샤아 아즈나블 · 전용 자쿠 II', jp:'MS-06S', unit:'zaku2s'}
 };
 const paint = {
+  zeong:{DG:0x434e67,LG:0x9caaa8},gelgoog:{DG:0x3a5650,LG:0x9caa93},'char-gelgoog':{DG:0xa34c5b,LG:0xf78689},
   gouf:{DG:0x285477,LG:0x609ac8},zgok:{DG:0x394b64,LG:0x7b91a8},
   dom:{DG:0x42394c,LG:0x8269a3},rickdom:{DG:0x343040,LG:0x786397}
 };

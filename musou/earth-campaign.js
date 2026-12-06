@@ -17,14 +17,27 @@ export const earthOperations = {
     clear: '오데사 돌파', transfer: '화이트 베이스, 자브로 기지로 진입',
   },
   jaburo: {
-    name: '자브로 방어전', next: null,
+    name: '자브로 방어전', next: 'blockade',
     bosses: [['char-zgok', 0, 19]], bossGoal: '샤아 전용 즈고크 격퇴',
     contact: '수로에서 붉은 기체가 올라온다. 클로와 양팔의 메가 입자포를 조심해!',
-    clear: '자브로 방어 성공',
+    clear: '자브로 방어 성공', transfer: '화이트 베이스, 궤도 조선소로 이동',
+  },
+  blockade: {
+    name: '궤도 조선소 봉쇄선', next: null,
+    bosses: [['zeong', 0, 95]], bossGoal: '지옹 격파',
+    contact: '지옹의 팔이 본체에서 분리된다. 양옆 사격선을 보고 빈 틈으로 들어가!',
+    clear: '궤도 조선소 봉쇄 돌파', ending: '지옹 격파 · 퇴로 확보',
+    closingLine: '지옹의 신호가 사라졌다. 조선소를 통과해 함대로 복귀하라.',
   },
 };
 
 export const campaignOfficers = {
+  'yard-gelgoog': {chassis:'gelgoog', title:'겔구그 · 조선소 경비대', jp:'MS-14A',
+    hp:970, speed:9.5, dmg:40, strafe:1, trail:0xffcc73},
+  'yard-char-gelgoog': {chassis:'char-gelgoog', title:'겔구그 · 붉은 지휘관기', jp:'MS-14S',
+    hp:2350, speed:11.3, dmg:48, strafe:-1, trail:0xffd780},
+  zeong: {chassis:'zeong', title:'샤아 아즈나블 · 지옹', jp:'MSN-02',
+    hp:5600, speed:8.5, dmg:53, strafe:-1, trail:0xffa3d9},
   ral: {chassis:'gouf', title:'람바 랄 · 구프', jp:'MS-07B', hp:1950, speed:9.2, dmg:39, strafe:1,
     tactics:{shots:6, interval:.08, cool:4.2}},
   gaia: {chassis:'dom', title:'가이아 · 돔', jp:'MS-09', hp:1350, speed:9.3, dmg:35, strafe:1},
@@ -108,10 +121,10 @@ export class EarthCampaign {
 
   deployWave() {
     const groups = this.sector.waves[this.waveIndex++];
-    for (const [x, z, size] of groups) {
+    for (const [x, z, size, airborne] of groups) {
       // The first line guards the objective. Reserves enter the battle from
       // the two mapped approaches as the front thins out.
-      const squad = this.stage.garrison(x, z, size, null);
+      const squad = this.stage.garrison(x, z, size, null, airborne);
       squad.rally = squad.engaged = this.stage.phase === 'sortie-wave';
       this.total -= size - squad.n;
     }

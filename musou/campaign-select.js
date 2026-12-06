@@ -15,6 +15,10 @@ const chapters = new Map([
     title: '자브로 · 샤아 전용 즈고크',
     objective: '진입문을 방어하고 격납고를 탈환하라. 북쪽 도크로 침투하는 샤아의 붉은 즈고크를 격퇴하라.',
   }],
+  ['blockade', {
+    title: '궤도 조선소 · 지온 봉쇄선',
+    objective: '화물 갑판과 통신 구역을 확보하라. 겔구그 호위대를 돌파한 뒤 조선소의 지옹을 격파하라.',
+  }],
 ]);
 
 const storageKey = 'gmusou.chapter';
