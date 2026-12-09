@@ -11,6 +11,9 @@ const baseGuns=new Set(['sazabi','gundam-ground-type','virtue','ex-s-gundam','gu
 const bare=new Set(['kick','shield','claw']);
 const melee=new Set(['saber','axe','dual']);
 const forward=new Vector3(0,0,1);
+// Wrist-local contact measured across the curled fingers of the Sazabi GLB.
+const sazabiGrip=new Vector3(-.047,-.193,.214);
+const sazabiHandleAxis=new Vector3(.24,.37,.897).normalize();
 
 function gunFor(id,token) {
   if(token==='bazooka'||token==='launcher'){
@@ -67,6 +70,10 @@ export function createArchiveGear(hero,profile) {
     if(!variants.has(key)){
       const mesh=melee.has(key)?makeArchiveBlade(id,key):makeArchiveGun(key);
       if(!mesh)return;
+      if(id==='sazabi'){
+        mesh.position.copy(sazabiGrip);
+        if(key==='axe')mesh.quaternion.setFromUnitVectors(forward,sazabiHandleAxis);
+      }
       variants.set(key,mesh);
       right.add(mesh);
     }

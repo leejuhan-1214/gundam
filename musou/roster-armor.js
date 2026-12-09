@@ -54,7 +54,7 @@ export function casting(T,scale){
   const ring=(color,at,r,w,angles=[0,0,0])=>add(new T.TorusGeometry(r,w,6,34),color,at,undefined,angles);
   const box=(color,at,size,angle=[0,0,0])=>add(new T.BoxGeometry(...size),color,at,undefined,angle);
   const end=()=>({solid:geometry(T,solid.p,solid.n,solid.c,solid.i),glow:geometry(T,glow.p,glow.n,glow.c,glow.i)});
-  return {skin,hull,plate,ball,cylinder,tube,ring,box,end};
+  return {add,skin,hull,plate,ball,cylinder,tube,ring,box,end};
 }
 
 function stripe(a,color,lo,hi,width,depth=.11){

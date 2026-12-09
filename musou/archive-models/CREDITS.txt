@@ -9,6 +9,7 @@ gundam Sazabi ver ka / cosmos28
 https://sketchfab.com/3d-models/gundam-sazabi-ver-ka-5d707cf9ba9c4cb88cd942f97c7bf65c
 CC BY 4.0 / https://creativecommons.org/licenses/by/4.0/
 배포 원본 https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-074/5d707cf9ba9c4cb88cd942f97c7bf65c.glb
+원본 오른손과 손가락 메시를 손목 관절에 다시 배치했습니다. 빔 토마호크는 게임용으로 제작했습니다.
 
 건담 F91 · gundam-f91.glb
 F91 Gundam / JUSTGAME
