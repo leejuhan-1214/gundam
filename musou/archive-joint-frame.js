@@ -1,42 +1,132 @@
-// A two-bone mechanical bellows fits inside each pair of armor castings.
-// The cuffs are rigidly seated in their own part, while the ribbed center
-// follows both bones. The complete frame costs one skinned draw per actor.
+// A single skinned surface continues the adjacent armor through each moving seam.
 import {
-  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Matrix4,
-  MeshStandardMaterial, Skeleton, Sphere, SkinnedMesh, Uint16BufferAttribute, Vector3,
+  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Matrix4, MeshStandardMaterial,
+  Skeleton, Sphere, SkinnedMesh, Uint16BufferAttribute, Vector2, Vector3,
 } from 'three';
 
-const shade=new MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.59,metalness:.37,side:DoubleSide});
-const seal=new Color(0x343d47), recess=new Color(0x20272e), steel=new Color(0x707d86), bolt=new Color(0x47525b);
+const shade=new MeshStandardMaterial({vertexColors:true,roughness:.65,metalness:.22,side:DoubleSide});
 const xAxis=new Vector3(1,0,0), yAxis=new Vector3(0,1,0), identity=new Matrix4();
-const nativeShapes=new WeakMap();
+const nativeShapes=new WeakMap(), paintMaps=new WeakMap();
+// RX-78 already has complete elbow and knee hinges. Its left-hand pivot carries the shield.
+const rxAuthoredJoints=new Set(['fArmR','fArmL','shinR','shinL','handL']);
 const bounds={
   head:[.10,.24],torso:[.25,.46],uArm:[.15,.27],fArm:[.105,.205],
   hand:[.065,.145],thigh:[.165,.32],shin:[.14,.27],foot:[.10,.21],
 };
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const quantile=(values,q)=>values[Math.round((values.length-1)*q)];
-const capCount=16;
+const mix=(a,b,h)=>a+(b-a)*h;
+const quantile=(a,q)=>a[Math.round((a.length-1)*q)];
+const sectors=16;
+const directions=Array.from({length:sectors},(_,i)=>new Vector2(
+  Math.cos(2*Math.PI*i/sectors),Math.sin(2*Math.PI*i/sectors)));
 
-function shellSection(parts, anchor, axis, side, u, v, min, max) {
-  const x=[],y=[],z=[], sample=new Vector3(), depth=min*.68, tolerance=max*.70;
-  // Look only near the attachment, discarding the remote edges of a nearby
-  // shield, rifle, binder or skirt. Quantiles suppress isolated decorations.
-  for(const shell of parts || []){
-    const a=shell.geometry.attributes.position;
-    for(let i=0;i<a.count;i++){
-      sample.fromBufferAttribute(a,i).applyMatrix4(shell.bind).sub(anchor);
-      const t=sample.dot(axis), h=sample.dot(u), k=sample.dot(v);
-      if(Math.abs(t-side*depth)>tolerance || h*h+k*k>max*max*3.1)continue;
-      x.push(h);y.push(k);z.push(t);
+function paintPixels(map) {
+  if(map.isDataTexture)return map.image;
+  if(!paintMaps.has(map)){
+    const image=map.image, canvas=document.createElement('canvas');
+    canvas.width=Math.min(256,image.width);canvas.height=Math.min(256,image.height);
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    paintMaps.set(map,ctx.getImageData(0,0,canvas.width,canvas.height));
+  }
+  return paintMaps.get(map);
+}
+
+function surfaceColor(shell, material, ids, weights) {
+  const {color,uv}=shell.geometry.attributes, result=new Color().copy(material.color);
+  if(material.vertexColors && color){
+    const tint=new Color(0,0,0), corner=new Color();
+    for(let i=0;i<ids.length;i++)tint.add(corner.fromBufferAttribute(color,ids[i]).multiplyScalar(weights[i]));
+    result.multiply(tint);
+  }
+  const map=material.map;
+  if(map?.image && uv){
+    const coord=new Vector2(), corner=new Vector2();
+    for(let i=0;i<ids.length;i++)coord.addScaledVector(corner.fromBufferAttribute(uv,ids[i]),weights[i]);
+    map.transformUv(coord);
+    const {width,height,data}=paintPixels(map);
+    const offset=4*(clamp(Math.floor(coord.y*height),0,height-1)*width+clamp(Math.floor(coord.x*width),0,width-1));
+    result.multiply(new Color().setRGB(data[offset]/255,data[offset+1]/255,data[offset+2]/255,map.colorSpace||undefined));
+  }
+  return result;
+}
+
+function shellSection(shells,anchor,axis,side,u,v,min,max) {
+  const seat=side*min*.62, reach=max*1.65, segments=[],near=[];
+  const position=new Vector3();
+  for(const shell of shells){
+    const g=shell.geometry, attr=g.attributes.position, index=g.index;
+    const coords=new Float32Array(attr.count*3);
+    for(let i=0;i<attr.count;i++){
+      position.fromBufferAttribute(attr,i).applyMatrix4(shell.bind).sub(anchor);
+      coords[3*i]=position.dot(u);coords[3*i+1]=position.dot(v);coords[3*i+2]=position.dot(axis)-seat;
+    }
+    const groups=Array.isArray(shell.material)?g.groups:[{start:0,count:index?.count??attr.count}];
+    for(const group of groups){
+      const material=Array.isArray(shell.material)?shell.material[group.materialIndex]:shell.material;
+      if(!material?.color || !material.visible)continue;
+      const seen=new Uint8Array(attr.count);
+      for(let t=group.start;t<group.start+group.count;t+=3){
+        const a=index?index.getX(t):t, b=index?index.getX(t+1):t+1, c=index?index.getX(t+2):t+2;
+        const za=coords[3*a+2],zb=coords[3*b+2],zc=coords[3*c+2];
+        if(Math.min(za,zb,zc)>max*.65 || Math.max(za,zb,zc)<-max*.65)continue;
+        const ids=[a,b,c], cuts=[];
+        for(let j=0;j<3;j++){
+          const i=ids[j],k=ids[(j+1)%3],x=coords[3*i],y=coords[3*i+1],z=coords[3*i+2],zk=coords[3*k+2];
+          if(!seen[i] && Math.abs(z)<max*.65 && x*x+y*y<reach*reach){
+            near.push({x,y,z,shell,material,i});
+            seen[i]=1;
+          }
+          if((z<0)===(zk<0))continue;
+          const w=z/(z-zk);
+          cuts.push({x:mix(x,coords[3*k],w),y:mix(y,coords[3*k+1],w),j,w});
+        }
+        if(cuts.length===2)segments.push({a:cuts[0],b:cuts[1],shell,material,ids});
+      }
     }
   }
-  if(x.length<3)return {x:0,y:0,t:side*depth,w:min,d:min};
-  x.sort((a,b)=>a-b);y.sort((a,b)=>a-b);z.sort((a,b)=>a-b);
-  const mid=values=>clamp((quantile(values,.15)+quantile(values,.85))*.5,-max*.50,max*.50);
-  const radius=values=>clamp((quantile(values,.90)-quantile(values,.10))*.48,min*.72,max);
-  const t=clamp(side*(side<0?quantile(z,.25):quantile(z,.75)),depth*.65,max*1.10);
-  return {x:mid(x),y:mid(y),t:t*side,w:radius(x),d:radius(y)};
+  if(!near.length && !segments.length)return null;
+  // A weapon mount or the far edge of a shoulder plate can share the same
+  // cutting plane. Use the local armor only to estimate the section's center.
+  const xs=near.map(p=>p.x).sort((a,b)=>a-b), ys=near.map(p=>p.y).sort((a,b)=>a-b);
+  const center=a=>a.length?clamp((quantile(a,.15)+quantile(a,.85))*.5,-max*.52,max*.52):0;
+  const radius=a=>a.length?clamp((quantile(a,.90)-quantile(a,.10))*.55,min*.65,max):min;
+  const cx=center(xs), cy=center(ys), rx=radius(xs), ry=radius(ys);
+  const outline=[];
+  for(const dir of directions){
+    const target=1/Math.hypot(dir.x/rx,dir.y/ry);
+    let cut=null,distance=0,best=Infinity,along=0;
+    for(const s of segments){
+      const dx=s.b.x-s.a.x,dy=s.b.y-s.a.y,det=dir.x*dy-dir.y*dx;
+      if(Math.abs(det)<1e-9)continue;
+      const x=s.a.x-cx,y=s.a.y-cy,r=(x*dy-y*dx)/det,w=(x*dir.y-y*dir.x)/det;
+      if(w<0||w>1||r<target*.42||r>Math.min(reach,target*1.55))continue;
+      const error=Math.abs(r-target);
+      if(error<best){cut=s;best=error;along=w;distance=r;}
+    }
+    let color;
+    if(cut){
+      const weights=[0,0,0];
+      for(const [p,w] of [[cut.a,1-along],[cut.b,along]]){
+        weights[p.j]+=w*(1-p.w);weights[(p.j+1)%3]+=w*p.w;
+      }
+      color=surfaceColor(cut.shell,cut.material,cut.ids,weights);
+    }else{
+      // Open or separately cast plates can stop short of the cutting plane.
+      // Continue the nearest painted edge into the joint in that case.
+      let edge=null;
+      const x=cx+dir.x*target,y=cy+dir.y*target;
+      for(const p of near){
+        const error=(x-p.x)**2+(y-p.y)**2+p.z*p.z*.75;
+        if(error<best){edge=p;best=error;}
+      }
+      if(!edge)return null;
+      distance=clamp((edge.x-cx)*dir.x+(edge.y-cy)*dir.y,target*.68,target*1.25);
+      color=surfaceColor(edge.shell,edge.material,[edge.i],[1]);
+    }
+    outline.push({x:dir.x*distance*.84,y:dir.y*distance*.84,color});
+  }
+  return {cx,cy,seat,outline};
 }
 
 export function frameShape(positions, links, shells) {
@@ -58,44 +148,37 @@ export function frameShape(positions, links, shells) {
     u.normalize();const v=new Vector3().crossVectors(axis,u).normalize();
     const a=shellSection(shells[parent],anchor,axis,-1,u,v,...limit);
     const b=shellSection(shells[name],anchor,axis,1,u,v,...limit);
+    if(!a || !b)continue;
     const pIndex=names.indexOf(parent), cIndex=names.indexOf(name);
     function vertex(p,w,col) {
       vertices.push(p.x,p.y,p.z);colors.push(col.r,col.g,col.b);
       bones.push(pIndex,cIndex,0,0);weights.push(1-w,w,0,0);
+      return vertices.length/3-1;
     }
-    const at=vertices.length/3;
-    // The terminal rings close the exposed cut even when seen from either
-    // end. Between the collars, narrow overlapping folds articulate the joint.
-    const bands=[[0,.001,seal],[0,1.00,steel],[.12,1.01,bolt],[.18,.82,recess],
-      [.29,.90,seal],[.37,.76,recess],[.48,.89,seal],[.57,.74,recess],
-      [.68,.89,seal],[.77,.80,recess],[.84,.96,bolt],[1,1,steel],[1,.001,seal]];
-    for(const [h,width,col] of bands){
-      const mix=(a,b)=>a+(b-a)*h;
-      const center=anchor.clone().addScaledVector(axis,mix(a.t,b.t)).addScaledVector(u,mix(a.x,b.x)).addScaledVector(v,mix(a.y,b.y));
-      for(let j=0;j<capCount;j++){
-        const angle=2*Math.PI*j/capCount;
-        vertex(center.clone().addScaledVector(u,Math.cos(angle)*mix(a.w,b.w)*width)
-          .addScaledVector(v,Math.sin(angle)*mix(a.d,b.d)*width),h,col);
+    const start=vertices.length/3, steps=4;
+    for(let k=0;k<=steps;k++){
+      const h=k/steps,w=h*h*(3-2*h),inset=1-.18*Math.sin(Math.PI*h);
+      const center=anchor.clone().addScaledVector(axis,mix(a.seat,b.seat,h))
+        .addScaledVector(u,mix(a.cx,b.cx,h)).addScaledVector(v,mix(a.cy,b.cy,h));
+      for(let j=0;j<sectors;j++){
+        const from=a.outline[j],to=b.outline[j];
+        vertex(center.clone().addScaledVector(u,mix(from.x,to.x,h)*inset)
+          .addScaledVector(v,mix(from.y,to.y,h)*inset),w,from.color.clone().lerp(to.color,h));
+        if(k<steps){
+          const n=start+k*sectors+j,m=start+k*sectors+(j+1)%sectors;
+          indices.push(n,m,n+sectors,m,m+sectors,n+sectors);
+        }
       }
     }
-    for(let i=0;i<bands.length-1;i++)for(let j=0;j<capCount;j++){
-      const t=at+i*capCount, k=(j+1)%capCount;
-      indices.push(t+j,t+k,t+capCount+j,t+k,t+capCount+k,t+capCount+j);
-    }
-    // A knee or elbow loads the transverse metal axle inside the flexible
-    // boot. Its dark cap and two bright collars remain visible at full flexion.
-    if(family==='shin'||family==='fArm'){
-      const start=vertices.length/3, radius=Math.min(a.d,b.d)*.62;
-      const half=(a.w+b.w)*.49;
-      const c=anchor.clone().addScaledVector(u,(a.x+b.x)*.5).addScaledVector(v,(a.y+b.y)*.5);
-      const bands=[[-1,0,bolt],[-1,.62,bolt],[-.97,.9,steel],[-.84,1,bolt],[.84,1,bolt],[.97,.90,steel],[1,.62,bolt],[1,0,bolt]];
-      for(const [h,w,col] of bands)for(let i=0;i<12;i++){
-        const ang=i*Math.PI/6;
-        vertex(c.clone().addScaledVector(u,h*half).addScaledVector(v,Math.cos(ang)*w*radius)
-          .addScaledVector(axis,Math.sin(ang)*w*radius),.50,col);
-      }
-      for(let q=0;q<bands.length-1;q++)for(let i=0;i<12;i++){
-        const a=start+q*12, j=(i+1)%12;indices.push(a+i,a+j,a+12+i,a+j,a+12+j,a+12+i);
+    for(const [section,w] of [[a,0],[b,1]]){
+      const color=new Color(0,0,0);
+      for(const p of section.outline)color.add(p.color);
+      const cap=vertex(anchor.clone().addScaledVector(axis,section.seat).addScaledVector(u,section.cx)
+        .addScaledVector(v,section.cy),w,color.multiplyScalar(1/sectors));
+      const rim=start+w*steps*sectors;
+      for(let j=0;j<sectors;j++){
+        const n=rim+j,m=rim+(j+1)%sectors;
+        indices.push(cap,w?n:m,w?m:n);
       }
     }
     count++;
@@ -133,9 +216,11 @@ export function fitNativeFrame(rig,shadows) {
     rig.root.updateMatrixWorld(true);
     for(const [name,node] of Object.entries(rig.nodes)){
       if(!bounds[name.replace(/[RL]$/,'')] && name!=='hips')continue;
-      positions[name]=node.getWorldPosition(new Vector3());links[name]=def.parts[name].parent;
+      positions[name]=node.getWorldPosition(new Vector3());
+      if(def.armorId!=='gundam' || !rxAuthoredJoints.has(name))links[name]=def.parts[name].parent;
       const geometry=def._geoms[name]?.solid;
-      if(geometry)shells[name]=[{geometry,bind:node.matrixWorld.clone()}];
+      const plate=node.children.find(mesh=>mesh.geometry===geometry && mesh.isMesh);
+      if(geometry && plate)shells[name]=[{geometry,material:plate.material,bind:plate.matrixWorld}];
     }
     shape=frameShape(positions,links,shells);nativeShapes.set(def,shape);
   }

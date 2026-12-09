@@ -80,7 +80,7 @@ async function loadAsset(id) {
     const pivot=mount?.pivot || [0,0,0];
     const matrix = new Matrix4().makeTranslation(-x-pivot[0],-y-pivot[1],-z-pivot[2]).multiply(mesh.matrixWorld);
     plates.push({name:mesh.name, bone:bone.name, rifle, mount, geometry:mesh.geometry, material:mesh.material, matrix});
-    if(!rifle && !mount)(shells[bone.name]||=[]).push({geometry:mesh.geometry,bind:mesh.matrixWorld});
+    if(!rifle && !mount)(shells[bone.name]||=[]).push({geometry:mesh.geometry,material:mesh.material,bind:mesh.matrixWorld});
     for(const material of [mesh.material].flat()){
       // Preserve authoring color space and mip selection on steep plates and markings.
       for(const map of [material.map,material.normalMap,material.roughnessMap,material.metalnessMap]){
