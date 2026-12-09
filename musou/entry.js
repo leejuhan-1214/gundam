@@ -102,7 +102,28 @@ async function start() {
   bridgeAssetOrigin();
   const { prepareMusouModels } = await import('./models.js');
   await Promise.all([prepareMusouModels(),preparePicture()]);
+  const duel = new URLSearchParams(location.search).get('mode') === 'pvp';
+  const arena = duel ? await import('./duel-room.js') : null;
   await import('dwg-original/src/main.js');
+  if (duel) {
+    arena.installDuelRoom(window.game);
+  } else {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'pvp-btn';
+    button.className = 'coop-btn';
+    button.textContent = 'PvP 대전';
+    const detail = document.createElement('small');
+    detail.textContent = '친구와 1대1';
+    button.append(detail);
+    button.onclick = () => {
+      const url = new URL(location.href);
+      url.searchParams.delete('join');
+      url.searchParams.set('mode', 'pvp');
+      location.assign(url);
+    };
+    document.getElementById('host-btn').after(button);
+  }
   fitDisplay(window.game);
 }
 
