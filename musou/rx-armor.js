@@ -1,9 +1,11 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.mjs';
 
-const sourceURL=new URL('../assets/gundam.glb',import.meta.url);
+const sourceURL=new URL('../assets/gundam.glb?v=d540e88113c4',import.meta.url);
 const size=.185;
 const srgb=Float32Array.from({length:256},(_,i)=>i<=10?i/3294.6:((i/255+.055)/1.055)**2.4);
+// The two five-vertex lens faces in GundamArmor. The adjacent beveled trim shares their edges.
+const eyeVertices=new Set([16976,16977,16978,16979,16980,16993,16994,16995,16996,16997]);
 
 function atlas(texture){
   const image=texture.image;
@@ -59,6 +61,7 @@ function assemble(T,source){
   const joints=bones.map(b=>new T.Vector3().setFromMatrixPosition(b.matrixWorld));
   const jointByName=Object.fromEntries(bones.map((b,i)=>[b.name,joints[i]]));
   const colorMap=atlas(source.material.map),emission=atlas(source.material.emissiveMap);
+  const eyeLight=new T.Color(0xffce64).multiplyScalar(1.25).toArray();
   const colors=new Float32Array(pos.count*3),light=new Float32Array(pos.count*3);
   for(let i=0;i<pos.count;i++){
     colorMap(uv.getX(i),uv.getY(i),i*3,colors);
@@ -77,15 +80,23 @@ function assemble(T,source){
   function geometry(sets,origin,glowing=false,headOptics=false){
     const p=[],n=[],t=[],u=[],c=[],index=[],point=new T.Vector3(),normal=new T.Vector3(),tan=new T.Vector3();
     const sampleLight=[0,0,0],tangents=attributes.tangent;
+    const greenCamera=(red,green)=>green>.21 && green>red*1.15;
     for(const {ids,matrix,adjust} of sets){
       if(!ids?.length)continue;
       const normals=new T.Matrix3().getNormalMatrix(matrix),linear=new T.Matrix3().setFromMatrix4(matrix),seen=new Map();
       for(let i=0;i<ids.length;i+=3){
         const x=ids[i],y=ids[i+1],z=ids[i+2];
-        if(glowing){
+        const lens=headOptics && eyeVertices.has(x) && eyeVertices.has(y) && eyeVertices.has(z);
+        if(glowing && !lens){
           emission((uv.getX(x)+uv.getX(y)+uv.getX(z))/3,(uv.getY(x)+uv.getY(y)+uv.getY(z))/3,0,sampleLight);
-          const brightest=Math.max(...sampleLight,light[x*3],light[y*3],light[z*3],light[x*3+1],light[y*3+1],light[z*3+1]);
-          if(brightest<.21)continue;
+          if(headOptics){
+            if(!greenCamera(sampleLight[0],sampleLight[1]) &&
+              !greenCamera(light[x*3],light[x*3+1]) && !greenCamera(light[y*3],light[y*3+1]) &&
+              !greenCamera(light[z*3],light[z*3+1]))continue;
+          }else{
+            const brightest=Math.max(...sampleLight,light[x*3],light[y*3],light[z*3],light[x*3+1],light[y*3+1],light[z*3+1]);
+            if(brightest<.21)continue;
+          }
         }
         for(let k=0;k<3;k++){
           const j=ids[i+k];
@@ -94,12 +105,7 @@ function assemble(T,source){
             dst=p.length/3;seen.set(j,dst);
             point.fromBufferAttribute(pos,j).applyMatrix4(matrix);if(adjust)adjust(point);
             normal.fromBufferAttribute(norm,j).applyMatrix3(normals).normalize();
-            const lens=headOptics && light[j*3]>.35 && light[j*3]>light[j*3+1]*1.15;
-            if(glowing)point.addScaledVector(normal,lens?.0025:.00020);
-            if(lens){
-              // Keep the original sloping outline readable beneath the brow at combat distance.
-              point.y=origin.y+.101+(point.y-origin.y-.101)*1.18;
-            }
+            if(glowing)point.addScaledVector(normal,.00020);
             p.push(point.x-origin.x,point.y-origin.y,point.z-origin.z);n.push(normal.x,normal.y,normal.z);
             u.push(uv.getX(j),uv.getY(j));
             if(tangents){
@@ -108,7 +114,8 @@ function assemble(T,source){
             }
             const off=j*3;
             // Fallback colors also render in a native vertex-painted mesh without the optional PBR finish.
-            for(let h=0;h<3;h++)c.push(glowing?light[off+h]*(.40+colors[off+h])*(lens?3.8:1):colors[off+h]);
+            if(lens)c.push(...eyeLight);
+            else for(let h=0;h<3;h++)c.push(glowing?light[off+h]*(.40+colors[off+h]):colors[off+h]);
           }
           index.push(dst);
         }
@@ -192,7 +199,7 @@ function assemble(T,source){
     target.vertexColors=false;target.map=m.map;target.normalMap=m.normalMap;target.normalScale.copy(m.normalScale);
     target.metalnessMap=m.metalnessMap;target.roughnessMap=m.roughnessMap;target.metalness=m.metalness;target.roughness=m.roughness;
     target.side=m.side;target.alphaTest=m.alphaTest;target.needsUpdate=true;
-    // rig.setFlash still controls emissive on the complete suit. Its green cameras use the glowing part meshes.
+    // rig.setFlash still drives the armor flash. The lenses use the separate glow mesh.
   };
   return forDefinition;
 }
