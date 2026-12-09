@@ -117,6 +117,8 @@ const fireModes = {
   remote:salvo('remote','bit',3,.12,{lead:.37,from:'orbit',power:.85}),
   aperture:salvo('remote','bit',4,.13,{lead:.42,from:'orbit',power:.96}),crossfire:salvo('remote','bit',6,.105,{lead:.46,from:'orbit',power:.9}),
 };
+// The emitters follow the stroke: inward sweep, return, broad cut, or charged split.
+const sazabiBeamModes={drag:'right',hook:'double',back:'left',rake:'left',crusher:'spear',axeReturn:'double',spin:'double'};
 const ammo = {rifle:'beam',gatling:'round',sniper:'precision',launcher:'pellet',cannon:'heavybeam'};
 const shotOverride = {
   'gundam-ez8':{kind:'round',count:3,spacing:.065,power:.68},
@@ -225,7 +227,7 @@ const routes={
 };
 
 function appendMotion(phases) {
-  const keys=[],hits=[],shots=[],wpn=[],lunge=[],strafe=[[0,0]],ev=[];
+  const keys=[],hits=[],shots=[],wpn=[],lunge=[],strafe=[[0,0]],ev=[],tomahawk=[];
   let t=0,distance=0,sideDistance=0,turn=0,chain=0,grip=null;
   for(let i=0;i<phases.length;i++){
     const [name,m]=phases[i],last=i===phases.length-1;
@@ -242,6 +244,7 @@ function appendMotion(phases) {
     keys.push({t:t+end,pose:sampled,ease:m.clip.keys.at(-1).ease});
     turn=Math.round(sampled[RYAW]/(2*Math.PI))*2*Math.PI;
     wpn.push(...m.wpn.map(([when,w])=>[t+when,w]));
+    if(m.tomahawk)tomahawk.push(...m.tomahawk.map(([from,to,shape])=>[t+from,t+Math.min(to,end),shape]));
     ev.push(...(m.ev||[]).map(([when,event,arg])=>[t+when,event,arg]));
     if(m.strafe){
       for(const [when,offset] of m.strafe)if(when>0&&when<end)strafe.push([t+when,sideDistance+offset]);
@@ -266,6 +269,7 @@ function appendMotion(phases) {
   const clip=Object.assign(Object.create(Clip.prototype),{keys,dur:t});
   const move={dur:t,chain,clip,wpn,ev,rate:1,armor:false,lunge};
   if(strafe.some(([,offset])=>offset!==0))move.strafe=strafe;
+  if(tomahawk.length)move.tomahawk=tomahawk;
   if(hits.length)move.hits=hits;
   if(shots.length)move.shots=shots;
   if(grip){
@@ -286,7 +290,9 @@ function appendMotion(phases) {
 function compileMoves(id,suit,stance) {
   function make(key,heavy=false){
     if(!strokes[key])return rangedMove(key,id,suit,stance,heavy);
-    return meleeMove(key,suit,stance,heavy);
+    const move=meleeMove(key,suit,stance,heavy);
+    if(id==='sazabi' && move.wpn[0][1]==='axe')move.tomahawk=[[0,move.dur,sazabiBeamModes[key]??'double']];
+    return move;
   }
   const moves={};
   const patterns=routes[id], branch=branches[id];
@@ -332,11 +338,15 @@ export function archiveAttacks(id) {
   const patterns=routes[id];
   const attackGuide=[['J J J J J J',suit.normal.map(key=>attackNames[key]).join(' → '),'N'],
     ['K',suit.rangedLabel+' 사격 · 연타로 최대 5회','C1'],['K J',patterns[0][0],'X0']];
+  if(id==='sazabi'){
+    attackGuide[0][1]='오른쪽 빔 날 → 실드 타격 → 왼쪽 날 연격 → 양쪽 날 → 긴 중앙 빔';
+  }
   const label=string=>string.split(' ').map(key=>attackNames[key]).join(' → ');
   branches[id].slice(0,5).forEach((combo,i)=>{
     const prefix=Array(i+1).fill('J').join(' ')+' K';
     const j=[0,3,0,3,4][i],k=[1,2,1,2,2][i];
-    attackGuide.push([prefix,label(combo)+' · J '+patterns[j][0]+' / K '+patterns[k][0],'C'+(i+2)]);
+    const action=id==='sazabi' && i===4?'긴 중앙 빔으로 내려찍기 → 복부 입자포':label(combo);
+    attackGuide.push([prefix,action+' · J '+patterns[j][0]+' / K '+patterns[k][0],'C'+(i+2)]);
   });
   attackGuide.push(['J J J J J J K',patterns[2][0],'X2'],['K 길게',suit.rangedLabel+' 차지 사격','CS'],
     ['B J', '부스트 연격 · J 연타로 '+patterns[3][0],'DA'],['B K',label(branches[id][8]),'DC'],['B K J',patterns[3][0],'X3'],

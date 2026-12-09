@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {BLADE} from 'dwg-original/src/game/moves.js';
 import {casting} from './roster-armor.js';
+import {buildSazabiTomahawk,tomahawkColor} from './sazabi-tomahawk.js';
 
 const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.44});
 const forward=[Math.PI/2,0,0];
@@ -20,7 +21,8 @@ const hilts={
 };
 
 export function archiveBladeColor(suit){
-  return suit.id==='sazabi'||suit.id==='sinanju'?gold:pink;
+  if(suit.id==='sazabi')return tomahawkColor;
+  return suit.id==='sinanju'?gold:pink;
 }
 function beamMaterial(color,halo=false) {
   const key=halo?-color:color;
@@ -65,104 +67,6 @@ function saber(id,group){
   group.userData.edgeTip=new T.Vector3(0,0,base+BLADE);
   return true;
 }
-function tomahawkHousing(group) {
-  const a=casting(T,1), alloy=0x655f65, inset=0x37353a, edge=0x958786, garnet=0x862f36;
-  const collar=(color,z,bottom,top,length)=>a.cylinder(color,[0,0,z],top,bottom,length,forward,12);
-  collar(alloy,-.04,.053,.051,.73);
-  collar(inset,-.061,.055,.055,.32);
-  for(const z of [-.190,-.148,-.106,-.064,-.022,.020,.062]){
-    collar(0x4e4950,z,.057,.057,.017);
-  }
-  collar(edge,-.369,.078,.066,.056);
-  collar(inset,-.407,.056,.076,.031);
-  collar(edge,.160,.057,.075,.044);
-  collar(alloy,.266,.058,.080,.204);
-  collar(inset,.336,.076,.086,.062);
-
-  function panel(color,outline,depth,bevel,y=0) {
-    const shape=new T.Shape(outline.map(p=>new T.Vector2(...p)));
-    const profile=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:bevel,bevelThickness:bevel*.62,
-      bevelSegments:2,steps:1,curveSegments:1});
-    profile.rotateX(Math.PI/2);
-    a.add(profile,color,[0,y+depth*.5,0]);
-  }
-
-  panel(inset,[[-.09,.30],[.079,.31],[.108,.52],[.185,.64],[.373,.776],[.34,.935],
-    [.253,.924],[.068,.867],[-.11,.89],[-.299,.977],[-.384,.915],[-.303,.758],[-.142,.631]],.132,.016);
-  for(const side of [-1,1]){
-    panel(garnet,[[-.073,.37],[.057,.374],[.102,.59],[.166,.687],[.130,.781],
-      [-.054,.777],[-.111,.62]],.012,.010,side*.075);
-    panel(alloy,[[-.337,.905],[-.261,.938],[-.097,.873],[.103,.853],[.321,.912],
-      [.338,.832],[.146,.771],[-.112,.781],[-.294,.849]],.034,.011,side*.070);
-    panel(inset,[[-.102,.834],[.081,.818],[.226,.859],[.214,.830],[.085,.794],
-      [-.103,.810]],.010,.004,side*.094);
-    for(const [x,z] of [[-.279,.877],[.271,.869],[-.044,.516],[.038,.612]]){
-      a.cylinder(edge,[x,side*.092,z],.020,.020,.014,[0,0,0],8);
-      a.cylinder(inset,[x,side*.102,z],.010,.010,.008,[0,0,0],6);
-    }
-  }
-  // Three recessed ceramic emitters meet the luminous blade along the housing.
-  for(const [x,z,w,angle] of [[-.251,.913,.14,-.40],[0,.877,.14,0],[.257,.912,.14,.35]]){
-    a.box(0xc1a486,[x,0,z],[w,.083,.074],[0,angle,0]);
-    a.box(0xe3b36a,[x,0,z+.029],[w*.74,.064,.047],[0,angle,0]);
-  }
-  solid(group,a);
-}
-
-function tomahawkPlasma(group) {
-  const curve=(...points)=>new T.CubicBezierCurve(...points.map(p=>new T.Vector2(...p)));
-  const heel=[-.548,1.564], toe=[.648,1.686];
-  const rim=[
-    curve(heel,[-.423,1.303],[-.135,1.252],[.062,1.296]),
-    curve([.062,1.296],[.272,1.343],[.488,1.457],toe),
-  ];
-  const root=[
-    curve(heel,[-.525,1.240],[-.350,.907],[-.055,.850]),
-    curve([-.055,.850],[.272,.796],[.630,1.119],toe),
-  ];
-  const gold=new T.Color(0xffbd38), hot=new T.Color(0xfff9c7), ember=new T.Color(0xcc5223);
-  const pointOn=(pair,t)=>pair[t<.5?0:1].getPoint(t<.5?t*2:t*2-1);
-  const columns=32, rows=8, stride=rows+1, faceSize=(columns+1)*stride;
-  const positions=[],colors=[],indices=[];
-  for(const face of [-1,1]){
-    const offset=face<0?0:faceSize;
-    for(let j=0;j<=columns;j++){
-      const t=j/columns, a=pointOn(root,t), b=pointOn(rim,t);
-      const full=Math.sin(Math.PI*t)**.55;
-      for(let i=0;i<=rows;i++){
-        const v=i/rows, p=a.clone().lerp(b,v);
-        const h=full*.053*(1-v)*(.76+.24*Math.sin(Math.PI*v));
-        const white=.84*Math.exp(-((v-.86)**2)/.020);
-        const base=ember.clone().lerp(gold,Math.min(1,v*2.25)).lerp(hot,white);
-        positions.push(p.x,face*h,p.y);colors.push(base.r,base.g,base.b);
-        if(i===rows || j===columns)continue;
-        const n=offset+j*stride+i,r=n+stride;
-        if(face<0)indices.push(n,n+1,r,n+1,r+1,r);
-        else indices.push(n,r,n+1,n+1,r,r+1);
-      }
-    }
-  }
-  for(let j=0;j<columns;j++){
-    const a=j*stride,b=a+stride;
-    indices.push(a,b,a+faceSize,b,b+faceSize,a+faceSize);
-  }
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  geometry.setIndex(indices);
-  const blade=new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false}));
-  blade.name='Sazabi tomahawk plasma';
-  group.add(blade);
-  const inner=pointOn(root,.5);
-  group.userData.edgeBase=new T.Vector3(inner.x,0,inner.y);
-  group.userData.edgeTip=new T.Vector3(heel[0],0,heel[1]);
-}
-
-function sazabiTomahawk(group) {
-  tomahawkHousing(group);
-  tomahawkPlasma(group);
-}
-
 function axe(group) {
   const a=casting(T,1),colour=0x454950;
   a.cylinder(colour,[0,0,.18],.052,.057,1.02,forward,16);
@@ -185,7 +89,7 @@ export function makeArchiveBlade(id,token){
   if(!cache.has(key)){
     const group=new T.Group();group.name=key;
     if(token==='axe'){
-      if(id==='sazabi')sazabiTomahawk(group);
+      if(id==='sazabi')buildSazabiTomahawk(group);
       else axe(group);
     }
     else if(!saber(id,group))return null;
@@ -193,7 +97,9 @@ export function makeArchiveBlade(id,token){
   }
   const sample=cache.get(key),item=sample.clone();
   // Object3D.clone JSON-copies userData. Keep these measured THREE vectors.
-  item.userData.edgeBase=sample.userData.edgeBase;
-  item.userData.edgeTip=sample.userData.edgeTip;
+  if(sample.userData.edgeBase){
+    item.userData.edgeBase=sample.userData.edgeBase;
+    item.userData.edgeTip=sample.userData.edgeTip;
+  }
   return item;
 }

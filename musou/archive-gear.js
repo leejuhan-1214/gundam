@@ -1,9 +1,10 @@
 // Articulated gallery gear uses the source rifle when present. Alternate weapons
 // mount to the same animated wrist as that rifle, and expose their own firing tips.
 import {waveRiderRig} from './wave-rider.js';
-import {Group,Vector3} from 'three';
+import {Group,MathUtils,Vector3} from 'three';
 import {makeArchiveGun} from './archive-support-guns.js';
 import {makeArchiveBlade} from './archive-blades.js';
+import {setTomahawkShape} from './sazabi-tomahawk.js';
 export {archiveBladeColor} from './archive-blades.js';
 
 const original=new Set(['gundam-mk-ii','hi-nu','gundam-f91','sinanju']);
@@ -92,6 +93,15 @@ export function createArchiveGear(hero,profile) {
     const held=token==='claw'?null:bare.has(token)?last:token;
     const key=!held||held==='belly'?null:melee.has(held)?held:gunFor(id,held);
     switchTo(key);
+    if(id==='sazabi' && key==='axe' && active){
+      const phase=state.tomahawk?.find(([start,end])=>state.elapsed>=start && state.elapsed<end);
+      if(phase){
+        const [start,end,shape]=phase;
+        const opening=MathUtils.smoothstep(state.elapsed-start,0,.085);
+        const closing=MathUtils.smoothstep(end-state.elapsed,0,.095);
+        setTomahawkShape(active,shape,opening*closing);
+      }else setTomahawkShape(active,null,0);
+    }
     if(id==='sinanju'){
       const paired=key==='axe'&&state.mode==='special';
       if(paired&&!leftAxe){
@@ -158,7 +168,12 @@ export function createArchiveGear(hero,profile) {
     muzzle(out){
       return heldMuzzle(out) || mount(out,'forearm',-1) || right.localToWorld(out.set(0,.06,1.32));
     },
-    edge(out,side,tip){
+    edge(out,side,tip,emitter){
+      if(emitter){
+        const beam=active?.getObjectByName(emitter);
+        if(!beam?.visible)return null;
+        return beam.getObjectByName(tip?'tip':'base').getWorldPosition(out);
+      }
       const node=side==='L'?left:right;
       const item=side==='L'&&leftAxe?.visible?leftAxe:side==='L'&&leftItem?.visible?leftItem:active?.parent===node?active:null;
       const end=item?.userData[tip?'edgeTip':'edgeBase'];

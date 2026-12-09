@@ -10,6 +10,7 @@ import {ZeonTracers} from './zeon-tracers.js';
 import {archiveSpecials,aerialSpecials, createArchiveSpecialMoves, installArchiveSpecialFX, performArchiveSpecial,
   advanceArchiveSpecialMotion} from './archive-specials.js';
 import {archiveBladeColor, createArchiveGear} from './archive-gear.js';
+import {tomahawkEmitters} from './sazabi-tomahawk.js';
 
 const drives = {
   balanced:{hp:1280,run:10.2,boostSpeed:24.8,sprintSpeed:19.4,boostTime:2.05,defense:.96},
@@ -38,8 +39,11 @@ class ArchiveHero extends Hero {
       dt:0,elapsed:0,duration:0,moveName:'',target:null};
     this.aimPoint=new T.Vector3();
     this.edgeBase=new T.Vector3();this.edgeTip=new T.Vector3();
-    this.bladeTrails=['R','L'].map(()=>{
-      const trail=new Trail(this.scene,archiveBladeColor(this.suit),9);
+    this.bladeTracks=this.suit.id==='sazabi'
+      ? tomahawkEmitters.map(emitter=>({side:'R',emitter}))
+      : [{side:'R'},{side:'L'}];
+    this.bladeTrails=this.bladeTracks.map(({emitter})=>{
+      const trail=new Trail(this.scene,archiveBladeColor(this.suit),emitter?7:9);
       this.scene.remove(trail.mesh);this.own(trail.mesh);trail.mesh.visible=false;
       return trail;
     });
@@ -119,6 +123,7 @@ class ArchiveHero extends Hero {
     frame.moveName=active?this.moveName:'';
     frame.elapsed=active?this.moveT:0;
     frame.duration=active?this.move.dur:0;
+    frame.tomahawk=active?this.move.tomahawk:null;
     frame.weaponStart=0;frame.weaponEnd=frame.duration;
     if(active && this.move.wpn){
       for(const [time] of this.move.wpn){
@@ -141,12 +146,19 @@ class ArchiveHero extends Hero {
     const windows=this.move?.hits||this.move?.cuts;
     const hit=active && meleeTokens.has(this.wpn) && windows?.find(h=>this.moveT>=h.t-.055&&this.moveT<=h.t1+.055);
     for(let i=0;i<this.bladeTrails.length;i++){
-      const trail=this.bladeTrails[i],side=i?'L':'R';
-      const tracing=!!hit && (hit.side==='both' || hit.side===side || !hit.side && (this.wpn==='dual' || side==='R'));
-      if(!tracing && trail.intensity<.011){trail.hist.length=0;trail.mesh.visible=false;continue;}
-      this.loadout.edge(this.edgeBase,side,false);
-      this.loadout.edge(this.edgeTip,side,true);
-      trail.push(this.edgeBase,this.edgeTip,tracing);
+      const trail=this.bladeTrails[i],{side,emitter}=this.bladeTracks[i];
+      const swinging=!!hit && (hit.side==='both' || hit.side===side || !hit.side && (this.wpn==='dual' || side==='R'));
+      const tracing=swinging && this.loadout.edge(this.edgeTip,side,true,emitter);
+      if(tracing){
+        this.loadout.edge(this.edgeBase,side,false,emitter);
+        trail.push(this.edgeBase,this.edgeTip,true);
+      }else if(trail.intensity>=.011){
+        const last=trail.hist[0];
+        trail.push(last.b,last.t,false);
+      }else{
+        trail.hist.length=0;
+        trail.mesh.visible=false;
+      }
     }
   }
   netExtras(){
