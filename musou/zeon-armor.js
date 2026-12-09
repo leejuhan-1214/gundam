@@ -1,6 +1,7 @@
 import {GLTFLoader} from '../vendor/loaders/GLTFLoader.js';
 import {MeshoptSimplifier} from '../vendor/meshopt_simplifier.mjs';
 import {preloadZaku,createUnits} from '../units.js';
+import {HEAT_HAWK_EDGE_PAINT} from '../classic-zeon-gear.js';
 
 // Original MS-06 armor is authored at 17.5 metres with a permanently bent rifle arm.
 // The reference rig has separate weapon visibility channels and starts with straight arms.
@@ -77,8 +78,8 @@ function adapt(T,def,body,tools,variant,coat){
     frames[foot]=scale(base*.95,sy,base*.96).multiply(remove(ankle));
   }
   const bins=Object.fromEntries(Object.keys(def.parts).map(n=>[n,{solid:pile(),glow:pile()}]));
-  const p=v(),n=v(),view=new T.Matrix3();
-  function collect(mesh,node,xf,weapon=null){
+  const p=v(),n=v(),view=new T.Matrix3(),heatEdge=new T.Color(HEAT_HAWK_EDGE_PAINT);
+  function collect(mesh,node,xf){
     if(!bins[node]||!mesh.geometry)return;
     const g=mesh.geometry,position=g.attributes.position,normal=g.attributes.normal,uv=g.attributes.uv,paint=g.attributes.color;
     const material=mesh.material,glowing=material.name==='OpticalLens'||material.name==='OpticalReticle';
@@ -87,7 +88,9 @@ function adapt(T,def,body,tools,variant,coat){
     const ids=[new Map(),new Map()];
     for(let t=0;t<total;t+=3){
       const first=g.index?g.index.getX(t):t;
-      const hot=glowing||(weapon==='hawk'&&paint&&paint.getX(first)>.40&&paint.getY(first)>.12&&paint.getZ(first)<.14);
+      const heatedEdge=node==='hawk'&&paint&&Math.abs(paint.getX(first)-heatEdge.r)<1e-4
+        &&Math.abs(paint.getY(first)-heatEdge.g)<1e-4&&Math.abs(paint.getZ(first)-heatEdge.b)<1e-4;
+      const hot=glowing||heatedEdge;
       const bucket=bins[node][hot?'glow':'solid'],cache=ids[hot?1:0];
       for(let k=0;k<3;k++){
         const i=g.index?g.index.getX(t+k):t+k;
@@ -118,14 +121,16 @@ function adapt(T,def,body,tools,variant,coat){
   const gun=tools.getObjectByName('Gun'),muzzle=tools.getObjectByName('Muzzle'),grip=gun.getWorldPosition(v()),barrel=muzzle.getWorldPosition(v()).sub(grip);
   const gunRot=I().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(barrel.clone().normalize(),v(0,0,1)));
   const gunXf=translate(v(0,.055,0)).multiply(scale(.16,.16,1.19/barrel.length())).multiply(gunRot).multiply(remove(grip));
-  gun.traverseVisible(mesh=>{if(mesh.isMesh)collect(mesh,'gun',gunXf,'gun');});
+  gun.traverseVisible(mesh=>{if(mesh.isMesh)collect(mesh,'gun',gunXf);});
   const hawk=tools.getObjectByName('Field heat hawk');
   const axeXf=I().set(0,0,-.19,0,-.27,0,0,0,0,.27,0,0,0,0,0,1).multiply(hawk.matrixWorld.clone().invert());
-  collect(hawk,'hawk',axeXf,'hawk');
+  collect(hawk,'hawk',axeXf);
   const out={};for(const [key,b] of Object.entries(bins)){
     const regular=variant==='zaku',ratio=regular?(key==='head'?.23:.115):.33;
-    out[key]={solid:makeGeometry(T,b.solid,ratio,coat),glow:makeGeometry(T,b.glow,regular?.34:.69)};
+    // Crowd armor is decimated, but the sparse blade profile is the weapon's silhouette.
+    out[key]={solid:makeGeometry(T,b.solid,key==='hawk'?1:ratio,coat),glow:makeGeometry(T,b.glow,key==='hawk'?1:regular?.34:.69)};
   }
+  out.hawk.contact=hawk.getObjectByName('AxeContact').getWorldPosition(v()).applyMatrix4(axeXf).toArray();
   return out;
 }
 
@@ -145,6 +150,7 @@ export async function loadZeonArmor(T){
       cache.set(variant,{geometry,ankles:['L','R'].map(side=>def.parts['foot'+side].pivot[1]*def.scale)});
     }
     const {geometry,ankles}=cache.get(variant);
+    def.heatHawkEdge=geometry.hawk.contact;
     for(const [i,side] of ['L','R'].entries()) {
       def.parts['foot'+side]={parent:'shin'+side,pivot:[0,ankles[i]/def.scale,0],model:null};
     }

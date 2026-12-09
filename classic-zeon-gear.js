@@ -4,6 +4,8 @@ import {geometryTools} from './campaign-suits.js';
 const workshops=new WeakMap();
 const face=[Math.PI/2,0,0],side=[0,0,Math.PI/2],TAU=Math.PI*2;
 const rubber=0x252a2e,iron=0x454b50,steel=0x788186,edge=0xa8ada4,brass=0xb59a62;
+export const HEAT_HAWK_EDGE_PAINT=0xff9b36;
+const hawkArc=[[.58,3.02],[1.13,2.95],[1.63,2.72],[1.99,2.38],[2.14,2.02],[2.12,1.71],[1.91,1.40]];
 function station(T){
   if(!workshops.has(T))workshops.set(T,{...geometryTools(T),models:new Map()});return workshops.get(T);
 }
@@ -39,16 +41,27 @@ function zakuBazooka(T,p){
   p.box(rubber,[x,1.30,-1.74],[.81,.48,1.42],[-.12,0,0]);
   for(const z of [-2.48,-2.25])p.bar(0xbd9c65,at(z-.032),at(z+.032),.541);
 }
-function fieldAxe(T,p){
-  const shaft=0x66645b,head=0x70657a,gold=0xd79645;
-  p.bar(shaft,[0,-1.52,0],[0,1.91,0],.176);p.bar(rubber,[0,-.78,0],[0,.65,0],.19);
-  for(let i=0;i<6;i++)p.disk(0x62615d,[0,-.64+i*.24,0],.194,.068);
-  p.disk(steel,[0,-1.51,0],.225,.20);p.disk(brass,[0,1.54,0],.24,.21);
-  const axe=[[-.41,1.65],[.25,1.61],[.67,1.78],[1.35,1.56],[1.89,1.23],[1.70,1.87],[1.29,2.38],[.73,2.75],[.12,2.91],[-.33,2.90],[-.54,2.56],[-.45,2.25],[-.24,2.10]];
-  p.plate(head,[0,0,-.16],axe,.32,.064);
-  p.plate(0xb7814b,[0,0,-.19],[[.19,2.96],[.77,2.82],[1.34,2.43],[1.76,1.92],[1.93,1.26],[1.74,1.48],[1.54,1.90],[1.20,2.29],[.70,2.60],[.20,2.73]],.38,.024);
-  p.plate(gold,[0,0,-.20],[[.29,2.91],[.83,2.72],[1.38,2.31],[1.72,1.82],[1.83,1.49],[1.68,1.76],[1.30,2.25],[.78,2.62],[.29,2.79]],.40,.01);
-  for(const z of [-.22,.22])p.disk(iron,[0,2.31,z],.28,.10,face);p.disk(steel,[0,2.31,.27],.15,.05,face);
+function fieldAxe(p){
+  p.bar(iron,[0,-1.48,0],[0,2.53,0],.165);
+  p.bar(rubber,[0,-.96,0],[0,.74,0],.198);
+  for(let y=-.83;y<=.65;y+=.22)p.disk(0x434b4e,[0,y,0],.203,.054);
+  p.disk(steel,[0,-1.43,0],.226,.18);
+  p.disk(steel,[0,.83,0],.218,.17);
+  p.disk(iron,[0,1.78,0],.247,.48);
+  p.disk(brass,[0,1.58,0],.253,.10);
+
+  // The dark head, bevel and heated cutting edge form one continuous crescent.
+  const shoulder=[[-.43,1.96],[-.52,2.17],[-.50,2.66],[-.25,2.93]];
+  const seam=[[.60,2.94],[1.08,2.85],[1.53,2.62],[1.84,2.31],[1.99,1.99],[1.97,1.72],[1.80,1.47]];
+  const bevel=[[.58,2.79],[1.00,2.69],[1.39,2.47],[1.67,2.19],[1.81,1.94],[1.81,1.74],[1.68,1.52]];
+  p.plate(0x4d4659,[0,0,-.15],[...shoulder,...bevel,[1.46,1.56],[1.09,1.68],[.48,1.74],[.21,1.89]],.30,.055);
+  p.plate(0x83633e,[0,0,-.098],[...seam,...bevel.slice().reverse()],.196,.025);
+  p.plate(HEAT_HAWK_EDGE_PAINT,[0,0,-.058],[...hawkArc,...seam.slice().reverse()],.116,.022);
+
+  for(const side of [-1,1]){
+    p.disk(iron,[.02,2.34,side*.195],.264,.11,face);
+    p.disk(steel,[.02,2.34,side*.25],.135,.05,face);
+  }
 }
 function zakuGear(T,joint,red){
   if(red){
@@ -61,8 +74,8 @@ function zakuGear(T,joint,red){
     });
     return joint.LHand;
   }
-  const axe=fitting(T,joint.LHand,'Field heat hawk',p=>fieldAxe(T,p));axe.position.set(.17,-.62,.47);axe.rotation.set(.87,-.24,-.37,'YXZ');
-  const tip=pivot(T,axe,'AxeContact',[1.49,2.07,.04]);
+  const axe=fitting(T,joint.LHand,'Field heat hawk',fieldAxe);axe.position.set(.17,-.62,.47);axe.rotation.set(.87,-.24,-.37,'YXZ');
+  const tip=pivot(T,axe,'AxeContact',[...hawkArc[4],0]);
   fitting(T,joint.Hip,'Spare drum and belt catch',p=>{
     const at=[1.32,-.59,-1.64];p.box(iron,[1.32,-.40,-1.49],[.90,.58,.43]);p.disk(rubber,at,.72,.41,face);p.disk(0x61675c,[1.32,-.59,-1.93],.68,.16,face);p.disk(steel,[1.32,-.59,-2.025],.20,.06,face);
     for(let i=0;i<8;i++){const a=i*TAU/8;p.box(iron,[1.32+Math.sin(a)*.45,-.59+Math.cos(a)*.45,-2.04],[.075,.24,.055],[0,0,-a]);}

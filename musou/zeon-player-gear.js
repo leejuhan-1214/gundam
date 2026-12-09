@@ -209,7 +209,7 @@ export function createZeonPlayerGear(hero) {
     return contact(left ? nodes.palmL : nodes.hand,socket.muzzle.point,out,left);
   }
   function meleeTip(out,left=false) {
-    if(id==='zaku') return contact(nodes.hawk,hawkEdge,out);
+    if(id==='zaku') return contact(nodes.hawk,rig.def.heatHawkEdge??hawkEdge,out);
     if(id==='gouf') return weapon==='rod' ? rod.tip(out) : contact(nodes.hand,blade.visible?swordTip:origin,out);
     return contact(left ? nodes.clawL1 : nodes.clawR1,socket.melee.point,out,left);
   }
