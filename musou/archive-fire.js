@@ -23,6 +23,7 @@ function muzzlePosition(hero,shot) {
       return nodes.hips.localToWorld(from.set(side*.68,.10,.99));
     case 'shoulders':return nodes.torso.localToWorld(from.set(side*.8,.74,.47));
     case 'waist':return nodes.hips.localToWorld(from.set(side*.72,.18,1.32));
+    case 'belly':return nodes.torso.localToWorld(from.set(0,.18,.56));
     case 'head':return nodes.head.localToWorld(from.set(side*.19,.21,.29));
     case 'forearm':return (left?nodes.fArmL:nodes.fArmR).localToWorld(from.set(0,-.50,.25));
     case 'both':if(left)return (nodes.handL||nodes.fArmL).localToWorld(from.set(0,0,1.12));break;

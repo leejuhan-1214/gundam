@@ -1,22 +1,40 @@
 // Timelines use the native Hero's world-space step, hit windows, buffer, and co-op pose stream.
 import {Clip, PARTS, RYAW, poseFrom} from 'dwg-original/src/core/rig.js';
+import {curve} from 'dwg-original/src/game/hero.js';
+import {signatures} from './archive-combo-motion.js';
 export {fireArchiveShot} from './archive-fire.js';
 
-function loadout(melee, gun, meleeLabel, rangedLabel, normal, charge, speed = 1, chargeShot) {
-  return {melee, gun, meleeLabel, rangedLabel, normal:normal.split(' '), charge:charge.split(' '), speed, chargeShot};
+function loadout(melee, gun, meleeLabel, rangedLabel, normal, chargeShot, speed = 1) {
+  return {melee, gun, meleeLabel, rangedLabel, normal:normal.split(' '), speed, chargeShot};
 }
 const suits = {
-  sazabi:loadout('axe','rifle','빔 토마호크','빔 샷 라이플','hook back shield cleave rake smash','cleave spread shield remote crossfire',.95),
-  'gundam-f91':loadout('saber','rifle','빔 사벨','빔 라이플','snap cut kick back thrust spin','rise shot spin vsbr beamLauncher',1.14,'pierce'),
-  sinanju:loadout('axe','rifle','빔 액스','빔 라이플','hook thrust shield back rake spin','rise grenade shield rushcut spin',1.1),
-  'hi-nu':loadout('saber','rifle','빔 사벨','빔 라이플','thrust cut back shield rise cleave','rise burst shield aperture crossfire',1.03),
-  'gundam-mk-ii':loadout('saber','rifle','빔 사벨','빔 라이플','shield cut thrust back rise cleave','shield shell rise burst dashshot'),
-  'zeta-gundam':loadout('saber','rifle','빔 사벨','빔 라이플','thrust cut shield back kick rise','thrust grenade shield rushcut pierce',1.05),
-  'gundam-alex':loadout('saber','gatling','빔 사벨','팔뚝 개틀링','cut wrist jab back rise cleave','jab wrist shield wrist storm',1.03),
-  'gundam-ez8':loadout('saber','rifle','빔 사벨','빔 라이플','shield cut jab back thrust cleave','shield burst kick groundshot cleave',.98),
-  'gundam-ground-type':loadout('saber','sniper','빔 사벨','180mm 캐논','cut shield back kick thrust brace','shield groundshot rise shell groundshot',.96),
-  'ex-s-gundam':loadout('saber','sniper','빔 사벨','빔 스마트건','brace back burst thrust remote cleave','rise scope remote aperture pierce',.94),
-  virtue:loadout('saber','cannon','GN 빔 사벨','GN 바주카','brace cut burst cleave twinshot smash','cleave cannon rise battery pierce',.9),
+  sazabi:loadout('axe','rifle','빔 토마호크','빔 샷 라이플','drag counterShield back rake hook crusher','crossfire',.95),
+  'gundam-f91':loadout('saber','rifle','빔 사벨','빔 라이플','sidestep snap foil heel twinFlare thrust','pierce',1.14),
+  sinanju:loadout('axe','rifle','빔 액스','빔 라이플','hook flyKick shield back rake axeReturn','brace',1.1),
+  'hi-nu':loadout('saber','rifle','빔 사벨','빔 라이플','twinLance cut back shield rise cleave','crossfire',1.03),
+  'gundam-mk-ii':loadout('saber','rifle','빔 사벨','빔 라이플','counterShield cut heelLift back thrust cleave','dashshot'),
+  'zeta-gundam':loadout('saber','rifle','빔 사벨','빔 라이플','foil cut back wingCut kick rise','pierce',1.05),
+  'gundam-alex':loadout('saber','gatling','빔 사벨','팔뚝 개틀링','elbow wrist jab back heel cleave','storm',1.03),
+  'gundam-ez8':loadout('saber','rifle','빔 사벨','빔 라이플','haymaker cut jab back counterShield cleave','brace',.98),
+  'gundam-ground-type':loadout('saber','sniper','빔 사벨','180mm 캐논','stomp cut shield back thrust brace','groundshot',.96),
+  'ex-s-gundam':loadout('saber','sniper','빔 사벨','빔 스마트건','gunStock back burst thrust remote cleave','pierce',.94),
+  virtue:loadout('saber','cannon','GN 빔 사벨','GN 바주카','crossBreak cut burst cleave gnCross smash','pierce',.9),
+};
+
+// Entries are C2–C6, the first and second airborne strikes, the airborne
+// charge, and the boost charge in the order they appear in the command guide.
+const branches = {
+  sazabi:['counterShield drag','rake spread','hook crusher','drag remote','crusher bellyBeam','back','axeReturn','rake spread','shield crusher'],
+  'gundam-f91':['sidestep twinFlare','snap shot','sidestep back twinFlare','wingCut vsbr','sidestep beamLauncher','sidestep','twinFlare','twinFlare vsbr','sidestep foil'],
+  sinanju:['flyKick hook','rake grenade','counterShield axeReturn','flyKick rushcut','axeReturn grenade','back','axeReturn','flyKick grenade','flyKick axeReturn'],
+  'hi-nu':['twinLance rise','back shell','counterShield twinLance','rise aperture','crossfire twinLance','twinLance','back','back aperture','back dashshot'],
+  'gundam-mk-ii':['counterShield heelLift','heelLift shell','thrust twinLance','heelLift burst','stomp shell','heelLift','back','stomp shell','counterShield dashshot'],
+  'zeta-gundam':['foil wingCut','grenade foil','wingCut rushcut','wingCut grenade','foil pierce','foil','wingCut','wingCut grenade','rushcut foil'],
+  'gundam-alex':['elbow jab wrist','heel wrist','counterShield elbow','elbow wrist','heel storm','elbow','heel','heel storm','shield wrist'],
+  'gundam-ez8':['haymaker shield','shield burst','kick haymaker','haymaker dashshot','counterShield cleave','kick','haymaker','kick dashshot','counterShield burst'],
+  'gundam-ground-type':['counterShield stomp','stomp groundshot','shield cleave','stomp shell','shield groundshot','kick','stomp','kick groundshot','counterShield shell'],
+  'ex-s-gundam':['gunStock rise','gunStock scope','gunStock remote','thrust aperture','remote scope','back','thrust','thrust aperture','gunStock scope'],
+  virtue:['crossBreak cleave','crossBreak cannon','smash rise','crossBreak battery','smash pierce','crossBreak','cleave','cleave battery','shield cannon'],
 };
 
 const ready = {y:-.035,torso:[.04,-.12,0],head:[-.02,.09,0],
@@ -58,7 +76,7 @@ const twin = stroke({...crossed,torso:[.1,-.48,0]},{...spreadArms,torso:[.05,.46
 const reaping = {...hook,end:{...chamber,...secondHand,torso:[.24,-1.12,.14]},wind:{...reach,...secondHand},pull:1.6};
 const spin = stroke({...crossed,torso:[.11,-.56,0]},{...spreadArms,yaw:Math.PI*1.15},arc(4.9,360),
   {lead:.17,impact:.37,dur:.68,follow:{...reach,yaw:2*Math.PI},kb:6,up:3});
-const strokes = {cut,back,thrust,rise,cleave,hook,shield,kick,jab,smash,twin,spin,
+const strokes = {...signatures,cut,back,thrust,rise,cleave,hook,shield,kick,jab,smash,twin,spin,
   snap:{...cut,lead:.07,impact:.17,dur:.38,step:1.2,dmg:22},
   rake:reaping,
   cross:{...twin,wind:spreadArms,end:crossed,second:spreadArms},
@@ -84,6 +102,7 @@ const grips = {
 function salvo(weapon,kind,count,spacing,options={}) {return {weapon,kind,count,spacing,...options};}
 const piercingBeam=salvo(null,'heavybeam',1,0,{lead:.42,power:1.8});
 const fireModes = {
+  bellyBeam:salvo('belly','heavybeam',1,0,{aim:'fullburst',lead:.34,from:'belly',power:1.22}),
   shot:salvo(null,null,1,0), brace:salvo(null,null,1,0,{aim:'sniper',power:1.19}),
   burst:salvo(null,null,3,.095,{power:.58}), dashshot:salvo(null,null,2,.11,{step:2.1,power:.84}),
   spread:salvo(null,null,5,.045,{fan:.135,power:.59}),
@@ -94,7 +113,7 @@ const fireModes = {
   grenade:salvo('launcher','shell',2,.18,{from:'forearm',power:.82}),
   wrist:salvo('gatling','round',5,.055,{from:'forearm',power:.6}),storm:salvo('gatling','round',9,.072,{from:'both',power:.55}),
   vsbr:salvo('vsbr','heavybeam',2,.15,{lead:.35,from:'waist',power:1.12}),rails:salvo('fullburst','rail',2,.09,{lead:.30,from:'waist',power:1.3}),
-  twinshot:salvo('rifle','beam',2,.045,{from:'both',power:1.08}),battery:salvo('cannon','heavybeam',4,.095,{from:'battery',power:.96}),
+  gnCross:salvo('cannon','heavybeam',2,.13,{lead:.34,from:'shoulders',power:.81}),battery:salvo('cannon','heavybeam',4,.095,{from:'battery',power:.96}),
   remote:salvo('remote','bit',3,.12,{lead:.37,from:'orbit',power:.85}),
   aperture:salvo('remote','bit',4,.13,{lead:.42,from:'orbit',power:.96}),crossfire:salvo('remote','bit',6,.105,{lead:.46,from:'orbit',power:.9}),
 };
@@ -112,22 +131,25 @@ function keyed(keys,stance,scale) {
 function meleeMove(key,suit,stance,heavy) {
   const s=strokes[key], scale=(heavy ? 1.12 : 1)/suit.speed;
   const wind={...footing,...s.wind}, end={...footing,...s.end};
-  const last=s.follow || end;
+  const last=s.follow ? {...footing,...s.follow} : end;
   const keys=[[0,ready],[s.lead,wind],[s.impact,end,'snap']];
   const hit = {t:(s.lead+.015)*scale,t1:(s.impact+.038)*scale,...s.shape,
-    dmg:Math.round(s.dmg * (heavy ? 1.44 : 1)),kb:(s.kb ?? 3) * (heavy ? 1.25 : 1),up:s.up??.3,hy:s.hy??3.4,
+    dmg:Math.round(s.dmg * (heavy ? 1.44 : 1)),kb:(s.kb ?? 3) * (heavy ? 1.25 : 1),up:s.up??.3,hy:s.hy??3.4,side:s.hitSide,
     big:heavy || s.dmg>=40,pull:s.pull??0};
   const hits=[hit];
   if (s.second) {
     const second=s.impact+(s.dur-s.impact)*.48;
     keys.push([s.impact+.055,end],[second,{...footing,...s.second},'snap']);
-    hits.push({...hit,t:(second-.068)*scale,t1:(second+.042)*scale});
+    hits.push({...hit,side:s.secondSide??hit.side,t:(second-.068)*scale,t1:(second+.042)*scale});
   } else {
     keys.push([s.impact+(s.dur-s.impact)*.43,last,s.follow?'linear':'smooth']);
   }
-  keys.push([s.dur,{...ready,yaw:s.follow ? 2*Math.PI : 0}]);
+  keys.push([s.dur,{...ready,yaw:last.yaw??0,roll:0,pitch:0}]);
+  const cue=s.fx || (heavy && s.weapon==='shield'?'guard':null);
+  const ev=cue ? [[(cue==='echo'?s.lead:s.impact)*scale,'combo-cue',cue]] : [];
+  const strafe=s.side && [[0,0],[s.lead*scale,s.side*.30],[s.impact*scale,s.side],[s.dur*scale,s.side]];
   return {dur:s.dur*scale,chain:(s.dur-.13)*scale,rate:1,armor:heavy,
-    wpn:[[0,s.weapon||suit.melee]],hits,clip:keyed(keys,stance,scale),
+    wpn:[[0,s.weapon||suit.melee]],hits,ev,strafe,clip:keyed(keys,stance,scale),
     lunge:[[0,0],[s.lead*scale,.04],[s.impact*scale,s.step],[s.dur*scale,s.step*1.1]]};
 }
 function rangedMove(key,id,suit,stance,heavy) {
@@ -177,32 +199,34 @@ function rangedMove(key,id,suit,stance,heavy) {
   return move;
 }
 const attackNames = {
+  ...Object.fromEntries(Object.entries(signatures).map(([key,move])=>[key,move.label])),
+  bellyBeam:'복부 입자포',
   cut:'횡베기',back:'되돌려 베기',snap:'속공',thrust:'찌르기',rise:'올려베기',cleave:'내려베기',hook:'걸어 베기',shield:'실드 타격',
   kick:'발차기',heel:'회전 뒤차기',jab:'근접 타격',smash:'강타',
   rake:'당겨 베기',cross:'교차 베기',twin:'양손 연격',spin:'회전 베기',rushcut:'돌진 베기',lunge:'돌진 찌르기',
   shot:'조준 사격',brace:'견착 사격',burst:'점사',dashshot:'돌격 사격',spread:'확산 사격',cannon:'집속 포격',pierce:'관통 사격',beamLauncher:'빔 런처 관통 사격',
   scope:'정밀 사격',groundshot:'무릎쏴',shell:'직사 포격',grenade:'그레네이드',
-  wrist:'팔뚝 개틀링',storm:'개틀링 연사',vsbr:'베스바 교차 사격',rails:'레일포 연사',twinshot:'쌍포 사격',battery:'집중 사격',
+  wrist:'팔뚝 개틀링',storm:'개틀링 연사',vsbr:'베스바 교차 사격',rails:'레일포 연사',gnCross:'양쪽 GN 캐논 교차 사격',battery:'집중 사격',
   remote:'원격 교차 사격',aperture:'원격 포위 사격',crossfire:'다방향 포격',
 };
 // Each row has a close counter, a launcher/pursuit, a fire-support finisher, a boost pass and an airborne follow-up.
 const routes={
   sazabi:[['토마호크 역날 연격','hook rake'],['붙잡아 확산 사격','clutch spread'],['판넬 포위망','aperture spread'],['실드 돌파','shield rushcut'],['공중 토마호크 회전','back spin']],
-  'gundam-f91':[['사벨 대각선 연격','snap back thrust'],['선회 베스바','heel vsbr'],['베스바 재조준 연사','vsbr vsbr'],['고속 관통 찌르기','rushcut lunge'],['공중 베스바 추격','rise vsbr']],
+  'gundam-f91':[['사벨 대각선 연격','snap back thrust'],['선회 베스바','heel vsbr'],['베스바·빔 런처 전환 사격','vsbr beamLauncher'],['고속 관통 찌르기','rushcut lunge'],['공중 베스바 추격','rise vsbr']],
   sinanju:[['방패·빔 액스 연무','shield hook rake'],['유탄 추격','kick grenade'],['포구 밀착 유탄','clutch grenade'],['가속 회전 베기','rushcut spin'],['공중 역날 유탄','rake grenade']],
   'hi-nu':[['사벨 찌르기·되베기','thrust back'],['바주카 대공 추격','rise shell'],['핀 판넬 교차 포화','crossfire shot'],['후퇴 사격·돌진 찌르기','dashshot lunge'],['공중 핀 판넬 협공','cut aperture']],
-  'gundam-mk-ii':[['방패 밀치기·찌르기','shield thrust'],['붙잡아 라이플 점사','clutch burst'],['하이퍼 바주카 연속 포격','shell shell'],['발차기·전진 사격','kick dashshot'],['공중 방패치기·포격','shield shell']],
+  'gundam-mk-ii':[['방패 밀치기·찌르기','shield thrust'],['붙잡아 라이플 점사','clutch burst'],['무릎치기·하이퍼 바주카','heelLift shell'],['발차기·전진 사격','kick dashshot'],['공중 방패치기·포격','shield shell']],
   'zeta-gundam':[['리버스 사벨 연격','thrust back rise'],['유탄 띄우기·사벨 쇄도','grenade lunge'],['롱 빔 사격·찌르기','pierce thrust'],['가속 사벨 돌파','lunge rushcut'],['공중 나선 추격','spin grenade']],
   'gundam-alex':[['빠른 주먹·사벨 연격','jab snap back'],['붙잡아 개틀링 연사','clutch wrist'],['양팔 개틀링 제압','storm wrist'],['근접 돌파·개틀링','shield wrist'],['공중 회전차기·연사','heel wrist']],
   'gundam-ez8':[['육탄 방패 돌격','shield jab kick'],['포박·기관총 점사','clutch burst'],['엄호 점사·견착 사격','burst brace'],['방패 밀기·돌격 사격','shield dashshot'],['공중 차기·기관총','kick burst']],
-  'gundam-ground-type':[['실드 밀기·절단','shield cleave'],['지상 견착 추격포','rise groundshot'],['180mm 지지 사격','groundshot shell'],['전진 방패·직사포','shield shell'],['공중 차기·캐논','kick shell']],
+  'gundam-ground-type':[['실드 밀기·절단','shield cleave'],['지상 견착 추격포','rise groundshot'],['180mm 지지 사격','groundshot shell'],['전진 방패·직사포','counterShield shell'],['공중 차기·캐논','kick shell']],
   'ex-s-gundam':[['빔 사벨 호위 연격','back thrust'],['스마트건 영거리 사격','clutch scope'],['인컴 반사 교차 사격','remote scope'],['돌파·스마트건 조준','lunge scope'],['공중 인컴 추격','rise aperture']],
   virtue:[['중량 사벨 파쇄','cleave smash'],['붙잡아 GN 바주카 사격','clutch cannon'],['GN 캐논·바주카 일제사','battery cannon'],['중량 돌진·집속 사격','shield cannon'],['공중 GN 캐논 제압','cut battery']],
 };
 
 function appendMotion(phases) {
-  const keys=[],hits=[],shots=[],wpn=[],lunge=[];
-  let t=0,distance=0,turn=0,chain=0,grip=null;
+  const keys=[],hits=[],shots=[],wpn=[],lunge=[],strafe=[[0,0]],ev=[];
+  let t=0,distance=0,sideDistance=0,turn=0,chain=0,grip=null;
   for(let i=0;i<phases.length;i++){
     const [name,m]=phases[i],last=i===phases.length-1;
     // Cut only recovery frames. Preserve the final impact and let the next anticipation
@@ -218,6 +242,12 @@ function appendMotion(phases) {
     keys.push({t:t+end,pose:sampled,ease:m.clip.keys.at(-1).ease});
     turn=Math.round(sampled[RYAW]/(2*Math.PI))*2*Math.PI;
     wpn.push(...m.wpn.map(([when,w])=>[t+when,w]));
+    ev.push(...(m.ev||[]).map(([when,event,arg])=>[t+when,event,arg]));
+    if(m.strafe){
+      for(const [when,offset] of m.strafe)if(when>0&&when<end)strafe.push([t+when,sideDistance+offset]);
+      sideDistance+=curve(m.strafe,end);
+    }
+    strafe.push([t+end,sideDistance]);
     if(m.hits)hits.push(...m.hits.map(h=>({...h,t:t+h.t,t1:t+h.t1})));
     if(m.shots)shots.push(...m.shots.map(s=>({...s,t:t+s.t})));
     if(name==='clutch')grip={at:t+m.hits[0].t-.025};
@@ -234,7 +264,8 @@ function appendMotion(phases) {
     t+=end;
   }
   const clip=Object.assign(Object.create(Clip.prototype),{keys,dur:t});
-  const move={dur:t,chain,clip,wpn,rate:1,armor:false,lunge};
+  const move={dur:t,chain,clip,wpn,ev,rate:1,armor:false,lunge};
+  if(strafe.some(([,offset])=>offset!==0))move.strafe=strafe;
   if(hits.length)move.hits=hits;
   if(shots.length)move.shots=shots;
   if(grip){
@@ -258,29 +289,37 @@ function compileMoves(id,suit,stance) {
     return meleeMove(key,suit,stance,heavy);
   }
   const moves={};
-  const patterns=routes[id];
-  function sequence(index){
-    return appendMotion(patterns[index][1].split(' ').map(key=>[key,make(key)]));
+  const patterns=routes[id], branch=branches[id];
+  function sequence(string,charged=false){
+    const phases=string.split(' ').map((key,i,list)=>{
+      const move=make(key);
+      if(!charged)return [key,move];
+      const last=i===list.length-1;
+      const strength=last?.87:list.length===2?.68:.46;
+      if(move.hits)move.hits=move.hits.map(hit=>({...hit,dmg:hit.dmg*strength,
+        kb:last?hit.kb:Math.min(hit.kb,2.0),big:last,stop:last?undefined:1}));
+      if(move.shots)move.shots=move.shots.map(shot=>({...shot,power:shot.power*strength}));
+      return [key,move];
+    });
+    return appendMotion(phases);
   }
-  for(let i=0;i<patterns.length;i++)moves['X'+i]=sequence(i);
+  for(let i=0;i<patterns.length;i++)moves['X'+i]=sequence(patterns[i][1]);
   suit.normal.forEach((key,i)=>{
     moves['N'+(i+1)]={...make(key),next:i<5?'N'+(i+2):'X0',charge:i<5?'C'+(i+2):'X2'};
   });
-  suit.charge.forEach((key,i)=>{
-    moves['C'+(i+2)]={...make(key,true),next:'X'+[0,3,0,3,4][i],charge:'X'+[1,2,1,2,2][i]};
+  branch.slice(0,5).forEach((combo,i)=>{
+    moves['C'+(i+2)]={...sequence(combo,true),armor:i>=2,next:'X'+[0,3,0,3,4][i],charge:'X'+[1,2,1,2,2][i]};
   });
   moves.C1={...make('shot'),shot:true,next:'X0',charge:'C1R'};
   moves.C1R={...make('shot'),shot:true,next:'X3',charge:'C1R',maxRepeat:5};
-  let charged=suit.chargeShot ?? suit.charge[4];
-  if(!fireModes[charged])charged=suit.gun==='gatling'?'storm':'brace';
-  moves.CS={...make(charged,true),next:'X0'};
+  moves.CS={...make(suit.chargeShot,true),next:'X0'};
   moves.DA={...make(suit.normal[0]),rush:true,next:'DA',charge:'DC',slide:[.04,.23,7],jets:[.03,.24,false]};
-  moves.DAF={...sequence(3),charge:'X2'};
-  moves.DC={...make(suit.charge[1],true),next:'X3',charge:'X2',jets:[.02,.24,false],slide:[.02,.20,7]};
-  moves.JA={...make(suit.normal[2]),isAir:true,hang:.29,charge:'AX'};
-  moves.JA2={...make(suit.normal[4]),isAir:true,hang:.24,charge:'AX'};
-  moves.JC={...make('shot',true),isAir:true,hang:.30,charge:'AX'};
-  moves.AX={...sequence(4),isAir:true,hang:.42,jets:[.04,.32,false]};
+  moves.DAF={...sequence(patterns[3][1]),charge:'X2'};
+  moves.DC={...sequence(branch[8],true),next:'X3',charge:'X2',jets:[.02,.24,false],slide:[.02,.20,6]};
+  moves.JA={...make(branch[5]),isAir:true,hang:.29,charge:'AX'};
+  moves.JA2={...make(branch[6]),isAir:true,hang:.24,charge:'AX'};
+  moves.JC={...sequence(branch[7],true),isAir:true,hang:.33,charge:'AX'};
+  moves.AX={...sequence(patterns[4][1]),isAir:true,hang:.42,jets:[.04,.32,false]};
   return moves;
 }
 
@@ -293,14 +332,16 @@ export function archiveAttacks(id) {
   const patterns=routes[id];
   const attackGuide=[['J J J J J J',suit.normal.map(key=>attackNames[key]).join(' → '),'N'],
     ['K',suit.rangedLabel+' 사격 · 연타로 최대 5회','C1'],['K J',patterns[0][0],'X0']];
-  suit.charge.forEach((key,i)=>{
+  const label=string=>string.split(' ').map(key=>attackNames[key]).join(' → ');
+  branches[id].slice(0,5).forEach((combo,i)=>{
     const prefix=Array(i+1).fill('J').join(' ')+' K';
     const j=[0,3,0,3,4][i],k=[1,2,1,2,2][i];
-    attackGuide.push([prefix,attackNames[key]+' → J '+patterns[j][0]+' / K '+patterns[k][0],'C'+(i+2)]);
+    attackGuide.push([prefix,label(combo)+' · J '+patterns[j][0]+' / K '+patterns[k][0],'C'+(i+2)]);
   });
   attackGuide.push(['J J J J J J K',patterns[2][0],'X2'],['K 길게',suit.rangedLabel+' 차지 사격','CS'],
-    ['B J', '부스트 연격 · J 연타로 '+patterns[3][0],'DA'],['B K J',patterns[3][0],'X3'],
-    ['U J J','공중 2단 연격','JA2'],['U J K / U K K',patterns[4][0],'AX']);
+    ['B J', '부스트 연격 · J 연타로 '+patterns[3][0],'DA'],['B K',label(branches[id][8]),'DC'],['B K J',patterns[3][0],'X3'],
+    ['U J J',label(branches[id].slice(5,7).join(' ')),'JA2'],['U K',label(branches[id][7]),'JC'],
+    ['U J K / U K K',patterns[4][0],'AX']);
   let moves;
   const result={stance,meleeLabel:suit.meleeLabel,rangedLabel:suit.rangedLabel,meleeWeapon:suit.melee,
     rangedWeapon:suit.gun,attackGuide,get moves(){return moves??=compileMoves(id,suit,stance);}};

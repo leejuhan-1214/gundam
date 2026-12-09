@@ -81,9 +81,9 @@ export function createArchiveGear(hero,profile) {
   function update(state) {
     // Keep the selected weapon through a kick or shield bash. A fist strike frees the hand.
     const token=state.weapon || last;
-    if(!bare.has(token))last=token;
+    if(!bare.has(token) && token!=='belly')last=token;
     const held=token==='claw'?null:bare.has(token)?last:token;
-    const key=!held?null:melee.has(held)?held:gunFor(id,held);
+    const key=!held||held==='belly'?null:melee.has(held)?held:gunFor(id,held);
     switchTo(key);
     if(id==='sinanju'){
       const paired=key==='axe'&&state.mode==='special';
@@ -95,6 +95,12 @@ export function createArchiveGear(hero,profile) {
       if(leftAxe)leftAxe.visible=paired;
     }
     Object.assign(stateForRig,state);
+    const weaponClock=state.mode==='ranged' && state.weaponEnd>state.weaponStart;
+    if(weaponClock){
+      stateForRig.elapsed=state.elapsed-state.weaponStart;
+      stateForRig.duration=state.weaponEnd-state.weaponStart;
+      stateForRig.progress=Math.min(1,stateForRig.elapsed/stateForRig.duration);
+    }
     stateForRig.showOriginalRifle=key==='original';
     stateForRig.aimOriginalRifle=key==='original'&&state.mode!=='idle';
     changeForm?.(state,active);
@@ -107,7 +113,7 @@ export function createArchiveGear(hero,profile) {
       grenade.visible=mountGrenade(rig,grenade);
     }else if(grenade)grenade.visible=false;
 
-    const t=Math.min(1,Math.max(0,state.progress||0));
+    const t=Math.min(1,Math.max(0,stateForRig.progress||0));
     if(mounts){
       const opened=held==='gatling'&&state.mode!=='idle';
       for(const {mount,gun} of mounts){

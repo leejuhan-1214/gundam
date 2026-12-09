@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {Hero} from 'dwg-original/src/game/hero.js';
+import {Hero,curve} from 'dwg-original/src/game/hero.js';
 import {RY} from 'dwg-original/src/core/rig.js';
 import {Trail} from 'dwg-original/src/fx/fx.js';
 import {advanceWaveRider} from './wave-rider.js';
@@ -22,7 +22,8 @@ const drives = {
 };
 const gunTokens=['rifle','sniper','gatling','launcher','cannon','machinegun','hypermega','bazooka'];
 const trackingMounts=new Set(['remote','vsbr','fullburst','rail','plasma','cannon']);
-const meleeTokens=new Set(['saber','dual','katana','scythe','mace','axe','claw']);
+const meleeTokens=new Set(['saber','dual','katana','scythe','mace','axe']);
+const bodyAttacks=new Set(['claw','kick','shield']);
 
 class ArchiveHero extends Hero {
   get hitSerial(){return this.game.projectiles?.serial ?? 0;}
@@ -74,10 +75,6 @@ class ArchiveHero extends Hero {
       trail.hist.length=0;trail.intensity=0;trail.mesh.visible=false;
     }
   }
-  startMove(name,dir){
-    const secondAirStrike=name==='JA' && this.state==='attack' && this.moveName==='JA' && this.moves.JA2;
-    super.startMove(secondAirStrike?'JA2':name,dir);
-  }
   onMoveStart(m,weapon){
     clearArchiveGrip(this);
     this.waveRun=null;
@@ -87,10 +84,20 @@ class ArchiveHero extends Hero {
   }
   onWeapon(weapon){
     if(!weapon)return;
-    this.lastWeapon=weapon;
+    if(!bodyAttacks.has(weapon) && weapon!=='belly')this.lastWeapon=weapon;
     if(trackingMounts.has(weapon))this.equipmentTarget=this.aimAt(this.aimYaw,48,Math.PI);
   }
   onMoveTick(m,t,prevT,dt){
+    if(m.strafe){
+      const delta=curve(m.strafe,t)-curve(m.strafe,prevT);
+      const steps=Math.ceil(Math.abs(delta)/.34);
+      const x=Math.cos(this.heading)*delta,z=-Math.sin(this.heading)*delta;
+      for(let i=0;i<steps;i++){
+        const nx=this.pos.x+x/steps,nz=this.pos.z+z/steps;
+        if(this.game.world.blocked(nx,nz,this.radius))break;
+        this.pos.x=nx;this.pos.z=nz;
+      }
+    }
     // Projectiles sample the animated barrel before the render pass.
     if(this.suit.id==='zeta-gundam' && this.moveName==='SP_ATTACK')advanceWaveRider(this,t);
     else advanceArchiveSpecialMotion(this,t,dt);
@@ -105,13 +112,20 @@ class ArchiveHero extends Hero {
   preVisuals(dt,active){
     const frame=this.frame;
     const w=active && this.wpn || this.lastWeapon;
-    frame.mode=this.state==='musou'?'special':active?(meleeTokens.has(w)||w==='kick'||w==='shield'?'melee':'ranged'):'idle';
+    frame.mode=this.state==='musou'?'special':active?(meleeTokens.has(w)||bodyAttacks.has(w)||w==='gun-bash'?'melee':'ranged'):'idle';
     frame.weapon=w;
     frame.active=active;
     frame.dt=active && frame.moveName===this.moveName && frame.elapsed===this.moveT?0:dt;
     frame.moveName=active?this.moveName:'';
     frame.elapsed=active?this.moveT:0;
     frame.duration=active?this.move.dur:0;
+    frame.weaponStart=0;frame.weaponEnd=frame.duration;
+    if(active && this.move.wpn){
+      for(const [time] of this.move.wpn){
+        if(time>frame.elapsed){frame.weaponEnd=time;break;}
+        frame.weaponStart=time;
+      }
+    }
     frame.world=this.game.world;
     if(this.game.net?.role!=='guest'){
       const tracksTarget=active && (trackingMounts.has(w)||this.state==='musou'&&this.equipmentTarget);
@@ -128,7 +142,7 @@ class ArchiveHero extends Hero {
     const hit=active && meleeTokens.has(this.wpn) && windows?.find(h=>this.moveT>=h.t-.055&&this.moveT<=h.t1+.055);
     for(let i=0;i<this.bladeTrails.length;i++){
       const trail=this.bladeTrails[i],side=i?'L':'R';
-      const tracing=!!hit && (this.wpn==='dual' || (hit.side||'R')===side);
+      const tracing=!!hit && (hit.side==='both' || hit.side===side || !hit.side && (this.wpn==='dual' || side==='R'));
       if(!tracing && trail.intensity<.011){trail.hist.length=0;trail.mesh.visible=false;continue;}
       this.loadout.edge(this.edgeBase,side,false);
       this.loadout.edge(this.edgeTip,side,true);

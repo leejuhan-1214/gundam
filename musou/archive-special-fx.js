@@ -37,7 +37,7 @@ export function installArchiveSpecialFX(game) {
       // Instance only the original mesh geometry. No cloned materials,
       // skeletons, controllers or textures outlive this short afterimage.
       model.traverseVisible(node=>{
-        if (!node.isMesh || !node.geometry || node.isInstancedMesh ||
+        if (!node.isMesh || !node.geometry || node.isInstancedMesh || node.isSkinnedMesh ||
           ![node.material].flat().some(material=>material?.visible)) return;
         const mesh=new T.Mesh(node.geometry,mat);
         mesh.matrixAutoUpdate=false;

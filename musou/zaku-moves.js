@@ -128,6 +128,12 @@ export const MOVES={
   JA:sequence(.52,.34,[
     key(0,{...wind,...tucked}),key(.17,{...sweep,...tucked},'in'),key(.27,{...across,...tucked},'out'),key(.52,{...ready,...tucked})
   ],{isAir:true,hang:.24,hits:[impact(.11,.27,145,31,{hy:4.1,up:3})],swing:.09,sfx:'slash_a'}),
+  JA2:sequence(.57,.42,[
+    key(0,{...across,...tucked}),key(.13,{...reverse,...tucked,roll:.24}),
+    key(.27,{...lift,...tucked,roll:-.22,pitch:-.22},'snap'),key(.38,{...crown,...tucked,roll:-.11}),
+    key(.57,{...ready,...tucked,roll:0,pitch:0})
+  ],{isAir:true,hang:.24,lunge:[[0,0],[.26,1.30]],hits:[launch(.17,.30,125,30)],
+    ev:[[.26,'combo-cue','rise']]}),
   JC:sequence(.90,.76,[
     key(0,{...crown,...tucked}),key(.20,{...crown,...tucked,torso:[.01,-.10,.04]}),key(.31,{...chop,...tucked}),
     key(.43,buried,'snap'),key(.62,buried),key(.90,ready)
@@ -182,7 +188,7 @@ export const PROFILE={
     ['J J J J J K','부스터로 뛰어올라 히트 호크로 지면 강타','C6','new'],
     ['B J','돌진 가로베기 · J 연타로 올려베기 마무리','DA','new'],
     ['B K','미끄러지며 머신건 두 차례 점사','DC','new'],
-    ['U J','공중 가로베기 · J 한 번 더 가능','JA','new'],
+    ['U J','공중 가로베기 · J 추가로 히트 호크 올려베기','JA','new'],
     ['U K','히트 호크를 세워 급강하, 착지와 함께 강타','JC','new'],
     ['S','전진 3연격 · 길게 누르면 좌우 제압사격 후 돌진 가로베기','SP','new'],
     ['U S','공중에서 아래를 훑는 머신건 9발','SPA','new'],

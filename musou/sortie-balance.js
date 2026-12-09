@@ -1,4 +1,6 @@
 import {nativeSpecialMove,nativeSpecialCue,moveNativeFlier,fireAirTank,specialLabels} from './sortie-specials.js';
+import {comboCue} from './combo-effects.js';
+import {nativeAirFollowUp,nativeAirLabel,nativeComboMove} from './native-combos.js';
 import {P,Clip} from 'dwg-original/src/core/rig.js';
 import {BLADE} from 'dwg-original/src/game/moves.js';
 
@@ -91,7 +93,7 @@ function fitMoves(moves,unit,id) {
     const tap=move.shot;
     const strike=(/^C[2-6]/.test(name)?unit.finish:unit.strike)??1;
     const shot=(tap?unit.tap:unit.volley)??1;
-    const fit={...move,clip:accentMelee(move)};
+    const fit={...nativeComboMove(id,name,move),clip:accentMelee(move)};
     if(tap){
       const repeat=name!=='C1';
       const recovery=repeat?.24:.13;
@@ -127,7 +129,11 @@ export function withGundamPower(entry) {
   const native=entry.cfg??tankConfig, unit=weapons[entry.id]??{};
   const cfg={...native,...drive};
   const moves=fitMoves(native.moves,unit,entry.id);
-  if(moves)cfg.moves=moves;
+  if(moves){
+    const airFollow=nativeAirFollowUp(entry.id,moves.JA,native.stance);
+    if(airFollow)moves.JA2=airFollow;
+    cfg.moves=moves;
+  }
   const Native=entry.cls;
   class SortieSuit extends Native {
     static [fitted]=true;
@@ -149,8 +155,13 @@ export function withGundamPower(entry) {
       }
       super.spPhase(name,dir,again);
     }
+    startMove(name,dir){
+      if(name==='JA' && this.airAttacks===1 && this.moves.JA2)name='JA2';
+      super.startMove(name,dir);
+    }
     moveEvent(name,arg){
-      if(name==='sortie-special')nativeSpecialCue(this,arg);
+      if(name==='combo-cue')comboCue(this,arg);
+      else if(name==='sortie-special')nativeSpecialCue(this,arg);
       else super.moveEvent(name,arg);
     }
     updateMusou(dt,...args){
@@ -201,8 +212,16 @@ export function withGundamPower(entry) {
       super.updateMusou(dt,dir);
       if(this.state==='musou')this.stateT=elapsed;
     }
-    burst(){super.burst();this.cool+=.20;}
-    cannon(){super.cannon();this.cool+=.28;}
+    burst(){
+      const fullVolley=this.combo===3;
+      super.burst();this.cool+=.20;
+      if(fullVolley)this.game.fx.ring(this.pos,1.05,2.8,0xffc486,.27,this.pos.y+1.1,[.35,0]);
+    }
+    cannon(){
+      const barrage=this.combo>=2;
+      super.cannon();this.cool+=.28;
+      if(barrage)this.game.fx.ring(this.pos,.85,3.35,0xffad67,.35,this.pos.y+.62);
+    }
     drive(dt,dir,mul){super.drive(dt,dir,mul*cfg.run/native.run);}
     dodge(dir){
       super.dodge(dir);
@@ -212,6 +231,8 @@ export function withGundamPower(entry) {
   };
   const labels=specialLabels[entry.id];
   let guide=entry.guide;
+  const airLabel=nativeAirLabel(entry.id);
+  if(airLabel)guide=guide?.map(row=>row[2]==='JA'?['U J J',airLabel,'JA2','new']:row);
   if(labels){
     const old=(guide||[]).filter(row=>!['S','U S'].includes(row[0]));
     guide=[...old,['S',labels[0],'SP','new'],['U S',labels[1],'SPA','new']];
