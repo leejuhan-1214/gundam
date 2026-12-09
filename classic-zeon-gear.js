@@ -5,7 +5,11 @@ const workshops=new WeakMap();
 const face=[Math.PI/2,0,0],side=[0,0,Math.PI/2],TAU=Math.PI*2;
 const rubber=0x252a2e,iron=0x454b50,steel=0x788186,edge=0xa8ada4,brass=0xb59a62;
 export const HEAT_HAWK_EDGE_PAINT=0xff9b36;
-const hawkArc=[[.58,3.02],[1.13,2.95],[1.63,2.72],[1.99,2.38],[2.14,2.02],[2.12,1.71],[1.91,1.40]];
+// Outside edge of heamou8801's Heat Hawk blade, from the front cap of blade.stl.
+const edgeProfile=[[-30.66,40.67],[-31.41,39.16],[-32.92,35.13],[-34.03,30.95],[-34.72,26.66],
+  [-35,22.31],[-34.86,17.93],[-34.29,13.56],[-33.31,9.26],[-31.93,5.05],
+  [-30.15,.98],[-28,-2.90],[-25.50,-6.57],[-24.32,-8]];
+const hawkArc=edgeProfile.map(([x,y])=>[(3.9-x)*.053,(y+25)*.055]);
 function station(T){
   if(!workshops.has(T))workshops.set(T,{...geometryTools(T),models:new Map()});return workshops.get(T);
 }
@@ -42,26 +46,32 @@ function zakuBazooka(T,p){
   for(const z of [-2.48,-2.25])p.bar(0xbd9c65,at(z-.032),at(z+.032),.541);
 }
 function fieldAxe(p){
-  p.bar(iron,[0,-1.48,0],[0,2.53,0],.165);
-  p.bar(rubber,[0,-.96,0],[0,.74,0],.198);
-  for(let y=-.83;y<=.65;y+=.22)p.disk(0x434b4e,[0,y,0],.203,.054);
-  p.disk(steel,[0,-1.43,0],.226,.18);
-  p.disk(steel,[0,.83,0],.218,.17);
-  p.disk(iron,[0,1.78,0],.247,.48);
-  p.disk(brass,[0,1.58,0],.253,.10);
-
-  // The dark head, bevel and heated cutting edge form one continuous crescent.
-  const shoulder=[[-.43,1.96],[-.52,2.17],[-.50,2.66],[-.25,2.93]];
-  const seam=[[.60,2.94],[1.08,2.85],[1.53,2.62],[1.84,2.31],[1.99,1.99],[1.97,1.72],[1.80,1.47]];
-  const bevel=[[.58,2.79],[1.00,2.69],[1.39,2.47],[1.67,2.19],[1.81,1.94],[1.81,1.74],[1.68,1.52]];
-  p.plate(0x4d4659,[0,0,-.15],[...shoulder,...bevel,[1.46,1.56],[1.09,1.68],[.48,1.74],[.21,1.89]],.30,.055);
-  p.plate(0x83633e,[0,0,-.098],[...seam,...bevel.slice().reverse()],.196,.025);
-  p.plate(HEAT_HAWK_EDGE_PAINT,[0,0,-.058],[...hawkArc,...seam.slice().reverse()],.116,.022);
-
-  for(const side of [-1,1]){
-    p.disk(iron,[.02,2.34,side*.195],.264,.11,face);
-    p.disk(steel,[.02,2.34,side*.25],.135,.05,face);
+  // The palm closes around the straight part of the shaft at the origin.
+  const frame=0x323538,collar=0x55575a;
+  p.bar(frame,[0,-2.25,0],[0,1.54,0],.137);
+  p.bar(rubber,[0,-.86,0],[0,.70,0],.202);
+  p.disk(collar,[0,-.93,0],.222,.15);
+  p.disk(collar,[0,.75,0],.224,.15);
+  for(let y=-.7;y<=.62;y+=.22)p.disk(0x424548,[0,y,0],.206,.063);
+  p.hull(collar,[0,0,0],[[-2.69,.015,.018],[-2.36,.18,.16],[-2.21,.201,.18],[-2.10,.137,.137]],2);
+  p.bar(frame,[0,1.54,0],[.33,1.86,0],.131);
+  p.bar(frame,[.33,1.82,0],[.33,3.26,0],.125);
+  p.box(collar,[.07,1.36,0],[.52,.53,.42]);
+  p.box(iron,[.07,1.36,.225],[.39,.40,.09]);
+  p.box(iron,[.07,1.36,-.225],[.39,.40,.09]);
+  p.curve(0x25292b,[[-.14,1.47,0],[-.22,2.06,0],[-.39,2.74,0],[-.41,3.27,0],
+    [-.27,3.52,0],[.01,3.59,0],[.25,3.43,0],[.33,3.23,0]],.098);
+  p.box(frame,[.62,2.33,0],[.68,.53,.39]);
+  for(const z of [-.218,.218]){
+    p.box(collar,[.68,2.33,z],[.43,.36,.10]);
+    p.disk(steel,[.69,2.33,z*1.18],.078,.045,face);
   }
+
+  const seam=hawkArc.map(([x,y])=>[x-.38,y]).reverse();
+  const root=[[.92,.97],[.70,1.19],[.97,1.45],[1.15,1.85],[1.16,2.04],
+    [.89,2.09],[.89,2.55],[1.16,2.57],[1.16,2.82],[.99,3.14],[.79,3.29],[.87,3.49],[1.13,3.61]];
+  p.plate(0x48474a,[0,0,-.144],[...root,...seam.slice().reverse()],.288,.034);
+  p.plate(HEAT_HAWK_EDGE_PAINT,[0,0,-.085],[...hawkArc,...seam],.17,.026);
 }
 function zakuGear(T,joint,red){
   if(red){
@@ -75,7 +85,7 @@ function zakuGear(T,joint,red){
     return joint.LHand;
   }
   const axe=fitting(T,joint.LHand,'Field heat hawk',fieldAxe);axe.position.set(.17,-.62,.47);axe.rotation.set(.87,-.24,-.37,'YXZ');
-  const tip=pivot(T,axe,'AxeContact',[...hawkArc[4],0]);
+  const tip=pivot(T,axe,'AxeContact',[...hawkArc[5],0]);
   fitting(T,joint.Hip,'Spare drum and belt catch',p=>{
     const at=[1.32,-.59,-1.64];p.box(iron,[1.32,-.40,-1.49],[.90,.58,.43]);p.disk(rubber,at,.72,.41,face);p.disk(0x61675c,[1.32,-.59,-1.93],.68,.16,face);p.disk(steel,[1.32,-.59,-2.025],.20,.06,face);
     for(let i=0;i<8;i++){const a=i*TAU/8;p.box(iron,[1.32+Math.sin(a)*.45,-.59+Math.cos(a)*.45,-2.04],[.075,.24,.055],[0,0,-a]);}

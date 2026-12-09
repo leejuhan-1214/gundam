@@ -123,12 +123,14 @@ function adapt(T,def,body,tools,variant,coat){
   const gunXf=translate(v(0,.055,0)).multiply(scale(.16,.16,1.19/barrel.length())).multiply(gunRot).multiply(remove(grip));
   gun.traverseVisible(mesh=>{if(mesh.isMesh)collect(mesh,'gun',gunXf);});
   const hawk=tools.getObjectByName('Field heat hawk');
-  const axeXf=I().set(0,0,-.19,0,-.27,0,0,0,0,.27,0,0,0,0,0,1).multiply(hawk.matrixWorld.clone().invert());
+  // Align the shaft to +Z through the cast right fist, with the cutting edge below the knuckles.
+  const axeXf=I().set(0,0,-.19,.056,-.27,0,0,-.14,0,.27,0,-.023,0,0,0,1).multiply(hawk.matrixWorld.clone().invert());
   collect(hawk,'hawk',axeXf);
   const out={};for(const [key,b] of Object.entries(bins)){
     const regular=variant==='zaku',ratio=regular?(key==='head'?.23:.115):.33;
+    const solidRatio=key==='hawk'?1:key==='hand'?.55:ratio;
     // Crowd armor is decimated, but the sparse blade profile is the weapon's silhouette.
-    out[key]={solid:makeGeometry(T,b.solid,key==='hawk'?1:ratio,coat),glow:makeGeometry(T,b.glow,key==='hawk'?1:regular?.34:.69)};
+    out[key]={solid:makeGeometry(T,b.solid,solidRatio,coat),glow:makeGeometry(T,b.glow,key==='hawk'?1:regular?.34:.69)};
   }
   out.hawk.contact=hawk.getObjectByName('AxeContact').getWorldPosition(v()).applyMatrix4(axeXf).toArray();
   return out;

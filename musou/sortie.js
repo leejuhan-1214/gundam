@@ -19,6 +19,7 @@ const smooth = (a,b,t) => {
 
 const occupied = new WeakMap();
 const ignition = .68;
+const quickBoostCost = .12, emptyBoost = .02, rearmBoost = .18;
 
 // Bounds cover the lowered ramp as well as the head end of the carrier.
 function footprint(x,z,heading) {
@@ -329,7 +330,24 @@ export function withGroundSortie(Base) {
     }
 
     update(dt,act,input) {
-      if (this.state!=='intro') return super.update(dt,act,input);
+      if (this.state!=='intro') {
+        if (!tank) {
+          if (this.boostDry) {
+            if (this.state==='air' || this.pos.y>.05) {
+              this.boostWait=Math.max(this.boostWait,dt+.2);
+            } else if (this.boost>=rearmBoost && !input?.key('dodge') && !input?.key('jump')) {
+              this.boostDry=false;
+            }
+          }
+          if (act.dodge && (this.boostDry || this.boost<quickBoostCost)) act={...act,dodge:false};
+        }
+        super.update(dt,act,input);
+        if (!tank && this.boost<=emptyBoost) {
+          this.boost=0;
+          this.boostDry=true;
+        }
+        return;
+      }
       this.stateT=Math.min(SORTIE_DURATION,this.stateT+dt);
       this.poseSortie(dt);
       if (this.stateT<SORTIE_DURATION) return;
@@ -340,6 +358,31 @@ export function withGroundSortie(Base) {
         this.blendDur=.16;
       }
       this.game.onHeroLanded(this);
+    }
+
+    dodge(dir) {
+      if (!tank) {
+        this.boost=Math.max(0,this.boost-quickBoostCost);
+        this.boostWait=.6;
+      }
+      return super.dodge(dir);
+    }
+
+    startSprint() {
+      // The native empty-gauge sprint can hold its thrusters on indefinitely.
+      this.setState('move');
+      this.blendDur=.18;
+      this.vel.x*=.6;
+      this.vel.z*=.6;
+    }
+
+    updateAir(dt,act,dir,input) {
+      // Recharging after landing and releasing the controls re-arms hovering.
+      return super.updateAir(dt,act,dir,this.boostDry?undefined:input);
+    }
+
+    jump(dir,boosted) {
+      return super.jump(dir,boosted && this.boost>emptyBoost && !this.boostDry);
     }
 
     takeHit(...args) {
@@ -392,6 +435,7 @@ export function withGroundSortie(Base) {
     reset() {
       releaseSortie(this);
       if (this.sortieBerth) this.sortieBerth.group.visible=false;
+      this.boostDry=false;
       return super.reset?.();
     }
 

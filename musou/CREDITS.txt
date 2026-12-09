@@ -14,6 +14,12 @@ https://sketchfab.com/3d-models/red-zaku-2c4bbfc7eddb4ae7b66ace25d8929863
 두 모델의 라이선스는 CC BY 4.0입니다. 게임에 맞게 부품을 나누고 메시를 경량화했으며, 관절과 무장 장착점, 도색, 광학 센서를 조정했습니다.
 https://creativecommons.org/licenses/by/4.0/
 
+자쿠 II 히트 호크의 도끼날 윤곽 · K M (heamou8801), heat hawk(mobile suit gundam), CC BY 4.0.
+blade.stl의 날 윤곽을 게임 크기에 맞게 변환하고, 몸체·케이블·손잡이와 발열 재질을 새로 구성했습니다.
+https://www.thingiverse.com/thing:5418916
+https://archive.org/details/thingiverse-5418916
+https://creativecommons.org/licenses/by/4.0/
+
 건캐논의 손 · Shawn Rains(Spiderpiggie)의 1/144 Gundam Hand
 CC BY 4.0에 따라 게임용으로 조정했습니다. 자세한 변경 내역은 ../assets/rx77-hands-CREDIT.txt에 있습니다.
 https://www.thingiverse.com/thing:4859271
