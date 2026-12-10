@@ -218,6 +218,9 @@ export function installSortieYard(game) {
   }
   for(const collider of walls)world.addCollider(collider);
   if(game.war)game.war._nav=null;
+  import('./reinforcements/models.js').then(({supportModel})=>supportModel('haro')).then(haro=>{
+    haro.position.set(-6.4,.02,-15.8);yard.add(haro);
+  }).catch(e=>console.warn('하로 모델 로드 실패',e));
   scene.add(yard);installed.set(scene,yard);
   return yard;
 }

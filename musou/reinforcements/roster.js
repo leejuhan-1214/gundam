@@ -55,7 +55,7 @@ export const units = [federation, zeon].flatMap((rows, team) =>
   rows.map(([id, code, name, kit = 'beam']) => ({id, code, name, team, kit}))
 );
 export const roster = new Map(units.map((u) => [u.id, u]));
-export const factions = ['연방 연합', '지온 연합'];
+
 export const guns = {
   impact: ['빔 래리어트', 214, 0.49, 9],
   mace: ['메이스', 260, 0.71, 9],

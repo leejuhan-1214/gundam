@@ -1,3 +1,5 @@
+import {campaignReinforcements} from './reinforcement-hero.js';
+import {Hero} from 'dwg-original/src/game/hero.js';
 // Side 7 roster data from jonathanjtan/dwg at bd050412ab1c276a142debcecf94aa99f0251bfe.
 // The Federation suits use the published move lists. Playable Zeon suits share
 // their field models and supply their own moves and Korean command guides.
@@ -176,9 +178,24 @@ const suits = [
 
 // The native title, training, room and network puppet paths share this lookup.
 // An unavailable saved or network ID uses the RX-78-2.
-export const ROSTER = [...suits, ...archiveUnits.map(archiveEntry)].map(entry => {
+const originalRoster = [...suits, ...archiveUnits.map(archiveEntry)].map(entry => {
   const playable = withGundamPower(entry);
   return {...playable, cls: withGroundSortie(playable.cls)};
 });
+const tank=originalRoster.find(s=>s.id==='guntank');
+class CampaignTank extends tank.cls {
+  constructor(game){super(game);this.boost=1;this.reset();}
+  reset(){this.queue.length=0;this.hp=this.maxHp;this.sp=30;this.cool=this.combo=this.comboT=this.flash=0;this.deployOnGround(0,0);}
+  locomotion(dt){this.computePose(dt);}
+  spReady(){return this.sp>=100;}
+  update(dt,act,input){
+    if(this===this.game.hero&&input&&input.dir===undefined){
+      const dir=Hero.prototype.inputDir.call(this,input,this.game.camera.forward());
+      super.update(dt,act,{dir,key:action=>input.key(action)});
+    }else super.update(dt,act,input);
+  }
+}
+Object.assign(tank,{cls:CampaignTank,coop:false});
+export const ROSTER=[...originalRoster,...campaignReinforcements(originalRoster)];
 export const SOLO_ROSTER = ROSTER.filter(suit => !suit.coop);
 export const suitInfo = id => ROSTER.find(suit => suit.id === id) ?? SOLO_ROSTER[0];

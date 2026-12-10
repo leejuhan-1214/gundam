@@ -1,24 +1,17 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {MeshoptDecoder} from '../vendor/meshopt_decoder.mjs';
-import {ROSTER} from '../musou/roster.js';
-import {waitForArchiveRig} from '../musou/archive-rig.js';
-import {createUnits, preloadZaku} from '../units.js';
-import {createAirframes} from '../support-airframes.js';
-import {getStoryCarrier} from '../ambient-craft.js';
-import {createWhiteBase} from '../white-base.js';
-import {createPilot} from '../motion.js';
-import {poseGuard, showGuard} from '../musou/shield-guard.js';
-import {RIFLE_MUZZLE} from '../weapon-aim.js';
+import {MeshoptDecoder} from '../../vendor/meshopt_decoder.mjs';
+import {createUnits, preloadZaku} from '../../units.js';
+import {createAirframes} from '../../support-airframes.js';
+import {createPilot} from '../../motion.js';
+import {RIFLE_MUZZLE} from '../../weapon-aim.js';
 import {casts} from './casts.js';
 import {height, flying, roster, closeKits} from './roster.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
   cache = new Map();
-const models = createUnits(T),
-  planes = createAirframes(T);
+let models, planes;
 const url = (file) => new URL(file + (file.startsWith('./models/') ? '?v=341141503d96' : ''), import.meta.url).href;
-const nativeById = new Map(ROSTER.map((s) => [s.id, s]));
 const v = new T.Vector3(),
   box = new T.Box3(),
   part = new T.Box3();
@@ -63,102 +56,13 @@ function fit(body, size, longAxis = false) {
   mount.position.set((-(b.min.x + b.max.x) * k) / 2, -b.min.y * k, (-(b.min.z + b.max.z) * k) / 2);
   return mesh;
 }
+const supportSizes = {musai: 30, archangel: 27, haro: 0.85};
 export async function supportModel(id) {
-  let body, size;
-  if (id === 'white-base') {
-    body = await createWhiteBase(T).ready;
-    size = 30;
-  } else if (id === 'musai') {
-    body = (await asset('./models/musai.glb')).clone();
-    body.rotation.y = Math.PI / 2;
-    size = 30;
-  } else if (id === 'archangel') {
-    body = (await asset('./models/archangel.glb')).clone();
-    body.rotation.y = Math.PI;
-    size = 27;
-  } else if (id === 'haro') {
-    body = (await asset('./models/haro.glb')).clone();
-    size = 0.85;
-  } else if (id === 'gaw') {
-    body = getStoryCarrier(T, {}).clone(true);
-    size = 26;
-  } else {
-    body = planes[id].clone(true);
-    size = id === 'medea' ? 17 : 8;
-  }
-  return fit(body, size, true);
+  const body = (await asset('./models/' + id + '.glb')).clone(true);
+  if (id === 'musai') body.rotation.y = Math.PI / 2;
+  if (id === 'archangel') body.rotation.y = Math.PI;
+  return fit(body, supportSizes[id], true);
 }
-function activeModel(game, entry) {
-  const h = new entry.cls(game);
-  h.deployOnGround(0, 0);
-  game.scene.remove(h.rig.root);
-  const root = fit(h.rig.root, height(entry.id)),
-    sample = h.pose.slice();
-  const tank = entry.id === 'guntank';
-  function pose(dt, a) {
-    const speed = Math.hypot(a.vx, a.vz);
-    h.heading = 0;
-    h.stateT += dt;
-    h.footDt = dt;
-    h.vel.set(0, 0, speed);
-    h.aimYaw = 0;
-    if (a.guard) {
-      h.state = 'braced';
-      poseGuard(h, dt);
-      h.rig.applyPose(h.pose);
-      showGuard(h);
-      return;
-    }
-    if (h.shieldGuard?.shield) h.shieldGuard.shield.visible = false;
-    if (tank) {
-      h.state = 'move';
-      h.recoil = a.shot * 4;
-      h.pitchKick = a.shot * 4;
-      h.applyVisuals(dt);
-      return;
-    }
-    const melee = a.swing > 0,
-      name = melee ? 'N' + (1 + ((a.combo || 0) % 3)) : 'C1';
-    const move = h.moves[name] || h.moves.N1;
-    const t = melee
-      ? (1 - a.swing / 0.56) * move.dur
-      : Math.min(move.dur * 0.72, 0.12 + Math.max(0, 0.18 - a.shot) * 0.24);
-    h.move = move;
-    h.moveName = name;
-    h.moveT = t;
-    h.state = 'attack';
-    h.wpn = move.wpn?.[0]?.[1] ?? (move.saber ? 'saber' : null);
-    for (const [time, weapon] of move.wpn || []) if (time <= t) h.wpn = weapon;
-    if (h.profile && !melee) h.wpn = h.profile.rangedWeapon;
-    if (h.gaitSpec) {
-      h.state = 'move';
-      h.locomotion(dt, speed, 0);
-    } else h.pose.set(h.stance);
-    move.clip?.sample(t, sample);
-    // Keep stance-foot anchors during fire. Layer only the upper body's firing pose.
-    if (melee) h.pose.set(sample);
-    else
-      for (const key of ['head', 'torso', 'uArmR', 'uArmL', 'fArmR', 'fArmL', 'hand']) {
-        const k = channels[key] * 3;
-        for (let j = 0; j < 3; j++) h.pose[k + j] = sample[k + j];
-      }
-    if (a.volley && ['hi-nu', 'sazabi'].includes(entry.id)) {
-      h.wpn = 'remote';
-      h.state = 'musou';
-    } else h.state = 'attack';
-    h.flameK = speed > 10 ? 0.85 : 0;
-    if (speed > 10) h.thrustAt = game.time;
-    h.applyVisuals(dt);
-  }
-  return {
-    root,
-    pose,
-    muzzle(out) {
-      return tank ? h.muzzle('shell', 0, out) : h.muzzle(out);
-    },
-  };
-}
-import {P as channels} from 'dwg-original/src/core/rig.js';
 const soft = (n, to, dt) => n + (to - n) * (1 - Math.exp(-9 * dt));
 async function qubeley() {
   const body = (await asset('./models/qubeley.glb')).clone(true),
@@ -309,14 +213,43 @@ async function fieldCast(id) {
       rings.push(ring);
     }
   }
-  let phase = 0;
+  let phase = 0,
+    inCradle = false;
+  const cradleJoints = [
+    'torso',
+    'head',
+    'uArmR',
+    'uArmL',
+    'fArmR',
+    'fArmL',
+    'hand',
+    'handL',
+    'thighR',
+    'thighL',
+    'shinR',
+    'shinL',
+    'footL',
+    'footR',
+  ];
+  const rests = cradleJoints.map((name) => bone[name]?.quaternion.clone());
   return {
     root,
+    introPose(nodes) {
+      inCradle = true;
+      for (const name of cradleJoints)
+        if (nodes[name] && bone[name]) bone[name].quaternion.copy(nodes[name].quaternion);
+    },
     muzzle(out) {
       if (emitters.length) return emitters[barrel++ % emitters.length].getWorldPosition(out);
       return (bone.frontImpact || bone.hand).getWorldPosition(out);
     },
     pose(dt, a) {
+      if (inCradle) {
+        cradleJoints.forEach((name, i) => {
+          if (rests[i]) bone[name].quaternion.copy(rests[i]);
+        });
+        inCradle = false;
+      }
       const speed = Math.hypot(a.vx, a.vz),
         weight = Math.min(1, speed / 7),
         swing = Math.sin((Math.PI * a.swing) / 0.56);
@@ -392,15 +325,11 @@ async function fieldCast(id) {
     },
   };
 }
-export async function pilotModel(game, id) {
+export async function pilotModel(id) {
   if (castIds.has(id)) return fieldCast(id);
   if (id === 'qubeley') return qubeley();
-  const entry = nativeById.get(id);
-  if (entry) {
-    if (entry.archive) await waitForArchiveRig(id);
-    return activeModel(game, entry);
-  }
   if (id === 'core-fighter') {
+    planes ??= createAirframes(T);
     const body = planes.fighter.clone(true),
       root = fit(body, 6.5, true);
     return {
@@ -412,8 +341,8 @@ export async function pilotModel(game, id) {
     };
   }
   if (id === 'g3') {
-    const body = (await asset('../assets/gundam.glb')).clone(true);
-    const paint = await new T.TextureLoader().loadAsync(url('../assets/g3-paint.webp'));
+    const body = (await asset('../../assets/gundam.glb')).clone(true);
+    const paint = await new T.TextureLoader().loadAsync(url('../../assets/g3-paint.webp'));
     body.traverse((o) => {
       if (o.isMesh && o.material.map) {
         paint.flipY = o.material.map.flipY;
@@ -434,6 +363,7 @@ export async function pilotModel(game, id) {
     };
   }
   if (!(await preloadZaku(T, loader, [id]))) throw Error(id + ' 모델을 불러오지 못했습니다.');
+  models ??= createUnits(T);
   const unit = models.createEnemy(id),
     root = fit(unit.group, height(id));
   return {

@@ -66,7 +66,7 @@ export function nativeSpecialCue(hero,s){
     g.combat.aoe(hero,at.x,at.y+.55,at.z,s.radius,damage,3,1.4,++g.projectiles.serial,false,true);
     return;
   }
-  const targets=nearby(hero),slot=hero.suit.id==='ball'?Math.floor(targets.length/2):n;
+  const targets=nearby(hero),slot=(hero.suit.combatId||hero.suit.id)==='ball'?Math.floor(targets.length/2):n;
   const p=targets[slot%Math.max(1,targets.length)];
   const to=p?new Vector3(p.x,p.y,p.z):new Vector3(hero.pos.x+sn*15,.6,hero.pos.z+cs*15);
   const from=hero.muzzle(new Vector3(),n%2);
@@ -77,7 +77,7 @@ export function nativeSpecialCue(hero,s){
     for(let i=0;i<4;i++){
       const q=targets[(n*2+i)%Math.max(1,targets.length)],end=q?new Vector3(q.x,q.y,q.z):to;
       const ray=end.clone().sub(from).normalize();
-      hero.bullets.fire(from,ray,{kind:hero.suit.id==='zaku'?'mg':'finger',dmg:damage*.58,sp:true});
+      hero.bullets.fire(from,ray,{kind:(hero.suit.combatId||hero.suit.id)==='zaku'?'mg':'finger',dmg:damage*.58,sp:true});
     }
     g.fx.muzzle(from,dir,0xffc779,.7);
   }else{
@@ -87,7 +87,7 @@ export function nativeSpecialCue(hero,s){
   }
 }
 export function moveNativeFlier(hero,dt){
-  const style=flightStyles[hero.suit.id];
+  const style=flightStyles[hero.suit.combatId||hero.suit.id];
   if(!style||hero.spKind!=='air')return;
   hero.sortieFlight??=beginFlight(hero);hero.flightTime+=dt;
   flyPath(hero,hero.sortieFlight,style[0],hero.flightTime/style[1],dt);

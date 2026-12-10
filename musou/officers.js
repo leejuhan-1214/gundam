@@ -12,20 +12,20 @@ export * from 'dwg-original/src/game/commander.js?native';
 const aquaCommandBeam=0xffa9ac;
 const heavySocket={part:'gun',point:[0,.31,1.2],axis:[0,0,1]};
 const tactics={
-  gelgoog:{shots:3,interval:.23,windup:.65,cool:3.8,near:7,far:34,damage:3.65,flash:0xff9ed4,
+  gelgoog:{shots:3,interval:.23,windup:.65,near:7,far:34,damage:3.65,flash:0xff9ed4,
     shoulder:'uArmR',attacks:[['N1','N2'],['N3','N4']]},
-  'char-gelgoog':{shots:4,interval:.21,windup:.62,cool:3.35,near:7,far:38,damage:4.3,flash:0xff90ba,
+  'char-gelgoog':{shots:4,interval:.21,windup:.62,near:7,far:38,damage:4.3,flash:0xff90ba,
     shoulder:'uArmR',attacks:[['N3','N2'],['N1','N2','N4'],['N5','N3']]},
 
-  gouf:{shots:5,interval:.095,windup:.67,cool:5.4,near:11,far:27,damage:1.28,flash:0xffb859,
+  gouf:{shots:5,interval:.095,windup:.67,near:11,far:27,damage:1.28,flash:0xffb859,
     shoulder:'uArmL',socket:{part:'fArmL',point:[.282495,-.891596,.031474],axis:[.132554,-.990516,-.036153]},attacks:[['N1','N2'],['N3','N4']]},
-  zgok:{shots:2,interval:.28,windup:.69,cool:4.6,near:8,far:21,damage:2.40,flash:0x8de4ff,
+  zgok:{shots:2,interval:.28,windup:.69,near:8,far:21,damage:2.40,flash:0x8de4ff,
     shoulder:'uArmR',socket:{part:'hand',point:[-.023686,-.207372,.006452],axis:[0,-1,0]},attacks:[['N1','N2'],['N3']]},
-  'char-zgok':{shots:3,interval:.21,windup:.58,cool:3.6,near:8,far:32,damage:2.9,flash:0xff8c95,
+  'char-zgok':{shots:3,interval:.21,windup:.58,near:8,far:32,damage:2.9,flash:0xff8c95,
     shoulder:'uArmR',attacks:[['N3','N2'],['N1','N2','N4'],['N5','N6']]},
-  dom:{shots:1,interval:0,windup:.92,cool:4.1,near:8,far:35,damage:5.1,flash:0xff984c,
+  dom:{shots:1,interval:0,windup:.92,near:8,far:35,damage:5.1,flash:0xff984c,
     shoulder:'uArmR',socket:heavySocket,attacks:[['N3'],['N2','N3']]},
-  rickdom:{shots:2,interval:.44,windup:.82,cool:3.7,near:8,far:42,damage:3.9,flash:0xffb44e,
+  rickdom:{shots:2,interval:.44,windup:.82,near:8,far:42,damage:3.9,flash:0xffb44e,
     shoulder:'uArmR',socket:heavySocket,attacks:[['N1','N3'],['N3','N4']]}
 };
 
@@ -40,7 +40,22 @@ const finger=poseFrom({torso:[.10,.25,0],head:[-.05,-.22,0],uArmL:[-1.39,0,.08],
 const claw=poseFrom({torso:[.15,-.25,0],uArmR:[-1.48,0,-.13],hand:[0,0,0],
   uArmL:[-.72,0,.37],fArmL:[-.75,0,0]},steady);
 
-class AssaultOfficer extends Officer{
+class CampaignOfficer extends Officer {
+  nextComboStep(){
+    super.nextComboStep();
+    if(this.state==='idle'){this.cd=0;this.nextShot=this.game.time;}
+  }
+  update(dt){
+    const previous=this.state;
+    super.update(dt);
+    if(this.state==='idle' && (previous==='combo'||previous==='aim')){
+      this.cd=0;
+      this.nextShot=this.game.time;
+    }
+  }
+}
+
+class AssaultOfficer extends CampaignOfficer{
   constructor(game,cfg){
     super(game,cfg);
     this.chassis=cfg.chassis || cfg.name;
@@ -183,7 +198,7 @@ class AssaultOfficer extends Officer{
     }
     this.trailOn=false;this.trail.mesh.visible=false;
     if(this.t>a.windup+(a.shots-1)*a.interval+.36){
-      this.setState('idle');this.cd=.84;this.nextShot=g.time+a.cool/g.difficulty.aggression;
+      this.setState('idle');this.cd=0;this.nextShot=g.time;
     }
   }
 
@@ -253,7 +268,11 @@ export class Commanders extends Officers{
       c=chassis==='zeong'?new ZeongOfficer(this.game,config):new AssaultOfficer(this.game,config);
       c.netId=config.netId??++this.serial;
       this.list.push(c);
-    } else c=super.add(localizedOfficer(config));
+    } else {
+      c=new CampaignOfficer(this.game,localizedOfficer(config));
+      c.netId=config.netId??++this.serial;
+      this.list.push(c);
+    }
     if (c.rig.boots.length) {
       let previous = this.game.time;
       c.rig.poseGroundFeet = () => {

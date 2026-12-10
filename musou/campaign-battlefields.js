@@ -109,7 +109,7 @@ function fieldFloor(id, spec, bounds, random) {
 
 // Batch the permanent scenery by shape and material. Shared meshes have a
 // fixed seed so the same chapter has identical cover on host and guest.
-export function buildBattlefield(game, id) {
+function buildBattlefield(game, id) {
   const spec = fields[id], random = mulberry32(spec.seed), group = new T.Group();
   const range = (lo,hi) => lo + (hi-lo)*random();
   const bounds = game.world.bounds, colliders = [], smoke = [];
@@ -395,6 +395,13 @@ export function buildBattlefield(game, id) {
     group.add(new T.Mesh(roof,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})));
   }
   if(id==='blockade'){
+    import('./reinforcements/models.js').then(async ({supportModel})=>{
+      const ships=await Promise.all(['musai','archangel'].map(supportModel));
+      for(const [i,ship] of ships.entries()){
+        ship.position.set(i?107:-109,19+i*7,32-i*64);
+        ship.rotation.y=i?.7:-.6;group.add(ship);
+      }
+    }).catch(e=>console.warn('함선 모델 로드 실패',e));
     const rail=0x52728a, plate=0x303c50, amber=0xffba59, cyan=0x64d8f5;
     for(const sign of [-1,1]){
       for(const x of [5.5,7.4,31,32.2,69]){

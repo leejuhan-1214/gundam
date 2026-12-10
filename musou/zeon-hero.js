@@ -52,7 +52,7 @@ export class ZeonHero extends Hero {
 
   buildWeapons() {
     this.gear=createZeonPlayerGear(this);
-    this.bullets=this.suit.id==='zgok' ? null : new ZeonTracers(this);
+    this.bullets=(this.suit.combatId||this.suit.id)==='zgok' ? null : new ZeonTracers(this);
     this.from=new T.Vector3();
     this.line=new T.Vector3();
     this.point=new T.Vector3();
@@ -61,9 +61,9 @@ export class ZeonHero extends Hero {
     this.rod=[0,0,0];
     this.gearFrame={action:null,move:null,progress:0,time:0,weapon:null,rod:this.rod,target:null};
     this.artState={time:0,melee:0,aimYaw:0};
-    this.shootingLeft=this.suit.id==='gouf';
+    this.shootingLeft=(this.suit.combatId||this.suit.id)==='gouf';
     this.barrel=0;
-    const colors=this.suit.id==='zgok' ? [0x9bdee8,0x9bdee8] : [this.suit.hitColor];
+    const colors=(this.suit.combatId||this.suit.id)==='zgok' ? [0x9bdee8,0x9bdee8] : [this.suit.hitColor];
     this.trails=colors.map(c=>{
       const t=new Trail(this.scene,c,10);
       this.scene.remove(t.mesh);
@@ -96,7 +96,7 @@ export class ZeonHero extends Hero {
   }
 
   onMoveStart(m) {
-    this.shootingLeft=this.suit.id==='gouf' || m.shots?.[0]?.side==='L';
+    this.shootingLeft=(this.suit.combatId||this.suit.id)==='gouf' || m.shots?.[0]?.side==='L';
     this.barrel=0;
   }
 
@@ -106,9 +106,9 @@ export class ZeonHero extends Hero {
     frame.move=active ? this.move : null;
     frame.progress=active && this.move?.dur ? Math.min(1,time/this.move.dur) : 0;
     frame.time=active ? time : 0;
-    frame.weapon=active ? this.wpn : this.suit.id==='zaku' ? 'gun' : null;
+    frame.weapon=active ? this.wpn : (this.suit.combatId||this.suit.id)==='zaku' ? 'gun' : null;
     frame.target=this.aimTgt;
-    if (this.suit.id==='gouf') sampleGoufRod(frame.move,frame.time,this.rod);
+    if ((this.suit.combatId||this.suit.id)==='gouf') sampleGoufRod(frame.move,frame.time,this.rod);
     this.gear.update(frame);
   }
 
@@ -119,12 +119,12 @@ export class ZeonHero extends Hero {
   // The original hand-held solver assumes a right-hand +Z gun. The Gouf shoots
   // down its left forearm, and either Z'Gok palm can fire down its local -Y.
   aimGun(shot=false) {
-    if (this.suit.id==='zaku') return super.aimGun(shot);
+    if ((this.suit.combatId||this.suit.id)==='zaku') return super.aimGun(shot);
     if (!this.gunOut()) return;
     if (shot) this.gunW=1;
     if (!(this.gunW>.001)) return;
     const rig=this.rig, nodes=rig.nodes;
-    const finger=this.suit.id==='gouf';
+    const finger=(this.suit.combatId||this.suit.id)==='gouf';
     const part=finger ? 'fArmL' : this.shootingLeft ? 'palmL' : 'hand';
     const arm=this.shootingLeft ? 'uArmL' : 'uArmR';
     const shoulder=nodes[arm];
@@ -148,7 +148,7 @@ export class ZeonHero extends Hero {
 
   fire(shot) {
     const g=this.game;
-    this.shootingLeft=this.suit.id==='gouf' || shot.side==='L';
+    this.shootingLeft=(this.suit.combatId||this.suit.id)==='gouf' || shot.side==='L';
     this.barrel=shot.barrel ?? 0;
     this.rig.root.position.copy(this.pos);
     this.rig.root.rotation.y=this.heading;

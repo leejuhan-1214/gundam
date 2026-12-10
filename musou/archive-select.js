@@ -48,7 +48,7 @@ export class SuitSelect extends OriginalSelect {
     this.jump.replaceChildren();
     const groups=new Map();
     this.cardEls=this.cardEls.map((old,i)=>{
-      const s=this.roster[i],section=s.archive?.group || '기본 기체';
+      const s=this.roster[i],section=s.archive?.group || (s.reinforcement ? s.reinforcement.id.startsWith('sd-')?'SD 기체':'추가 기체' : '기본 기체');
       if(!groups.has(section)){
         const g=document.createElement('optgroup');g.label=section;groups.set(section,g);this.jump.append(g);
       }
@@ -57,9 +57,9 @@ export class SuitSelect extends OriginalSelect {
       // browsing a large roster by mouse or touch cannot start a sortie.
       const b=old.cloneNode(true);old.replaceWith(b);b.type='button';
       b.addEventListener('click',()=>this.pick(i));
-      if(s.archive){
+      if(s.archive || s.reinforcement){
         b.classList.add('archive-card');
-        b.querySelector('.sc-pilot').textContent=s.archive.code;
+        b.querySelector('.sc-pilot').textContent=(s.archive||s.reinforcement).code;
       }
       return b;
     });
@@ -69,8 +69,8 @@ export class SuitSelect extends OriginalSelect {
     const start=this.page*pageSize;
     this.roster.slice(start,start+pageSize).forEach((s,j)=>{
       const img=this.cardEls[start+j].querySelector('img:not(.sc-suit)');
-      img.src=s.archive?unitSprite(s.id):portrait(s.pilot,'#0b1424','idle');
-      img.style.imageRendering=s.archive?'auto':renderingFor(s.pilot);
+      img.src=(s.archive||s.reinforcement)?unitSprite(s.id):portrait(s.pilot,'#0b1424','idle');
+      img.style.imageRendering=(s.archive||s.reinforcement)?'auto':renderingFor(s.pilot);
     });
   }
   pick(i, quiet=false){
@@ -87,7 +87,14 @@ export class SuitSelect extends OriginalSelect {
       this.pageText.textContent=(page+1)+' / '+Math.ceil(this.roster.length/pageSize);
     }
     this.cardEls.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===this.idx)));
-    const unit=this.roster[this.idx].archive;
+    const chosen=this.roster[this.idx];
+    if(chosen.reinforcement){
+      const link=creditLink('모델 제작 정보',new URL('./reinforcements/CREDITS.txt',import.meta.url));this.detail.append(link);
+      this.loadState.textContent='기체 불러오는 중…';
+      this.waitForModel(chosen).then(()=>{if(this.roster[this.idx]===chosen)this.loadState.textContent='';})
+        .catch(()=>{if(this.roster[this.idx]===chosen)this.loadState.textContent='출격을 눌러 기체를 다시 불러오세요.';});return;
+    }
+    const unit=chosen.archive;
     if(!unit)return;
     const details=document.createElement('details');details.className='archive-credit';
     const summary=document.createElement('summary');
@@ -106,13 +113,20 @@ export class SuitSelect extends OriginalSelect {
       });
     }
   }
+  waitForModel(entry){
+    if(!entry.reinforcement)return waitForArchiveRig(entry.id);
+    const g=this.game;
+    const actor=[g.hero,g.heroes?.[entry.id],...Object.values(g.slots||{}).map(s=>s.units?.[entry.id])].find(h=>h?.suit.id===entry.id);
+    if(actor)return actor.loadModel();
+    return import('./reinforcements/models.js').then(m=>m.pilotModel(entry.id));
+  }
   confirm(){
     const id=this.roster[this.idx].id;
-    if(!hasArchiveAsset(id)){super.confirm();return;}
+    if(!hasArchiveAsset(id)&&!this.roster[this.idx].reinforcement){super.confirm();return;}
     if(this.pending)return;
     const request={};this.pending=request;
     this.loadState.textContent='기체 준비 중…';
-    waitForArchiveRig(id).then(()=>{
+    this.waitForModel(this.roster[this.idx]).then(()=>{
       if(this.pending!==request || !this.open || this.roster[this.idx].id!==id)return;
       this.pending=null;this.loadState.textContent='';super.confirm();
     }).catch(()=>{

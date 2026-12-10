@@ -154,7 +154,7 @@ export class ZeongOfficer extends Commander{
     }
     if(attack.shots===attack.guns.length&&attack.time>=fire+(attack.shots-1)*.27+.43){
       this.attack=null;this.state='idle';
-      this.cool=this.hp<this.maxHp*.50?1.42:1.95;
+      this.cool=0;
     }
   }
 
