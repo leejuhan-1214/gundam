@@ -1,0 +1,168 @@
+AMX-004 큐베레이 · 무사이급 순양함
+Kunihiro Ando (kxkx5150), Blender-Projects, MIT
+https://github.com/kxkx5150/Blender-Projects/tree/509d09c267dd7562969f619fe2efd50533c1b53d/MS
+원본 qubeley.blend와 musai.blend를 glTF로 변환했습니다. 큐베레이의 실물 메시를 관절별로 나누고 무사이의 시연용 이펙트를 제외했습니다.
+MIT License
+
+Copyright (c) 2021 Kunihiro Ando
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+기존 출격 기체 및 캠페인 모델의 제작 정보
+../musou/CREDITS.txt
+../musou/archive-models/CREDITS.txt
+../assets/classic-zeon-CREDIT.txt
+../assets/white-base-CREDIT.txt
+
+아래 원본에서 장갑을 관절별로 분리하고 메시와 텍스처를 경량화했습니다. 게임용 가동부와 무장 발사점을 추가했습니다.
+
+바우 · Gundam Bawoo Ver KA · cosmos28
+https://sketchfab.com/3d-models/3eba1370b02c4f889ab348cf3f921fc4
+https://creativecommons.org/licenses/by/4.0/
+
+비기나 제라 · Gundam XM-07G Vigna Zirah · cosmos28
+https://sketchfab.com/3d-models/5c6c2a13cddd4e8bb8047f4f07dd67e4
+https://creativecommons.org/licenses/by/4.0/
+
+페넥스 · Gundam Phenex · oiopu
+https://sketchfab.com/3d-models/44d46cc7aeb64ea59798c603c968dabc
+https://creativecommons.org/licenses/by/4.0/
+
+아리오스 건담 · GN-007 GUNDAM ARIOS · krit yamsaso (กฤษณ์ แย้มสระโส)
+https://sketchfab.com/3d-models/6cdd8861067a4aae8aa5bff859a29db9
+https://creativecommons.org/licenses/by/4.0/
+
+더블오라이저 · gundam_00_raiser · superawesomekids027
+https://sketchfab.com/3d-models/4892de7fa19f43b4810c4edb3b5b1927
+https://creativecommons.org/licenses/by/4.0/
+
+추가 출격 기체와 지원 모델
+아래 작품의 게임용 가공에는 경량화, 가동 부위 정리, 자세 및 장비 배치가 포함됩니다.
+
+SD 철토라 건담 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-tetoragundam-80cb562011184ab383fda5d4e840868f
+https://creativecommons.org/licenses/by/4.0/
+
+SD 천지 건담 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-tentigundam-cdf8cdb3703e4e46a5bbab6b0200f13d
+https://creativecommons.org/licenses/by/4.0/
+
+SD 열화무사 건담 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-renkamushagundam-2699aa245a834458ac37d78c470becf1
+https://creativecommons.org/licenses/by/4.0/
+
+SD 격류파 건담 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-gekiryuhagundam-c5019f0d81ac43f8902c8e3fef7c44c8
+https://creativecommons.org/licenses/by/4.0/
+
+SD 수왕 건담 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-jyuohgundam-fa3dfd5e004b4694919eb3fc10323dac
+https://creativecommons.org/licenses/by/4.0/
+
+SD 천력 건담 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-senrigundam-e313c9cc6dec4b9595fd8d4883c4cad7
+https://creativecommons.org/licenses/by/4.0/
+
+SD 뇌명 건담 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-reimeigundam-a0923cb5c52049719ce6ba451bf7cf78
+https://creativecommons.org/licenses/by/4.0/
+
+SD 폭류 건담 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-baryukugundam-f11015d194b74147b5916defb9e7d2fa
+https://creativecommons.org/licenses/by/4.0/
+
+SD 무사 갓마루 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-mushagodmaru-f04417c2180443e18c4059d8e8102ae2
+https://creativecommons.org/licenses/by/4.0/
+
+SD 철기무자 강마루 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-tenkimushahaganemaru-c8ff1ba6d573457891c1f648ed40e27f
+https://creativecommons.org/licenses/by/4.0/
+
+SD 황개 구프 · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-huanggai-gouf-8205c93a82b84f85b918cc921d700c9d
+https://creativecommons.org/licenses/by/4.0/
+
+SD 자쿠토 (살구두) · zakk628 · CC BY 4.0
+https://sketchfab.com/3d-models/sd-gundam-zakuto-c884e532aa514ec39b9c07098e7a60b4
+https://creativecommons.org/licenses/by/4.0/
+
+ZZ 건담 · antibeach · CC BY 4.0
+https://sketchfab.com/3d-models/zz-gundam-d2e54d7e0c7d43f9bd4da9275fa1dc67
+https://creativecommons.org/licenses/by/4.0/
+
+밴시 RX-0 2호기 · OGL · CC BY 4.0
+https://sketchfab.com/3d-models/banshee-idle-test-264df160ccdd4a61b8c888a20f6035eb
+https://creativecommons.org/licenses/by/4.0/
+
+제스타 RGM-96X · kyra · CC BY 4.0
+https://sketchfab.com/3d-models/rgm96x-jesta-e89bf10fb2834845927f87f722fa4630
+https://creativecommons.org/licenses/by/4.0/
+
+거베라 테트라 · cosmos28 · CC BY 4.0
+https://sketchfab.com/3d-models/gundam-gerberatetra-d4aaf88bf89e423db57234da3185ddd6
+https://creativecommons.org/licenses/by/4.0/
+
+아크엔젤 (초안) · Igor Esaulov · CC BY 4.0
+https://sketchfab.com/3d-models/draft-of-the-archangel-starship-780d19b15db74cde89adc8d4ae5b91a9
+https://creativecommons.org/licenses/by/4.0/
+
+하로 (건담 00) · KIΣITO · CC BY 4.0
+https://sketchfab.com/3d-models/haro-gundam-00-7d22e515167d4af3a11c71f3b2ae1713
+https://creativecommons.org/licenses/by/4.0/
+
+스트라이크 건담 · Vypher · CC BY 4.0
+https://sketchfab.com/3d-models/gat-x105-strike-gundam-9665c0f643cc4f4099f8ffed2cdfee9f
+https://creativecommons.org/licenses/by/4.0/
+
+아크 데스티니 건담 · mocchi · CC BY 4.0
+https://sketchfab.com/3d-models/arch-destiny-gundam-ac994097e5154f6e983f57b2cb721c16
+https://creativecommons.org/licenses/by/4.0/
+
+AGE-1 타이터스 · krit yamsaso (กฤษณ์ แย้มสระโส) · CC BY 4.0
+https://sketchfab.com/3d-models/gundam-age-titan-2929c5e4c1f747378c37b907bd4822cc
+https://creativecommons.org/licenses/by/4.0/
+
+더 건담 (AGE EXA-LOG) · Tangtou16 · CC BY 4.0
+https://sketchfab.com/3d-models/the-gundam-from-gundam-age-f62f9a1b600a4d848a487a29d062dc8a
+https://creativecommons.org/licenses/by/4.0/
+
+건담 발바토스 제1형태 · みそ太郎 · CC BY-NC 4.0
+https://sketchfab.com/3d-models/1asw-g-08-gundam-barbatos-1st-form-3df9ca48b96e4af2817bf60b35d3f554
+https://creativecommons.org/licenses/by-nc/4.0/
+
+건담 발바토스 제4형태 · みそ太郎 · CC BY-NC 4.0
+https://sketchfab.com/3d-models/4asw-g-08-gundam-barbatos-4th-form-27ae1f41fa6c4cd5a46d4a1c955b5b2a
+https://creativecommons.org/licenses/by-nc/4.0/
+
+건담 플라우로스 · Clippard · CC BY 4.0
+https://sketchfab.com/3d-models/gundam-flauros-not-rigged-or-finished-5dbda4db4bd542dd92c53ea3d2333a99
+https://creativecommons.org/licenses/by/4.0/
+
+코어 건담 · Ahbangkun · CC BY 4.0
+https://sketchfab.com/3d-models/core-gundam-7771c21ee244447cb5b140089c93f4e4
+https://creativecommons.org/licenses/by/4.0/
+
+알트론 건담 커스텀 · AlexisVLazcano · CC BY-NC 4.0
+https://sketchfab.com/3d-models/altron-custom-e0246195c8344962b1e7072eb2579971
+https://creativecommons.org/licenses/by-nc/4.0/
+
+플랫 FLAT-L06D · WON · CC BY 4.0
+https://sketchfab.com/3d-models/flat-l06d-flat-by-syd-mead-64fab1166b3245e38204eb562f742f90
+https://creativecommons.org/licenses/by/4.0/

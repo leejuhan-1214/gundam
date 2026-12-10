@@ -105,6 +105,11 @@ async function start() {
   const duel = new URLSearchParams(location.search).get('mode') === 'pvp';
   const arena = duel ? await import('./duel-room.js') : null;
   await import('dwg-original/src/main.js');
+  if (new URLSearchParams(location.search).get('mode') === 'front') {
+    const {openFront}=await import('../front/main.js');
+    await openFront(window.game);
+    return;
+  }
   if (duel) {
     arena.installDuelRoom(window.game);
   } else {
@@ -122,7 +127,11 @@ async function start() {
       url.searchParams.set('mode', 'pvp');
       location.assign(url);
     };
-    document.getElementById('host-btn').after(button);
+    const front = document.createElement('button');
+    front.type='button';front.className='coop-btn';front.id='front-btn';front.textContent='대규모전';
+    const subtitle=document.createElement('small');subtitle.textContent='연방 · 지온 거점전';front.append(subtitle);
+    front.onclick=()=>{const url=new URL(location.href);url.searchParams.delete('join');url.searchParams.set('mode','front');location.assign(url);};
+    document.getElementById('host-btn').after(button,front);
   }
   fitDisplay(window.game);
 }

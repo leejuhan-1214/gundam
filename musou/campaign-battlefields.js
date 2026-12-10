@@ -109,7 +109,7 @@ function fieldFloor(id, spec, bounds, random) {
 
 // Batch the permanent scenery by shape and material. Shared meshes have a
 // fixed seed so the same chapter has identical cover on host and guest.
-function construct(game, id) {
+export function buildBattlefield(game, id) {
   const spec = fields[id], random = mulberry32(spec.seed), group = new T.Group();
   const range = (lo,hi) => lo + (hi-lo)*random();
   const bounds = game.world.bounds, colliders = [], smoke = [];
@@ -509,7 +509,7 @@ export function setBattlefield(game,id) {
 
   const spec=fields[id];
   if (!spec) throw new Error('알 수 없는 전장 '+id);
-  const terrain=construct(game,id);
+  const terrain=buildBattlefield(game,id);
   const state=current ?? capture(game);
   current?.terrain.dispose();
   for(const node of state.visible.keys()) node.visible=false;
