@@ -27,6 +27,8 @@ const grips = {
 };
 const rifleTypes = {vigna: 'launcher', raiser: 'gn', phenex: 'magnum', 'arch-destiny': 'rifle'};
 const names = {
+  'barbatos-1': '메이스 투척',
+  'barbatos-4': '300mm 활강포',
   vigna: '빔 런처',
   raiser: 'GN 소드 II 라이플',
   phenex: '빔 매그넘',
@@ -125,12 +127,53 @@ function rifle(mount, kind) {
   const exit = barrel(body, 0, 0.13, 0.4, 0.055, long);
   return {body, exit};
 }
+// The smoothbore is supported by a backpack arm; the right hand keeps its mace.
+function smoothbore(torso) {
+  const base = handMount(torso, [0.36, 0.65, -0.56]);
+  mesh(base, new T.BoxGeometry(0.38, 0.15, 0.18), steel, 0.14, 0, 0);
+  const pivot = new T.Group();
+  pivot.name = 'smoothbore-trunnion';
+  pivot.position.set(0.38, 0.09, -0.13);
+  base.add(pivot);
+  mesh(pivot, new T.CylinderGeometry(0.11, 0.11, 0.29, 12).rotateZ(Math.PI / 2), rim, 0, 0, 0);
+  const slide = new T.Group();
+  pivot.add(slide);
+  mesh(slide, new T.BoxGeometry(0.22, 0.26, 0.76), casing, 0, 0, -0.02);
+  mesh(slide, new T.BoxGeometry(0.14, 0.3, 0.36), steel, 0, -0.06, -0.34);
+  mesh(slide, new T.BoxGeometry(0.26, 0.14, 0.52), steel, 0, 0.02, 0.47);
+  const port = barrel(slide, 0, 0.025, 0.65, 0.067, 1.17);
+  const rest = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 1.68);
+  const desired = new T.Quaternion(),
+    parentQ = new T.Quaternion(),
+    localDir = new T.Vector3(),
+    z = new T.Vector3(0, 0, 1);
+  pivot.quaternion.copy(rest);
+  let open = 0;
+  function aim(dir, weight) {
+    pivot.parent.getWorldQuaternion(parentQ).invert();
+    localDir.copy(dir).applyQuaternion(parentQ).normalize();
+    desired.setFromUnitVectors(z, localDir);
+    pivot.quaternion.slerp(desired, weight);
+    pivot.updateWorldMatrix(false, true);
+  }
+  return {
+    port,
+    aim,
+    pose(dt, state) {
+      const active = state.barrelRaised && !state.intro && !state.guard;
+      open = T.MathUtils.damp(open, active ? 1 : 0, active ? 20 : 12, dt);
+      pivot.quaternion.slerpQuaternions(rest, desired, open);
+      slide.position.z = -0.15 * (state.shot / 0.18);
+    },
+  };
+}
 export function fitEquipment(id, model) {
   const j = model.joints,
     hand = j.hand,
     existing = model.root.getObjectByName('carriedRifle');
   const bladeHand = id === 'banshee' ? j.handL : hand;
   const grip = grips[id] && bladeHand ? handMount(bladeHand, grips[id]) : null;
+  const cannon = id === 'barbatos-4' ? smoothbore(j.torso) : null;
   let gun = existing,
     ports = model.ports || [];
   const blade = grip && makeArchiveBlade(id === 'raiser' || id === 'arios' ? 'virtue' : 'gundam-mk-ii', 'saber');
@@ -139,7 +182,8 @@ export function fitEquipment(id, model) {
     grip.add(blade);
     blade.visible = false;
   }
-  if (rifleTypes[id]) {
+  if (cannon) ports = [cannon.port];
+  else if (rifleTypes[id]) {
     const fitted = rifle(grip, rifleTypes[id]);
     gun = fitted.body;
     ports = [fitted.exit];
@@ -175,7 +219,8 @@ export function fitEquipment(id, model) {
     heat = rack;
     heat.visible = false;
   }
-  function equip(state) {
+  function equip(state, dt) {
+    cannon?.pose(dt, state);
     const cutting = !!state.melee && !state.guard && !state.intro;
     if (blade) blade.visible = cutting;
     if (gun) gun.visible = !cutting;
@@ -201,6 +246,7 @@ export function fitEquipment(id, model) {
     return null;
   });
   function aim(dir, weight, side = 0) {
+    if (cannon) return cannon.aim(dir, weight);
     const index = side % ports.length,
       arm = mounts[index];
     if (!arm || weight <= 0 || blade?.visible) return;

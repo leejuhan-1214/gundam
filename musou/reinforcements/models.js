@@ -11,7 +11,10 @@ import {fieldHeight, hoverSuits} from './roster.js';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
   cache = new Map();
 let models;
-const url = (file) => new URL(file + (file.startsWith('./models/') ? '?v=66add977151d' : ''), import.meta.url).href;
+const url = (file) => {
+  const revision = file === './models/barbatos-1.glb' ? '9ccc797c7fc4' : '66add977151d';
+  return new URL(file + '?v=' + revision, import.meta.url).href;
+};
 const v = new T.Vector3(),
   box = new T.Box3(),
   part = new T.Box3();
@@ -170,6 +173,9 @@ async function fieldCast(id) {
       emitters.push(port);
     }
   }
+  const barbatos = id === 'barbatos-1' || id === 'barbatos-4';
+  let idleTime = 0,
+    idleWeight = 0;
   let heldAim = 0;
   return {
     root,
@@ -188,7 +194,27 @@ async function fieldCast(id) {
         for (const cannon of [bone.frontCannonR, bone.frontCannonL])
           cannon.rotation.x = soft(cannon.rotation.x, heldAim || a.volley ? 0.57 : 0, dt);
       }
-      if (swings.length && a.swing > 0) {
+      if (barbatos) {
+        const light = id === 'barbatos-1';
+        idleTime += dt * (light ? 2.35 : 1.73);
+        const resting = a.resting && !a.guard && !a.intro;
+        idleWeight = soft(idleWeight, resting ? 1 : 0, dt);
+        if (idleWeight > 0.001 && !a.intro) {
+          const breath = Math.sin(idleTime),
+            shift = Math.sin(idleTime * 0.46 + 0.3),
+            w = idleWeight;
+          bone.torso.rotateX(w * ((light ? 0.12 : 0.065) + breath * 0.035));
+          bone.torso.rotateZ(w * ((light ? 0.06 : -0.04) + shift * 0.045));
+          bone.head.rotateY(w * (shift * 0.12 + (light ? 0.08 : -0.07)));
+          bone.head.rotateX(-w * breath * 0.032);
+          bone.uArmR.rotateZ(-w * (0.15 + 0.035 * shift));
+          bone.fArmR.rotateX(-w * ((light ? 0.32 : 0.5) + 0.055 * breath));
+          bone.hand.rotateX(w * (light ? 0.34 : 0.53));
+          bone.uArmL.rotateX(-w * ((light ? 0.32 : 0.13) + 0.05 * shift));
+          bone.fArmL.rotateX(-w * ((light ? 0.62 : 0.35) + 0.045 * breath));
+        }
+      }
+      if (swings.length && a.swing > 0 && a.sourceSwing) {
         const clip = swings[a.combo % swings.length],
           t = Math.max(0, Math.min(1, a.progress));
         const weight = Math.min(1, t * 10, (1 - t) * 8);
@@ -276,13 +302,19 @@ export async function pilotModel(id) {
     model.root.updateWorldMatrix(true, true);
     return floorHeight(wholeSuit || !soles.length ? shells : soles);
   };
-  const animate = bindMotion(model.root, model.joints, hoverSuits.has(id), bounds);
+  const animate = bindMotion(
+    model.root,
+    model.joints,
+    hoverSuits.has(id),
+    bounds,
+    id === 'barbatos-1' ? 0.24 : id === 'barbatos-4' ? -0.18 : 0
+  );
   model.pose = (dt, actor, state) => {
     model.mechanisms?.(dt, state);
     animate(dt, actor);
     model.equipment?.(dt, state);
-    gear.equip(state);
-    if (state.aiming && !state.melee && !state.intro) {
+    gear.equip(state, dt);
+    if (state.aiming && !state.melee && !state.intro && (id !== 'barbatos-4' || state.barrelRaised)) {
       const dir = v.set(
         Math.sin(state.aimYaw) * Math.cos(state.pitch),
         Math.sin(state.pitch),

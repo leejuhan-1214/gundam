@@ -26,7 +26,7 @@ const quat = () => new Quaternion();
 const damp = MathUtils.damp;
 const clamp = MathUtils.clamp;
 
-export function bindMotion(root, joints, hover, bounds) {
+export function bindMotion(root, joints, hover, bounds, restStagger = 0) {
   const parts = limbs
     .filter((name) => joints[name])
     .map((name) => ({
@@ -84,6 +84,8 @@ export function bindMotion(root, joints, hover, bounds) {
   let initialized = false,
     phase = 0,
     weight = 0,
+    settle = 0,
+    restTime = 0,
     prevX,
     prevZ,
     prevYaw,
@@ -171,7 +173,10 @@ export function bindMotion(root, joints, hover, bounds) {
       if (!intro) q.multiply(base);
       node.quaternion.copy(basis).multiply(q).multiply(inverse).multiply(rest);
     }
-    if (intro) return;
+    if (intro) {
+      settle = 0;
+      return;
+    }
 
     if (hover) {
       const side = dt && !teleport ? (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / dt : 0;
@@ -193,6 +198,29 @@ export function bindMotion(root, joints, hover, bounds) {
     const stride = length * clamp(0.8 + speed * 0.027, 0.8, 1.23);
     const active = walking && (speed > 0.16 || Math.abs(turn) > 0.3);
     weight = damp(weight, active ? 1 : 0, active ? 19 : 14, dt);
+    if (restStagger) {
+      settle = damp(settle, walking && !active && speed < 0.2 ? 1 : 0, walking ? 9 : 22, dt);
+      if (settle > 0.005 && !active && weight < 0.02 && actor.pos.y < 0.08) {
+        // Shift the pelvis over the supporting leg while the soles stay on
+        // their staggered marks. Use the same leg lengths as the walking IK.
+        restTime += dt;
+        const sway = Math.sin(restTime * 1.1),
+          lean = 0.045 * sway + (restStagger > 0 ? 0.05 : -0.04);
+        hips.position.x += (lean * settle) / mountScale;
+        hips.position.y -= ((0.11 + 0.012 * Math.cos(restTime * 2.1)) * settle) / mountScale;
+        worldYaw.setFromAxisAngle(up, yaw);
+        for (const [i, leg] of feet.entries()) {
+          const side = i ? 1 : -1;
+          leg.target.set(leg.rest.x + side * 0.07, 0, leg.rest.z + side * restStagger).applyQuaternion(worldYaw);
+          leg.target.x += x;
+          leg.target.z += z;
+          leg.target.y = actor.rig.root.position.y + leg.clearance;
+          solve(leg, settle);
+          leg.planted = false;
+        }
+        return;
+      }
+    }
     if ((!walking && actor.pos.y > 0.1) || weight < 0.004) {
       weight = 0;
       for (const leg of feet) {
