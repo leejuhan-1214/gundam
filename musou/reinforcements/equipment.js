@@ -17,7 +17,6 @@ const grips = {
   jesta: [-0.03, -0.08, 0.08],
   'gerbera-tetra': [-0.05, -0.1, 0.24],
   bawoo: [0, -0.04, 0.63],
-  raiser: [0.01, -0.04, 0.88],
   vigna: [0.08, -0.09, 0.03],
   phenex: [0.07, -0.12, 0.25],
   arios: [-0.03, -0.1, 0.05],
@@ -25,12 +24,9 @@ const grips = {
   qubeley: [0, -0.24, 0.04],
   banshee: [0, -0.12, 0.05],
 };
-const rifleTypes = {vigna: 'launcher', raiser: 'gn', phenex: 'magnum', 'arch-destiny': 'rifle'};
+const rifleTypes = {vigna: 'launcher', phenex: 'magnum', 'arch-destiny': 'rifle'};
 const names = {
-  'barbatos-1': '메이스 투척',
-  'barbatos-4': '300mm 활강포',
   vigna: '빔 런처',
-  raiser: 'GN 소드 II 라이플',
   phenex: '빔 매그넘',
   'arch-destiny': '빔 라이플',
   arios: 'GN 서브머신건',
@@ -114,58 +110,9 @@ function rifle(mount, kind) {
   mesh(body, new T.BoxGeometry(wide * 0.72, 0.17, 0.31), steel, 0, 0.12, -0.29);
   mesh(body, new T.BoxGeometry(0.075, 0.26, 0.105), casing, 0, -0.03, 0.025).rotation.x = -0.18;
   mesh(body, new T.BoxGeometry(wide * 0.8, 0.15, long * 0.62), steel, 0, 0.13, 0.48);
-  if (kind === 'gn') {
-    const shape = new T.Shape();
-    shape.moveTo(0, 0);
-    shape.lineTo(0.98, 0.08);
-    shape.lineTo(0.25, -0.09);
-    shape.lineTo(0, -0.11);
-    shape.closePath();
-    const blade = mesh(body, new T.ExtrudeGeometry(shape, {depth: 0.036, bevelEnabled: false}), rim, 0, 0.05, 0.12);
-    blade.rotation.y = -Math.PI / 2;
-  } else mesh(body, new T.BoxGeometry(0.085, 0.085, 0.24), steel, 0, 0.275, 0.13);
+  mesh(body, new T.BoxGeometry(0.085, 0.085, 0.24), steel, 0, 0.275, 0.13);
   const exit = barrel(body, 0, 0.13, 0.4, 0.055, long);
   return {body, exit};
-}
-// The smoothbore is supported by a backpack arm; the right hand keeps its mace.
-function smoothbore(torso) {
-  const base = handMount(torso, [0.36, 0.65, -0.56]);
-  mesh(base, new T.BoxGeometry(0.38, 0.15, 0.18), steel, 0.14, 0, 0);
-  const pivot = new T.Group();
-  pivot.name = 'smoothbore-trunnion';
-  pivot.position.set(0.38, 0.09, -0.13);
-  base.add(pivot);
-  mesh(pivot, new T.CylinderGeometry(0.11, 0.11, 0.29, 12).rotateZ(Math.PI / 2), rim, 0, 0, 0);
-  const slide = new T.Group();
-  pivot.add(slide);
-  mesh(slide, new T.BoxGeometry(0.22, 0.26, 0.76), casing, 0, 0, -0.02);
-  mesh(slide, new T.BoxGeometry(0.14, 0.3, 0.36), steel, 0, -0.06, -0.34);
-  mesh(slide, new T.BoxGeometry(0.26, 0.14, 0.52), steel, 0, 0.02, 0.47);
-  const port = barrel(slide, 0, 0.025, 0.65, 0.067, 1.17);
-  const rest = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 1.68);
-  const desired = new T.Quaternion(),
-    parentQ = new T.Quaternion(),
-    localDir = new T.Vector3(),
-    z = new T.Vector3(0, 0, 1);
-  pivot.quaternion.copy(rest);
-  let open = 0;
-  function aim(dir, weight) {
-    pivot.parent.getWorldQuaternion(parentQ).invert();
-    localDir.copy(dir).applyQuaternion(parentQ).normalize();
-    desired.setFromUnitVectors(z, localDir);
-    pivot.quaternion.slerp(desired, weight);
-    pivot.updateWorldMatrix(false, true);
-  }
-  return {
-    port,
-    aim,
-    pose(dt, state) {
-      const active = state.barrelRaised && !state.intro && !state.guard;
-      open = T.MathUtils.damp(open, active ? 1 : 0, active ? 20 : 12, dt);
-      pivot.quaternion.slerpQuaternions(rest, desired, open);
-      slide.position.z = -0.15 * (state.shot / 0.18);
-    },
-  };
 }
 export function fitEquipment(id, model) {
   const j = model.joints,
@@ -173,17 +120,15 @@ export function fitEquipment(id, model) {
     existing = model.root.getObjectByName('carriedRifle');
   const bladeHand = id === 'banshee' ? j.handL : hand;
   const grip = grips[id] && bladeHand ? handMount(bladeHand, grips[id]) : null;
-  const cannon = id === 'barbatos-4' ? smoothbore(j.torso) : null;
   let gun = existing,
     ports = model.ports || [];
-  const blade = grip && makeArchiveBlade(id === 'raiser' || id === 'arios' ? 'virtue' : 'gundam-mk-ii', 'saber');
+  const blade = grip && makeArchiveBlade(id === 'arios' ? 'virtue' : 'gundam-mk-ii', 'saber');
   if (blade) {
     blade.name = 'drawn-saber';
     grip.add(blade);
     blade.visible = false;
   }
-  if (cannon) ports = [cannon.port];
-  else if (rifleTypes[id]) {
+  if (rifleTypes[id]) {
     const fitted = rifle(grip, rifleTypes[id]);
     gun = fitted.body;
     ports = [fitted.exit];
@@ -219,8 +164,7 @@ export function fitEquipment(id, model) {
     heat = rack;
     heat.visible = false;
   }
-  function equip(state, dt) {
-    cannon?.pose(dt, state);
+  function equip(state) {
     const cutting = !!state.melee && !state.guard && !state.intro;
     if (blade) blade.visible = cutting;
     if (gun) gun.visible = !cutting;
@@ -246,7 +190,6 @@ export function fitEquipment(id, model) {
     return null;
   });
   function aim(dir, weight, side = 0) {
-    if (cannon) return cannon.aim(dir, weight);
     const index = side % ports.length,
       arm = mounts[index];
     if (!arm || weight <= 0 || blade?.visible) return;

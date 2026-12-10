@@ -1,8 +1,6 @@
 import * as T from 'three';
 import {Trail} from 'dwg-original/src/fx/fx.js';
 import {ZeonTracers} from './zeon-tracers.js';
-import {barbatosMoves} from './barbatos-moves.js';
-import {MaceThrow, fireBarbatos} from './barbatos-weapons.js';
 import {gunName} from './reinforcements/equipment.js';
 import {units, guns, hoverSuits, closeKits} from './reinforcements/roster.js';
 
@@ -30,12 +28,7 @@ function pilotEntry(unit, donor) {
         : unit.kit === 'bazooka'
           ? '히트 사벨'
           : '근접 연격';
-  const firstForm = unit.id === 'barbatos-1',
-    isBarbatos = unit.kit === 'mace';
-  const comboName = firstForm
-    ? '메이스 횡타 · 건틀릿 타격 · 올려치기 · 역횡타 · 발차기 · 내려찍기'
-    : '메이스 찌르기 · 되치기 · 수직 강타 · 올려치기 · 회전 휩쓸기 · 이단 강타';
-  let bazookaMoves, maceMoves;
+  let bazookaMoves;
   class CampaignPilot extends donor.cls {
     constructor(game) {
       super(game);
@@ -62,10 +55,6 @@ function pilotEntry(unit, donor) {
           })
         );
         this.moves = bazookaMoves;
-      }
-      if (isBarbatos) {
-        maceMoves ??= barbatosMoves(this.moves, this.stance, firstForm);
-        this.moves = maceMoves;
       }
       this.shotSide = 0;
       if (unit.id === 'titus') this.vulcan = new ZeonTracers(this);
@@ -99,9 +88,8 @@ function pilotEntry(unit, donor) {
               }
             });
             this.rig.root.add(root);
-            if (firstForm) this.maceThrow = new MaceThrow(this, model.joints.fieldMace);
             if (model.gear.blade) {
-              this.edgeTrail = new Trail(this.scene, ['raiser', 'arios'].includes(unit.id) ? 0xafffad : 0xff83d3, 8);
+              this.edgeTrail = new Trail(this.scene, unit.id === 'arios' ? 0xafffad : 0xff83d3, 8);
               this.own(this.edgeTrail.mesh);
               this.edgeTrail.mesh.visible = false;
               if (!this.attached) this.edgeTrail.mesh.removeFromParent();
@@ -128,12 +116,10 @@ function pilotEntry(unit, donor) {
     update(dt, act, input) {
       this.vulcan?.update(dt);
       super.update(dt, act, input);
-      this.maceThrow?.update(dt);
     }
     reset() {
       super.reset();
       this.vulcan?.reset();
-      this.maceThrow?.reset();
       this.remoteMelee = undefined;
       if (this.edgeTrail) {
         this.edgeTrail.hist.length = 0;
@@ -152,7 +138,6 @@ function pilotEntry(unit, donor) {
             : typeof shot.side === 'number'
               ? shot.side
               : (this.shotSide + 1) % 2;
-      if (shot.kind === 'maceThrow' || shot.kind === 'smoothbore') return fireBarbatos(this, shot);
       if (this.vulcan && (this.moveName === 'C1' || this.moveName === 'C1R' || shot.kind === 'rifle')) {
         const from = this.muzzle(new T.Vector3());
         const target = this.aimAt(this.aimYaw, 37, 0.65);
@@ -246,14 +231,9 @@ function pilotEntry(unit, donor) {
           (inMove && (hasMeleeWeapon || (!gunPhase && (close || !!move?.hits?.length || !!move?.cuts?.length)))),
         swing = melee;
       this.firePulse = Math.max(0, (this.firePulse || 0) - dt);
-      const vx = this.remoteVisualVelocity?.[0] ?? this.vel.x,
-        vz = this.remoteVisualVelocity?.[1] ?? this.vel.z;
       Object.assign(s, {
-        resting: this.state === 'move' && this.pos.y < 0.08 && Math.hypot(vx, vz) < 0.45,
-        sourceSwing: !isBarbatos || (!move?.barbatosStrike && (this.moveName === 'JA' || this.moveName === 'DA')),
-        barrelRaised: inMove && !!move?.barbatosRanged && !hasMeleeWeapon,
-        vx,
-        vz,
+        vx: this.remoteVisualVelocity?.[0] ?? this.vel.x,
+        vz: this.remoteVisualVelocity?.[1] ?? this.vel.z,
         y: this.pos.y,
         yaw: this.heading,
         guard: this.state === 'braced',
@@ -331,9 +311,6 @@ function pilotEntry(unit, donor) {
     applyNet(s, dt) {
       super.applyNet(s, dt);
       this.remoteMelee = s.meleeMode;
-      this.maceThrow?.replay(s.thrownMace);
-      if (unit.id === 'barbatos-4')
-        this.gunAim = s.cannonAim ? (this.gunAim || new T.Vector3()).fromArray(s.cannonAim) : null;
       if (this.vulcan) this.vulcan.replay(s.vulcan || [], 0);
       this.remoteVisualVelocity = s.rv;
       this.firePulse = s.rs || 0;
@@ -345,8 +322,6 @@ function pilotEntry(unit, donor) {
       const s = super.netState();
       s.rs = this.firePulse || 0;
       s.meleeMode = !!this.visualState.melee;
-      if (unit.id === 'barbatos-4' && this.visualState.barrelRaised && this.gunAim) s.cannonAim = this.gunAim.toArray();
-      if (this.maceThrow?.flight.visible) s.thrownMace = this.maceThrow.snapshot();
       if (this.vulcan?.rounds.length) s.vulcan = this.vulcan.snapshot();
       s.moveTime = this.moveT;
       s.rv = [this.vel.x, this.vel.z];
@@ -366,19 +341,13 @@ function pilotEntry(unit, donor) {
     equipment: [...new Set([melee, gun])],
     role: unit.code + ' · ' + gun,
     moves: [
-      ['J ×6', isBarbatos ? comboName : melee],
+      ['J ×6', melee],
       ['K', gun],
       ['I', '지상 필살기'],
       ['Space + I', '공중 필살기'],
     ],
     guide: [
-      ['J J J J J J', isBarbatos ? comboName : melee, 'N'],
-      ...(isBarbatos
-        ? [
-            ['K 길게', firstForm ? '강화 메이스 투척' : '활강포 강사격', 'CS'],
-            ['Space K', gun, 'JC'],
-          ]
-        : []),
+      ['J J J J J J', melee, 'N'],
       ['K', gun, 'C1'],
       ['J K', '띄우기', 'C2'],
       ['J J K', '연계 공격', 'C3'],

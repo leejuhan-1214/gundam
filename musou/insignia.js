@@ -16,7 +16,7 @@ export function unitSprite(id) {
 }
 
 export function unitImg(id, cls) {
-  if(cls==='sc-suit' && (archiveUnitById.has(id)||campaignUnits.has(id)&&!portraits.includes(id))) return '';
+  if(cls==='sc-suit') return '';
   const src = unitSprite(id);
   return src ? '<img class="' + cls + '" src="' + src + '" alt="">' : '';
 }

@@ -17,7 +17,6 @@ const federation = [
   ['virtue', 'GN-005', '건담 버체', 'cannon'],
   ['phenex', 'RX-0 03', '페넥스', 'remote'],
   ['arios', 'GN-007', '아리오스 건담'],
-  ['raiser', 'GN-0000+GNR-010', '더블오라이저'],
 ];
 const zeon = [
   ['zaku', 'MS-06F', '자쿠 II', 'mg'],

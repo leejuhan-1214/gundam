@@ -1,7 +1,7 @@
 import {SuitSelect as OriginalSelect} from 'dwg-original/src/ui/select.js?native';
 import {hasArchiveAsset, waitForArchiveRig} from './archive-rig.js';
 import {archiveUnits} from './archive-index.js';
-import {pilotFor} from './pilots.js';
+import {unitSprite} from './insignia.js';
 export * from 'dwg-original/src/ui/select.js?native';
 
 const pageSize=6;
@@ -105,7 +105,7 @@ export class SuitSelect extends OriginalSelect {
       const b=old.cloneNode(true);old.replaceWith(b);b.type='button';
       b.addEventListener('click',()=>this.pick(i));
       if(s.archive || s.reinforcement)b.classList.add('archive-card');
-      b.querySelector('.sc-pilot').textContent=pilotFor(s.id).name;
+      b.querySelector('.sc-pilot').textContent=s.pilotName;
       return b;
     });
   }
@@ -114,10 +114,8 @@ export class SuitSelect extends OriginalSelect {
     const start=this.page*pageSize;
     this.roster.slice(start,start+pageSize).forEach((s,j)=>{
       const img=this.cardEls[start+j].querySelector('img:not(.sc-suit)');
-      const pilot=pilotFor(s.id);
-      img.hidden=!pilot.image;
-      if(pilot.image){img.src=pilot.image;img.alt=pilot.name;img.style.imageRendering='auto';}
-      else img.removeAttribute('src');
+      img.src=unitSprite(s.id);
+      img.alt=s.unit;
     });
   }
   pick(i, quiet=false){

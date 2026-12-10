@@ -6,9 +6,9 @@
 .archive-load{margin-left:8px}.archive-credit{margin-top:10px;font-weight:400}
 .archive-credit summary,.archive-credit a{color:#cbe0e9}.archive-credit summary{cursor:pointer;width:fit-content}
 #app .sel-card[hidden]{display:none}
-#app #sel-cards .archive-card img:not(.sc-suit){width:66px;height:45px;object-fit:contain;object-position:center;border-radius:3px}
+#app #sel-cards .sel-card img:not(.sc-suit){width:68px;height:54px;object-fit:contain;object-position:center;border-radius:4px;image-rendering:auto}
 #app #sel-cards .archive-card .sc-unit{font:750 clamp(12px,1.25vw,16px)/1.25 var(--hangul)}
-@media(max-width:650px){#app .archive-picker label{display:none}#app #sel-cards{grid-template-columns:repeat(2,minmax(0,1fr))}#app .sel-card{min-width:0;gap:5px}#app #sel-cards .archive-card img:not(.sc-suit){width:41px;height:33px}#app .archive-picker{gap:4px}}
+@media(max-width:650px){#app .archive-picker label{display:none}#app #sel-cards{grid-template-columns:repeat(2,minmax(0,1fr))}#app .sel-card{min-width:0;gap:5px}#app #sel-cards .sel-card img:not(.sc-suit){width:44px;height:40px}#app .archive-picker{gap:4px}}
 
 #app .archive-special-title{max-width:60vw;font-size:clamp(16px,3vw,30px);line-height:1.15;letter-spacing:0}
 @media (orientation:portrait) and (pointer:coarse){
@@ -21,12 +21,9 @@
 #app .hangar-orbit:active{cursor:grabbing}
 #app .hangar-orbit:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
 .hangar-orbit span{font:600 13px var(--hangul);color:#fff;background:#101b26c9;padding:5px 10px;border-radius:3px;pointer-events:none}
-#app #sel-cards .sel-card img:not(.sc-suit){object-fit:cover;object-position:center top;width:48px;height:48px;border-radius:50%}
-#app #sel-cards img[hidden]{display:none}
 @media(max-width:650px){
   #app #select{display:flex;flex-direction:column;padding:0 10px 8px;background:linear-gradient(0deg,#060b16 35%,#060b1600 90%)}
   #app #select.hidden{display:none}
   #app #select .hangar-orbit{position:relative;inset:auto;order:-1;flex:1 0 23%;width:100%;align-items:flex-end;justify-content:flex-start;padding:6px}
   #app #select .sel-inner{max-height:73%;width:100%}
-  #app #sel-cards .sel-card img:not(.sc-suit){width:36px;height:36px}
 }

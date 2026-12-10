@@ -25,7 +25,6 @@ const crew = {
   virtue: ['tieria', '티에리아 아데'],
   phenex: ['rita', '리타 베르날'],
   arios: ['allelujah', '알렐루야 합티즘'],
-  raiser: ['setsuna', '세츠나 F. 세이에이'],
   'zz-gundam': ['judau', '쥬도 아시타'],
   banshee: ['marida', '마리다 크루스'],
   jesta: ['nigel', '나이젤 개릿'],
