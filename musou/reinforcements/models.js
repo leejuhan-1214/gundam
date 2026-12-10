@@ -2,15 +2,14 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from '../../vendor/meshopt_decoder.mjs';
 import {createUnits, preloadZaku} from '../../units.js';
-import {createAirframes} from '../../support-airframes.js';
-import {createPilot} from '../../motion.js';
-import {RIFLE_MUZZLE} from '../../weapon-aim.js';
+import {floorHeight} from '../footing.js';
+import {bindMotion} from './animation.js';
 import {casts} from './casts.js';
-import {height, flying, roster, closeKits} from './roster.js';
+import {height, hoverSuits, roster} from './roster.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
   cache = new Map();
-let models, planes;
+let models;
 const url = (file) => new URL(file + (file.startsWith('./models/') ? '?v=341141503d96' : ''), import.meta.url).href;
 const v = new T.Vector3(),
   box = new T.Box3(),
@@ -81,6 +80,8 @@ async function qubeley() {
       port = new T.Mesh(nozzle, light);
     port.position.y = 0.12;
     pod.add(cone, port);
+    pod.visible = false;
+    pod.userData.combatFx = true;
     root.add(pod);
     pods.push(pod);
   }
@@ -90,7 +91,8 @@ async function qubeley() {
     root,
     remoteMuzzle: (out, n) => pods[n % pods.length].localToWorld(out.set(0, 0.16, 0)),
     muzzle: (out) => joint('HandR').localToWorld(out.set(0, -0.36, 0.03)),
-    pose(dt, a) {
+    joints: namedJoints(body, 'qubeley'),
+    equipment(dt, a) {
       const speed = Math.hypot(a.vx, a.vz),
         motion = Math.min(1, speed / 8);
       phase += dt * (3.3 + speed * 0.48);
@@ -108,19 +110,10 @@ async function qubeley() {
         pod.visible = spread > 0.035;
       }
       for (const [i, side] of ['R', 'L'].entries()) {
-        const s = i ? 1 : -1,
-          cycle = Math.sin(phase + i * Math.PI) * motion;
+        const s = i ? 1 : -1;
         joint('Wing' + side).rotation.z = soft(
           joint('Wing' + side).rotation.z,
-          s * (motion * 0.1 + a.shot * 0.9 + a.swing * 0.25),
-          dt
-        );
-        joint('Thigh' + side).rotation.x = cycle * 0.28;
-        joint('Shin' + side).rotation.x = Math.max(0, -cycle) * 0.38;
-        joint('Foot' + side).rotation.x = -cycle * 0.16;
-        joint('UpperArm' + side).rotation.x = soft(
-          joint('UpperArm' + side).rotation.x,
-          -0.65 + (i ? 0.18 : -0.18) * cycle - a.shot * 1.7 - a.swing * 0.8,
+          s * (motion * 0.12 + a.shot * 0.9 + a.swing * 0.25 + spread * 0.38),
           dt
         );
       }
@@ -143,18 +136,7 @@ async function fieldCast(id) {
   body.traverse((node) => {
     bone[node.name] = node;
   });
-  const hipY = bone.hips.position.y;
-  const soles = ['footR', 'footL'].map((name) => {
-    const foot = bone[name],
-      local = bounds(foot).getCenter(new T.Vector3());
-    local.y = bounds(foot).min.y;
-    return [foot, foot.worldToLocal(local), new T.Vector3()];
-  });
-  const startFloor = Math.min(...soles.map(([foot, pt, tmp]) => root.worldToLocal(foot.localToWorld(tmp.copy(pt))).y));
-  const kit = roster.get(id).kit,
-    heavy = kit === 'mace',
-    fist = kit === 'impact',
-    blade = kit === 'blade';
+  const fist = roster.get(id).kit === 'impact';
   const swings = body.animations
     .filter((clip) => clip.name.startsWith('frontAttack'))
     .map((clip) => ({
@@ -173,9 +155,9 @@ async function fieldCast(id) {
           : [];
       }),
     }));
-  const clipRest = new Map();
+  const translations = new Map();
   for (const clip of swings)
-    for (const curve of clip.curves) if (!clipRest.has(curve.target)) clipRest.set(curve.target, curve.target.clone());
+    for (const curve of clip.curves) if (!curve.rotation) translations.set(curve.target, curve.target.clone());
   const rotSample = new T.Quaternion(),
     posSample = new T.Vector3();
   const ports = castPorts[id],
@@ -199,7 +181,8 @@ async function fieldCast(id) {
     baseQ = new T.Quaternion(),
     localQ = new T.Quaternion();
   let barrel = 0,
-    heldAim = 0;
+    heldAim = 0,
+    aimWeight = 0;
   const rings = [];
   if (fist) {
     const geometry = new T.TorusGeometry(1, 0.065, 8, 32),
@@ -209,110 +192,45 @@ async function fieldCast(id) {
       arm.add(ring);
       ring.rotation.x = Math.PI / 2;
       ring.scale.setScalar(0.34 / body.parent.scale.y);
+      ring.userData.combatFx = true;
       ring.visible = false;
       rings.push(ring);
     }
   }
-  let phase = 0,
-    inCradle = false;
-  const cradleJoints = [
-    'torso',
-    'head',
-    'uArmR',
-    'uArmL',
-    'fArmR',
-    'fArmL',
-    'hand',
-    'handL',
-    'thighR',
-    'thighL',
-    'shinR',
-    'shinL',
-    'footL',
-    'footR',
-  ];
-  const rests = cradleJoints.map((name) => bone[name]?.quaternion.clone());
   return {
     root,
-    introPose(nodes) {
-      inCradle = true;
-      for (const name of cradleJoints)
-        if (nodes[name] && bone[name]) bone[name].quaternion.copy(nodes[name].quaternion);
-    },
+    joints: bone,
     muzzle(out) {
       if (emitters.length) return emitters[barrel++ % emitters.length].getWorldPosition(out);
       return (bone.frontImpact || bone.hand).getWorldPosition(out);
     },
-    pose(dt, a) {
-      if (inCradle) {
-        cradleJoints.forEach((name, i) => {
-          if (rests[i]) bone[name].quaternion.copy(rests[i]);
-        });
-        inCradle = false;
-      }
-      const speed = Math.hypot(a.vx, a.vz),
-        weight = Math.min(1, speed / 7),
-        swing = Math.sin((Math.PI * a.swing) / 0.56);
-      for (const [target, rest] of clipRest) target.copy(rest);
-      phase += speed * dt * 1.34;
-      bone.hips.position.y = hipY;
-      const combo = a.combo || 0,
-        wind = a.swing > 0 ? Math.cos(Math.PI * (1 - a.swing / 0.56)) * swing : 0;
-      const attack = a.swing > 0 || a.volley > 0,
-        lead = combo === 2 ? -1 : 1;
+    mechanisms() {
+      for (const [position, rest] of translations) position.copy(rest);
+    },
+    equipment(dt, a) {
+      const attack = a.swing > 0 || a.volley > 0;
       for (const ring of rings) ring.visible = attack;
-      for (const [i, s] of ['R', 'L'].entries()) {
-        const t = phase + Math.PI * i,
-          k = Math.sin(t) * weight;
-        bone['thigh' + s].rotation.x = -k * 0.38;
-        bone['shin' + s].rotation.x = Math.max(0, k) * 0.58;
-        bone['foot' + s].rotation.x = -bone['thigh' + s].rotation.x - bone['shin' + s].rotation.x;
-        const right = i === 0,
-          active = right || heavy || (fist && combo === 2);
-        const extension = active ? (heavy ? 1.65 : fist ? 1.38 : blade ? 1.14 : 0.92) * swing : 0;
-        const rest = right && !closeKits.has(kit) ? -0.44 : k * 0.18;
-        const upper = bone['uArm' + s],
-          fore = bone['fArm' + s];
-        upper.rotation.x = soft(upper.rotation.x, a.guard ? -0.98 : rest - (right ? a.shot * 2.6 : 0) - extension, dt);
-        upper.rotation.y = soft(
-          upper.rotation.y,
-          a.guard ? (right ? -0.4 : 0.4) : active ? wind * lead * (blade ? 1.5 : heavy ? 0.75 : 0.52) : 0,
-          dt
-        );
-        upper.rotation.z = soft(
-          upper.rotation.z,
-          a.guard ? 0 : active ? lead * (combo === 1 ? 0.6 : -0.35) * swing : 0,
-          dt
-        );
-        fore.rotation.x = soft(
-          fore.rotation.x,
-          a.guard ? -0.92 : right ? -0.24 - (heavy ? 0.65 : 0.36) * swing : -0.16,
-          dt
-        );
-      }
       heldAim = a.shot > 0.03 ? 0.46 : Math.max(0, heldAim - dt);
-      if (handPort && heldAim && !a.guard && !a.swing) {
+      aimWeight = T.MathUtils.damp(aimWeight, a.aiming || heldAim ? 1 : 0, 16, dt);
+      if (handPort && aimWeight > 0.005 && !a.guard && !a.swing && !a.intro) {
         const upper = bone.uArmR;
         bone.hand.getWorldPosition(origin);
         handPort.getWorldPosition(from).sub(origin).normalize();
-        aim.set(0, Math.sin(a.pitch || 0), Math.cos(a.pitch || 0)).applyQuaternion(root.getWorldQuaternion(q));
+        aim.set(Math.sin(a.aimYaw) * Math.cos(a.pitch), Math.sin(a.pitch), Math.cos(a.aimYaw) * Math.cos(a.pitch));
         upper.parent.getWorldQuaternion(localQ).invert();
         from.applyQuaternion(localQ);
         aim.applyQuaternion(localQ);
         q.setFromUnitVectors(from, aim);
         baseQ.copy(upper.quaternion);
-        upper.quaternion.rotateTowards(q.multiply(baseQ), Math.min(1.1, dt * 12));
+        upper.quaternion.rotateTowards(q.multiply(baseQ), 1.15 * aimWeight);
       }
-      bone.torso.rotation.y = wind * lead * (heavy ? 0.92 : 0.72);
-      bone.torso.rotation.x = heavy ? swing * 0.2 : 0;
-      bone.head.rotation.y = -bone.torso.rotation.y * 0.45;
       if (bone.frontCannonR) {
         for (const cannon of [bone.frontCannonR, bone.frontCannonL])
           cannon.rotation.x = soft(cannon.rotation.x, heldAim || a.volley ? 0.57 : 0, dt);
       }
       if (swings.length && a.swing > 0) {
-        const clip = swings[combo % swings.length],
-          t = Math.max(0, Math.min(1, 1 - a.swing / 0.56));
+        const clip = swings[a.combo % swings.length],
+          t = Math.max(0, Math.min(1, a.progress));
         const weight = Math.min(1, t * 10, (1 - t) * 8);
         for (const curve of clip.curves) {
           const values = curve.sample.evaluate(t * clip.duration);
@@ -320,64 +238,87 @@ async function fieldCast(id) {
           else curve.target.lerp(posSample.fromArray(values), weight);
         }
       }
-      const floor = Math.min(...soles.map(([foot, pt, tmp]) => root.worldToLocal(foot.localToWorld(tmp.copy(pt))).y));
-      bone.hips.position.y += (startFloor - floor) / body.parent.scale.y;
     },
   };
 }
-export async function pilotModel(id) {
-  if (castIds.has(id)) return fieldCast(id);
-  if (id === 'qubeley') return qubeley();
-  if (id === 'core-fighter') {
-    planes ??= createAirframes(T);
-    const body = planes.fighter.clone(true),
-      root = fit(body, 6.5, true);
-    return {
-      root,
-      muzzle: (out) => root.localToWorld(out.set(0, 0.7, 3)),
-      pose(dt, a) {
-        body.rotation.z = soft(body.rotation.z, -(a.vx * Math.cos(a.yaw) - a.vz * Math.sin(a.yaw)) * 0.024, dt);
-      },
-    };
+// Match the source skeleton's own pivot names. Legacy rigs use a side prefix,
+// while the imported Blender models use a suffix on each limb.
+function namedJoints(body, id) {
+  const qubeley = id === 'qubeley',
+    zeong = id === 'zeong';
+  const get = (n) => body.getObjectByName(n);
+  const joints = {hips: get(qubeley ? 'Pelvis' : 'Hip'), torso: get('Chest'), head: get('Head')};
+  for (const s of ['R', 'L']) {
+    for (const [key, name] of Object.entries({
+      uArm: qubeley ? 'UpperArm' : 'Arm',
+      fArm: 'Forearm',
+      hand: 'Hand',
+      thigh: 'Thigh',
+      shin: 'Shin',
+      foot: 'Foot',
+    })) {
+      const k = key === 'hand' && s === 'R' ? 'hand' : key + s;
+      joints[k] = get(qubeley || zeong ? name + s : s + name);
+    }
   }
-  if (id === 'g3') {
-    const body = (await asset('../../assets/gundam.glb')).clone(true);
-    const paint = await new T.TextureLoader().loadAsync(url('../../assets/g3-paint.webp'));
-    body.traverse((o) => {
-      if (o.isMesh && o.material.map) {
-        paint.flipY = o.material.map.flipY;
-        paint.colorSpace = o.material.map.colorSpace;
-        o.material = o.material.clone();
-        o.material.map = paint;
-      }
-    });
-    const pilot = createPilot(T, body),
-      root = fit(body, height(id)),
-      muzzle = body.getObjectByName('BeamRifle');
-    return {
-      root,
-      muzzle: (out) => muzzle.localToWorld(out.fromArray(RIFLE_MUZZLE)),
-      pose(dt, a) {
-        pilot.update(dt, {speed: Math.min(1, Math.hypot(a.vx, a.vz) / 10), boost: a.y > 1, fire: a.shot > 0});
-      },
-    };
-  }
+  return joints;
+}
+
+const classic = new Set(['char-zaku', 'char-zgok', 'dom', 'rick-dom', 'zeong']);
+async function fieldClassic(id) {
   if (!(await preloadZaku(T, loader, [id]))) throw Error(id + ' 모델을 불러오지 못했습니다.');
   models ??= createUnits(T);
   const unit = models.createEnemy(id),
     root = fit(unit.group, height(id));
+  const joints = namedJoints(unit.group, id);
   return {
     root,
+    joints,
     muzzle: (out) => unit.muzzle.getWorldPosition(out),
-    pose(dt, a) {
+    mechanisms(dt, a) {
+      const speed = Math.hypot(a.vx, a.vz);
       unit.update(dt, {
-        speed: Math.hypot(a.vx, a.vz),
-        aim: {pitch: a.pitch || 0, yaw: 0},
+        speed,
+        aim: a.volley || a.shot > 0 ? {pitch: a.pitch, yaw: 0} : 0,
         shot: a.shot / 0.18,
-        melee: Math.sin((Math.PI * a.swing) / 0.56),
-        boost: Math.hypot(a.vx, a.vz) > 10,
-        airborne: a.y > 0.2 || flying.has(id),
+        melee: a.swing ? Math.sin(Math.PI * a.progress) : 0,
+        boost: a.boost,
+        airborne: a.air || id === 'zeong',
+        strafe: speed ? (a.vx * Math.cos(a.yaw) - a.vz * Math.sin(a.yaw)) / speed : 0,
       });
     },
   };
+}
+
+export async function pilotModel(id) {
+  let model;
+  if (castIds.has(id)) model = await fieldCast(id);
+  else if (id === 'qubeley') model = await qubeley();
+  else if (classic.has(id)) model = await fieldClassic(id);
+  else throw Error('출격 목록에 없는 기체입니다.');
+  const shells = [],
+    soles = [];
+  const shoes = new Set([model.joints.footR, model.joints.footL].filter(Boolean));
+  model.root.traverseVisible((node) => {
+    if (!node.isMesh) return;
+    let shoe = false;
+    for (let p = node; p; p = p.parent) {
+      if (p.userData.combatFx) return;
+      if (shoes.has(p)) shoe = true;
+    }
+    if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+    shells.push(node);
+    if (shoe) soles.push(node);
+  });
+  model.floorY = (wholeSuit = false) => {
+    model.root.updateWorldMatrix(true, true);
+    return floorHeight(wholeSuit || !soles.length ? shells : soles);
+  };
+  const animate = bindMotion(model.root, model.joints, hoverSuits.has(id), bounds);
+  model.pose = (dt, actor, state) => {
+    model.mechanisms?.(dt, state);
+    animate(dt, actor);
+    model.equipment?.(dt, state);
+  };
+  return model;
 }

@@ -55,54 +55,6 @@ https://creativecommons.org/licenses/by/4.0/
 추가 출격 기체와 지원 모델
 아래 작품의 게임용 가공에는 경량화, 가동 부위 정리, 자세 및 장비 배치가 포함됩니다.
 
-SD 철토라 건담 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-tetoragundam-80cb562011184ab383fda5d4e840868f
-https://creativecommons.org/licenses/by/4.0/
-
-SD 천지 건담 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-tentigundam-cdf8cdb3703e4e46a5bbab6b0200f13d
-https://creativecommons.org/licenses/by/4.0/
-
-SD 열화무사 건담 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-renkamushagundam-2699aa245a834458ac37d78c470becf1
-https://creativecommons.org/licenses/by/4.0/
-
-SD 격류파 건담 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-gekiryuhagundam-c5019f0d81ac43f8902c8e3fef7c44c8
-https://creativecommons.org/licenses/by/4.0/
-
-SD 수왕 건담 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-jyuohgundam-fa3dfd5e004b4694919eb3fc10323dac
-https://creativecommons.org/licenses/by/4.0/
-
-SD 천력 건담 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-senrigundam-e313c9cc6dec4b9595fd8d4883c4cad7
-https://creativecommons.org/licenses/by/4.0/
-
-SD 뇌명 건담 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-reimeigundam-a0923cb5c52049719ce6ba451bf7cf78
-https://creativecommons.org/licenses/by/4.0/
-
-SD 폭류 건담 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-baryukugundam-f11015d194b74147b5916defb9e7d2fa
-https://creativecommons.org/licenses/by/4.0/
-
-SD 무사 갓마루 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-mushagodmaru-f04417c2180443e18c4059d8e8102ae2
-https://creativecommons.org/licenses/by/4.0/
-
-SD 철기무자 강마루 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-tenkimushahaganemaru-c8ff1ba6d573457891c1f648ed40e27f
-https://creativecommons.org/licenses/by/4.0/
-
-SD 황개 구프 · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-huanggai-gouf-8205c93a82b84f85b918cc921d700c9d
-https://creativecommons.org/licenses/by/4.0/
-
-SD 자쿠토 (살구두) · zakk628 · CC BY 4.0
-https://sketchfab.com/3d-models/sd-gundam-zakuto-c884e532aa514ec39b9c07098e7a60b4
-https://creativecommons.org/licenses/by/4.0/
-
 ZZ 건담 · antibeach · CC BY 4.0
 https://sketchfab.com/3d-models/zz-gundam-d2e54d7e0c7d43f9bd4da9275fa1dc67
 https://creativecommons.org/licenses/by/4.0/

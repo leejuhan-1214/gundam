@@ -1,17 +1,5 @@
 // Original artist models adapted for field deployment. Credits are in CREDITS.txt.
 export const casts = [
-  ['sd-tetora', 'SD', 'SD 철토라 건담', 0, 'blade'],
-  ['sd-tenti', 'SD', 'SD 천지 건담', 0, 'blade'],
-  ['sd-renkamusha', 'SD', 'SD 열화무사 건담', 0, 'blade'],
-  ['sd-gekiryuha', 'SD', 'SD 격류파 건담', 0, 'beam'],
-  ['sd-jyuoh', 'SD', 'SD 수왕 건담', 0, 'beam'],
-  ['sd-senri', 'SD', 'SD 천력 건담', 0, 'beam'],
-  ['sd-reimei', 'SD', 'SD 뇌명 건담', 0, 'beam'],
-  ['sd-baryuku', 'SD', 'SD 폭류 건담', 0, 'blade'],
-  ['sd-godmaru', 'SD', 'SD 무사 갓마루', 0, 'blade'],
-  ['sd-haganemaru', 'SD', 'SD 철기무자 강마루', 0, 'blade'],
-  ['sd-huanggai', 'SD', 'SD 황개 구프', 1, 'blade'],
-  ['sd-zakuto', 'SD', 'SD 자쿠토 (살구두)', 1, 'blade'],
   ['zz-gundam', 'MSZ-010', 'ZZ 건담', 0, 'cannon'],
   ['banshee', 'RX-0 02', '밴시 RX-0 2호기', 0, 'beam'],
   ['jesta', 'RGM-96X', '제스타 RGM-96X', 0, 'beam'],

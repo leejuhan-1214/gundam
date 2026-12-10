@@ -47,3 +47,28 @@ export function levelInstance(rig, slot, groundY, size) {
     foot.glow?.setMatrixAt(slot, matrix);
   }
 }
+
+const supportCache = new WeakMap();
+// Use a bounding-box test to reject raised limbs, then the indexed source
+// vertices to locate the exact lowest shell surface of the remaining parts.
+export function floorHeight(parts) {
+  let floor=Infinity;
+  for (const mesh of parts) {
+    const node=mesh.parent;
+    if (!node.visible || !mesh.visible) continue;
+    const g=mesh.geometry, a=g.attributes.position, {min,max}=g.boundingBox;
+    const e=mesh.matrixWorld.elements,x=e[1],y=e[5],z=e[9],w=e[13];
+    const lowerBound=w+x*(x<0?max.x:min.x)+y*(y<0?max.y:min.y)+z*(z<0?max.z:min.z);
+    if (lowerBound>=floor) continue;
+    const last=supportCache.get(g);
+    if (last!==undefined) floor=Math.min(floor,w+x*a.getX(last)+y*a.getY(last)+z*a.getZ(last));
+    if (floor-lowerBound<1e-6) continue;
+    let low=floor-w;
+    for (let i=0;i<a.count;i++) {
+      const h=x*a.getX(i)+y*a.getY(i)+z*a.getZ(i);
+      if (h<low) {low=h;supportCache.set(g,i);}
+    }
+    floor=Math.min(floor,w+low);
+  }
+  return Number.isFinite(floor) ? floor : 0;
+}

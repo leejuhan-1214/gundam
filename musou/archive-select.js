@@ -48,7 +48,7 @@ export class SuitSelect extends OriginalSelect {
     this.jump.replaceChildren();
     const groups=new Map();
     this.cardEls=this.cardEls.map((old,i)=>{
-      const s=this.roster[i],section=s.archive?.group || (s.reinforcement ? s.reinforcement.id.startsWith('sd-')?'SD 기체':'추가 기체' : '기본 기체');
+      const s=this.roster[i],section=s.archive?.group || (s.reinforcement ? '추가 기체' : '기본 기체');
       if(!groups.has(section)){
         const g=document.createElement('optgroup');g.label=section;groups.set(section,g);this.jump.append(g);
       }

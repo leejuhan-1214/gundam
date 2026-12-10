@@ -4,7 +4,7 @@ import * as T from 'three';
 import {RY} from 'dwg-original/src/core/rig.js';
 import {sampleSortiePose, sortiePoseTime, SORTIE_DURATION} from './sortie-pose.js';
 import {poseGuard, showGuard, blocksHit} from './shield-guard.js';
-import {poseBoots} from './footing.js';
+import {floorHeight, poseBoots} from './footing.js';
 import {createSortieBerth} from './sortie-berth.js';
 import {installSortieYard} from './sortie-yard.js';
 
@@ -12,7 +12,6 @@ const scratch = new T.Vector3();
 const kneeRotation = new T.Quaternion(), parentRotation = new T.Quaternion();
 const upright = new T.Quaternion(), forward = new T.Vector3(), up = new T.Vector3(0,1,0);
 const hipAxis = new T.Vector3(), upperLeg = new T.Vector3();
-const supportCache = new WeakMap();
 const smooth = (a,b,t) => {
   const n=Math.max(0,Math.min(1,(t-a)/(b-a)));
   return n*n*(3-2*n);
@@ -172,28 +171,6 @@ function plantBoot(actor,s,t) {
   }
   hip.updateWorldMatrix(false,true);
   return Math.min(support,floorHeight(s.loadLeg));
-}
-
-// Use a bounding-box test to reject raised limbs, then the indexed source
-// vertices to locate the exact lowest shell surface of the remaining parts.
-function floorHeight(parts) {
-  let floor=Infinity;
-  for (const mesh of parts) {
-    const node=mesh.parent;
-    if (!node.visible || !mesh.visible) continue;
-    const g=mesh.geometry, a=g.attributes.position, {min,max}=g.boundingBox;
-    const e=mesh.matrixWorld.elements,x=e[1],y=e[5],z=e[9],w=e[13];
-    if (w+x*(x<0?max.x:min.x)+y*(y<0?max.y:min.y)+z*(z<0?max.z:min.z)>=floor) continue;
-    const last=supportCache.get(g);
-    if (last!==undefined) floor=Math.min(floor,w+x*a.getX(last)+y*a.getY(last)+z*a.getZ(last));
-    let low=floor-w;
-    for (let i=0;i<a.count;i++) {
-      const h=x*a.getX(i)+y*a.getY(i)+z*a.getZ(i);
-      if (h<low) {low=h;supportCache.set(g,i);}
-    }
-    floor=Math.min(floor,w+low);
-  }
-  return Number.isFinite(floor) ? floor : 0;
 }
 
 function groundVisual(actor,seconds) {

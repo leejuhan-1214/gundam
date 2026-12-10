@@ -1,21 +1,16 @@
 import * as T from 'three';
-import {units, guns, flying, height, closeKits} from './reinforcements/roster.js';
+import {units, guns, hoverSuits, height, closeKits} from './reinforcements/roster.js';
 
 const donors = {
   impact: 'guncannon',
   cannon: 'guncannon',
   mace: 'gm',
   dragon: 'zgok',
-  blade: 'gm',
   mg: 'zaku',
-  plane: 'ball',
-  armor: 'ball',
-  giant: 'guncannon',
   wire: 'gm',
   remote: 'gm',
   claw: 'zgok',
   bazooka: 'zaku',
-  needle: 'gm',
   beam: 'gm',
 };
 
@@ -27,7 +22,7 @@ function pilotEntry(unit, donor) {
   class CampaignPilot extends donor.cls {
     constructor(game) {
       super(game);
-      this.suit = {...this.suit, id: unit.id, combatId: donor.id, pilot: donor.pilot};
+      this.suit = {...this.suit, id: unit.id, combatId: donor.id, pilot: donor.pilot, hover: hoverSuits.has(unit.id)};
       this.rig.body.visible = false;
       this.visualState = {
         id: unit.id,
@@ -47,10 +42,7 @@ function pilotEntry(unit, donor) {
     loadModel() {
       if (!this.modelReady)
         this.modelReady = import('./reinforcements/models.js')
-          .then(({pilotModel, bounds}) => {
-            this.artBounds = bounds;
-            return pilotModel(unit.id);
-          })
+          .then(({pilotModel}) => pilotModel(unit.id))
           .then((model) => {
             this.externalModel = model;
             const root = model.root;
@@ -127,28 +119,39 @@ function pilotEntry(unit, donor) {
         swing = inMove && (close || !!move?.hits?.length || !!move?.cuts?.length);
       this.firePulse = Math.max(0, (this.firePulse || 0) - dt);
       Object.assign(s, {
-        vx: this.vel.x,
-        vz: this.vel.z,
+        vx: this.remoteVisualVelocity?.[0] ?? this.vel.x,
+        vz: this.remoteVisualVelocity?.[1] ?? this.vel.z,
         y: this.pos.y,
         yaw: this.heading,
         guard: this.state === 'braced',
-        pitch: this.gunPitch || 0,
+        pitch: Math.asin(T.MathUtils.clamp(this.gunAim?.y || 0, -1, 1)),
+        aimYaw: this.gunAim ? Math.atan2(this.gunAim.x, this.gunAim.z) : (this.aimYaw ?? this.heading),
+        aiming: this.gunOut(),
+        intro: this.state === 'intro',
+        progress,
+        boost: this.state === 'boost' || this.flameK > 0.25,
+        air: this.pos.y > 0.1,
         shot: this.firePulse,
         swing: swing ? 0.56 * (1 - progress) : 0,
-        combo: Math.max(0, Number(this.moveName?.match(/\d+$/)?.[0]) || 0) % 3,
+        combo: Math.max(0, Number(this.moveName?.match(/\d+$/)?.[0]) || 0),
         volley: this.state === 'musou' ? 1 : 0,
       });
       root.position.set(0, 0, 0);
-      root.rotation.set(0, 0, 0);
-      m.pose(dt, s);
+      root.quaternion.copy(this.rig.body.quaternion);
+      m.pose(dt, this, s);
       if (this.state === 'intro') {
-        root.quaternion.copy(this.rig.body.quaternion);
-        m.introPose?.(this.rig.nodes);
-        const min = this.artBounds(root).min.y;
-        root.position.y += this.pos.y + (this.sortieDeckHeight || 0) - min;
-      } else {
-        root.quaternion.copy(this.rig.body.quaternion);
-        if (flying.has(unit.id)) root.position.y = 0.34 + 0.08 * Math.sin((this.game.time || 0) * 2.2);
+        root.position.y += this.pos.y + (this.sortieDeckHeight || 0) - m.floorY(true);
+      } else if (unit.id === 'zeong') {
+        root.position.y = 0.26 + 0.05 * Math.sin((this.game.time || 0) * 2.2);
+      } else if (this.pos.y < 0.08) {
+        const deck = this.rig.root.position.y;
+        if (hoverSuits.has(unit.id) && this.state === 'move') {
+          const clearance = 0.06 + 0.08 * Math.min(1, Math.hypot(s.vx, s.vz) / this.run);
+          root.position.y += deck + clearance - m.floorY();
+        } else {
+          const down = this.state === 'down' || this.state === 'dead';
+          root.position.y += Math.max(0, deck - m.floorY(down));
+        }
       }
       root.updateWorldMatrix(true, true);
       const guard = this.shieldGuard?.shield;
@@ -158,7 +161,7 @@ function pilotEntry(unit, donor) {
           this.rig.root.add(this.modelGuard);
           this.shieldBasis = new T.Matrix4();
           this.shieldAnchor = new T.Vector3();
-          this.armorHand = root.getObjectByName('handL') || root.getObjectByName('HandL');
+          this.armorHand = m.joints.handL;
         }
         guard.updateWorldMatrix(true, false);
         this.shieldBasis
@@ -182,15 +185,17 @@ function pilotEntry(unit, donor) {
     }
     applyNet(s, dt) {
       super.applyNet(s, dt);
+      this.remoteVisualVelocity = s.rv;
       this.firePulse = s.rs || 0;
-      this.moveT = s.rt || 0;
+      this.moveT = s.moveTime || 0;
       this.move = this.moves[s.mv] || null;
       this.drawModel(dt);
     }
     netState() {
       const s = super.netState();
       s.rs = this.firePulse || 0;
-      s.rt = this.moveT;
+      s.moveTime = this.moveT;
+      s.rv = [this.vel.x, this.vel.z];
       return s;
     }
   }
@@ -224,7 +229,5 @@ function pilotEntry(unit, donor) {
 }
 export function campaignReinforcements(existing) {
   const byId = new Map(existing.map((e) => [e.id, e]));
-  return units
-    .filter((u) => !byId.has(u.id))
-    .map((u) => pilotEntry(u, byId.get(u.id === 'g3' ? 'gundam' : donors[u.kit] || 'gm')));
+  return units.filter((u) => !byId.has(u.id)).map((u) => pilotEntry(u, byId.get(donors[u.kit] || 'gm')));
 }
