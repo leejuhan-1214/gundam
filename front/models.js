@@ -17,7 +17,7 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
   cache = new Map();
 const models = createUnits(T),
   planes = createAirframes(T);
-const url = (file) => new URL(file + (file.startsWith('./models/') ? '?v=8e4f4a9e056e' : ''), import.meta.url).href;
+const url = (file) => new URL(file + (file.startsWith('./models/') ? '?v=341141503d96' : ''), import.meta.url).href;
 const nativeById = new Map(ROSTER.map((s) => [s.id, s]));
 const v = new T.Vector3(),
   box = new T.Box3(),
