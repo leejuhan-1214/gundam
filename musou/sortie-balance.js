@@ -165,6 +165,11 @@ export function withGundamPower(entry) {
       else super.moveEvent(name,arg);
     }
     updateMusou(dt,...args){
+      this.resolvingSpecial=true;
+      try { this.advanceSpecial(dt,...args); }
+      finally { this.resolvingSpecial=false; }
+    }
+    advanceSpecial(dt,...args){
       if(entry.id!=='guntank')moveNativeFlier(this,dt);
       super.updateMusou(dt,...args);
     }
@@ -174,7 +179,9 @@ export function withGundamPower(entry) {
       // Native activation already pushes nearby enemies away before the first
       // shot. Focused gun specials deal part of their budget on that same pulse.
       this.openingSpecial=true;
-      try{super.startMusou();}finally{this.openingSpecial=false;}
+      this.resolvingSpecial=true;
+      try { super.startMusou(); }
+      finally { this.openingSpecial=false;this.resolvingSpecial=false; }
     }
     set spPower(value){this.stockMultiplier=value;}
     get spPower(){
@@ -206,11 +213,19 @@ export function withGundamPower(entry) {
       const air=this.jumpSpecial||this.state==='air';
       this.spKind=air?'air':'ground';super.startMusou();
     }
-    updateMusou(dt,dir){
+    advanceSpecial(dt,dir){
       if(this.spKind==='air'){fireAirTank(this,dt);return;}
       const elapsed=this.stateT;this.stateT=elapsed*.75;
-      super.updateMusou(dt,dir);
+      const first=this.queue.length;
+      super.advanceSpecial(dt,dir);
+      // The last ring of SP shells is still queued when the tank regains control.
+      for(let i=first;i<this.queue.length;i++)this.queue[i].special=true;
       if(this.state==='musou')this.stateT=elapsed;
+    }
+    fireQueued(round){
+      this.resolvingSpecial=!!round.special;
+      try { super.fireQueued(round); }
+      finally { this.resolvingSpecial=false; }
     }
     burst(){
       const fullVolley=this.combo===3;

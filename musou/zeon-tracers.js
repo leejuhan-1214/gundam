@@ -1,6 +1,7 @@
 // Player machine-gun rounds use the same crowd/officer damage contracts as a
 // native beam, but stop at the first solid and keep their short amber tracers.
 import * as T from 'three';
+import { attackDamageScale } from './special-damage.js';
 
 const capacity = 48;
 const forward = new T.Vector3(0, 0, 1);
@@ -38,7 +39,7 @@ export class ZeonTracers {
     const gun = shot.kind === 'mg';
     this.rounds.push({
       p:origin.clone(), dir:dir.clone(), left:gun ? 37 : 26,
-      damage:shot.dmg ?? (gun ? 10 : 7) * (shot.power ?? 1),
+      damage:(shot.dmg ?? (gun ? 10 : 7) * (shot.power ?? 1)) * attackDamageScale(this.hero),
       big:!!shot.heavy, sp:!!shot.sp || this.hero.state === 'musou',
       tap:!!this.hero.move?.shot, id:++this.hero.game.projectiles.serial
     });
