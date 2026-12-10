@@ -1,3 +1,4 @@
+import {fitEquipment} from './equipment.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from '../../vendor/meshopt_decoder.mjs';
@@ -5,12 +6,12 @@ import {createUnits, preloadZaku} from '../../units.js';
 import {floorHeight} from '../footing.js';
 import {bindMotion} from './animation.js';
 import {casts} from './casts.js';
-import {height, hoverSuits, roster} from './roster.js';
+import {fieldHeight, hoverSuits} from './roster.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
   cache = new Map();
 let models;
-const url = (file) => new URL(file + (file.startsWith('./models/') ? '?v=341141503d96' : ''), import.meta.url).href;
+const url = (file) => new URL(file + (file.startsWith('./models/') ? '?v=66add977151d' : ''), import.meta.url).href;
 const v = new T.Vector3(),
   box = new T.Box3(),
   part = new T.Box3();
@@ -65,7 +66,7 @@ export async function supportModel(id) {
 const soft = (n, to, dt) => n + (to - n) * (1 - Math.exp(-9 * dt));
 async function qubeley() {
   const body = (await asset('./models/qubeley.glb')).clone(true),
-    root = fit(body, height('qubeley')),
+    root = fit(body, fieldHeight),
     joint = (n) => body.getObjectByName(n);
   const tail = joint('Tail'),
     pods = [],
@@ -131,12 +132,11 @@ const castPorts = {
 const castIds = new Set(['bawoo', 'vigna', 'phenex', 'arios', 'raiser', ...casts.map((row) => row[0])]);
 async function fieldCast(id) {
   const body = (await asset('./models/' + id + '.glb')).clone(true),
-    root = fit(body, height(id));
+    root = fit(body, fieldHeight);
   const bone = {};
   body.traverse((node) => {
     bone[node.name] = node;
   });
-  const fist = roster.get(id).kit === 'impact';
   const swings = body.animations
     .filter((clip) => clip.name.startsWith('frontAttack'))
     .map((clip) => ({
@@ -170,60 +170,20 @@ async function fieldCast(id) {
       emitters.push(port);
     }
   }
-  const handPort = emitters.find((port) => {
-    for (let n = port; n; n = n.parent) if (n === bone.uArmR) return true;
-    return false;
-  });
-  const from = new T.Vector3(),
-    aim = new T.Vector3(),
-    origin = new T.Vector3(),
-    q = new T.Quaternion(),
-    baseQ = new T.Quaternion(),
-    localQ = new T.Quaternion();
-  let barrel = 0,
-    heldAim = 0,
-    aimWeight = 0;
-  const rings = [];
-  if (fist) {
-    const geometry = new T.TorusGeometry(1, 0.065, 8, 32),
-      glow = new T.MeshBasicMaterial({color: 0xff80e9, transparent: true, opacity: 0.91, depthWrite: false});
-    for (const arm of [bone.fArmR, bone.fArmL]) {
-      const ring = new T.Mesh(geometry, glow);
-      arm.add(ring);
-      ring.rotation.x = Math.PI / 2;
-      ring.scale.setScalar(0.34 / body.parent.scale.y);
-      ring.userData.combatFx = true;
-      ring.visible = false;
-      rings.push(ring);
-    }
-  }
+  let heldAim = 0;
   return {
     root,
     joints: bone,
-    muzzle(out) {
-      if (emitters.length) return emitters[barrel++ % emitters.length].getWorldPosition(out);
+    ports: emitters,
+    muzzle(out, side = 0) {
+      if (emitters.length) return emitters[side % emitters.length].getWorldPosition(out);
       return (bone.frontImpact || bone.hand).getWorldPosition(out);
     },
     mechanisms() {
       for (const [position, rest] of translations) position.copy(rest);
     },
     equipment(dt, a) {
-      const attack = a.swing > 0 || a.volley > 0;
-      for (const ring of rings) ring.visible = attack;
-      heldAim = a.shot > 0.03 ? 0.46 : Math.max(0, heldAim - dt);
-      aimWeight = T.MathUtils.damp(aimWeight, a.aiming || heldAim ? 1 : 0, 16, dt);
-      if (handPort && aimWeight > 0.005 && !a.guard && !a.swing && !a.intro) {
-        const upper = bone.uArmR;
-        bone.hand.getWorldPosition(origin);
-        handPort.getWorldPosition(from).sub(origin).normalize();
-        aim.set(Math.sin(a.aimYaw) * Math.cos(a.pitch), Math.sin(a.pitch), Math.cos(a.aimYaw) * Math.cos(a.pitch));
-        upper.parent.getWorldQuaternion(localQ).invert();
-        from.applyQuaternion(localQ);
-        aim.applyQuaternion(localQ);
-        q.setFromUnitVectors(from, aim);
-        baseQ.copy(upper.quaternion);
-        upper.quaternion.rotateTowards(q.multiply(baseQ), 1.15 * aimWeight);
-      }
+      heldAim = a.aiming || a.shot > 0.03 ? 0.46 : Math.max(0, heldAim - dt);
       if (bone.frontCannonR) {
         for (const cannon of [bone.frontCannonR, bone.frontCannonL])
           cannon.rotation.x = soft(cannon.rotation.x, heldAim || a.volley ? 0.57 : 0, dt);
@@ -244,8 +204,7 @@ async function fieldCast(id) {
 // Match the source skeleton's own pivot names. Legacy rigs use a side prefix,
 // while the imported Blender models use a suffix on each limb.
 function namedJoints(body, id) {
-  const qubeley = id === 'qubeley',
-    zeong = id === 'zeong';
+  const qubeley = id === 'qubeley';
   const get = (n) => body.getObjectByName(n);
   const joints = {hips: get(qubeley ? 'Pelvis' : 'Hip'), torso: get('Chest'), head: get('Head')};
   for (const s of ['R', 'L']) {
@@ -258,22 +217,23 @@ function namedJoints(body, id) {
       foot: 'Foot',
     })) {
       const k = key === 'hand' && s === 'R' ? 'hand' : key + s;
-      joints[k] = get(qubeley || zeong ? name + s : s + name);
+      joints[k] = get(qubeley ? name + s : s + name);
     }
   }
   return joints;
 }
 
-const classic = new Set(['char-zaku', 'char-zgok', 'dom', 'rick-dom', 'zeong']);
+const classic = new Set(['char-zaku', 'dom', 'rick-dom']);
 async function fieldClassic(id) {
   if (!(await preloadZaku(T, loader, [id]))) throw Error(id + ' 모델을 불러오지 못했습니다.');
   models ??= createUnits(T);
   const unit = models.createEnemy(id),
-    root = fit(unit.group, height(id));
+    root = fit(unit.group, fieldHeight);
   const joints = namedJoints(unit.group, id);
   return {
     root,
     joints,
+    ports: [unit.muzzle],
     muzzle: (out) => unit.muzzle.getWorldPosition(out),
     mechanisms(dt, a) {
       const speed = Math.hypot(a.vx, a.vz);
@@ -283,7 +243,7 @@ async function fieldClassic(id) {
         shot: a.shot / 0.18,
         melee: a.swing ? Math.sin(Math.PI * a.progress) : 0,
         boost: a.boost,
-        airborne: a.air || id === 'zeong',
+        airborne: a.air,
         strafe: speed ? (a.vx * Math.cos(a.yaw) - a.vz * Math.sin(a.yaw)) / speed : 0,
       });
     },
@@ -296,6 +256,8 @@ export async function pilotModel(id) {
   else if (id === 'qubeley') model = await qubeley();
   else if (classic.has(id)) model = await fieldClassic(id);
   else throw Error('출격 목록에 없는 기체입니다.');
+  const gear = (model.gear = fitEquipment(id, model));
+  if (gear.ports.length) model.muzzle = (out, side = 0) => gear.ports[side % gear.ports.length].getWorldPosition(out);
   const shells = [],
     soles = [];
   const shoes = new Set([model.joints.footR, model.joints.footL].filter(Boolean));
@@ -319,6 +281,15 @@ export async function pilotModel(id) {
     model.mechanisms?.(dt, state);
     animate(dt, actor);
     model.equipment?.(dt, state);
+    gear.equip(state);
+    if (state.aiming && !state.melee && !state.intro) {
+      const dir = v.set(
+        Math.sin(state.aimYaw) * Math.cos(state.pitch),
+        Math.sin(state.pitch),
+        Math.cos(state.aimYaw) * Math.cos(state.pitch)
+      );
+      gear.aim(dir, Math.max(actor.gunW || 0, state.shot > 0 ? 1 : 0.65), actor.shotSide);
+    }
   };
   return model;
 }

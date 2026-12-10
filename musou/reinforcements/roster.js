@@ -26,8 +26,6 @@ const zeon = [
   ['dom', 'MS-09', '돔', 'bazooka'],
   ['rick-dom', 'MS-09R', '릭 돔', 'bazooka'],
   ['zgok', 'MSM-07', '즈고크', 'claw'],
-  ['char-zgok', 'MSM-07S', '샤아 전용 즈고크', 'claw'],
-  ['zeong', 'MSN-02', '지옹', 'wire'],
   ['bawoo', 'AMX-107', '바우'],
   ['vigna', 'XM-07G', '비기나 제라'],
   ['qubeley', 'AMX-004', '큐베레이', 'remote'],
@@ -55,7 +53,5 @@ export const guns = {
   wire: ['유선 메가 입자포', 80, 0.33, 136],
 };
 export const closeKits = new Set(['impact', 'mace', 'dragon']);
-export const hoverSuits = new Set(['dom', 'rick-dom', 'zeong']);
-export function height(id) {
-  return id === 'zeong' ? 4.9 : 4.1;
-}
+export const hoverSuits = new Set(['dom', 'rick-dom']);
+export const fieldHeight = 4.1;

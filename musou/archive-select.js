@@ -1,8 +1,7 @@
 import {SuitSelect as OriginalSelect} from 'dwg-original/src/ui/select.js?native';
 import {hasArchiveAsset, waitForArchiveRig} from './archive-rig.js';
 import {archiveUnits} from './archive-index.js';
-import {unitSprite} from './insignia.js';
-import {portrait, renderingFor} from './archive-portraits.js';
+import {pilotFor} from './pilots.js';
 export * from 'dwg-original/src/ui/select.js?native';
 
 const pageSize=6;
@@ -33,9 +32,55 @@ export class SuitSelect extends OriginalSelect {
     this.pageText=document.createElement('span');
     bar.append(label,this.jump,this.previous,this.pageText,this.next);
     this.cards.before(bar);
+    const orbit=document.createElement('div');
+    orbit.className='hangar-orbit';orbit.tabIndex=0;
+    orbit.setAttribute('role','slider');orbit.setAttribute('aria-label','기체 회전');
+    orbit.setAttribute('aria-valuemin','0');orbit.setAttribute('aria-valuemax','359');
+    const hint=document.createElement('span');hint.textContent='드래그로 회전';orbit.append(hint);
+    this.el.append(orbit);this.orbit=orbit;
+    const compact=matchMedia('(max-width:650px)');
+    const render=game.render.bind(game);
+    game.render=(...args)=>{
+      if(!this.open || !compact.matches)return render(...args);
+      const cam=game.cam, w=this.el.clientWidth,h=this.el.clientHeight,preview=orbit.clientHeight;
+      if(!w || !h || !preview)return render(...args);
+      // Fit the complete suit into the touch area above the scrolling controls.
+      const a=game.titleT*.12, r=4.9*h/(preview*2*Math.tan(cam.fov*Math.PI/360));
+      cam.position.set(Math.sin(a)*r,2.2+r*.10,Math.cos(a)*r);
+      cam.lookAt(0,2.05,0);
+      cam.setViewOffset(w,h,0,(h-preview)/2,w,h);
+      try{return render(...args);}
+      finally{cam.clearViewOffset();}
+    };
+    let pointer=null, previous=0;
+    orbit.addEventListener('pointerdown', e=>{
+      if(pointer!==null || e.button!==0)return;
+      pointer=e.pointerId;previous=e.clientX;orbit.setPointerCapture(pointer);
+      this.rotateBy(0);e.preventDefault();
+    });
+    orbit.addEventListener('pointermove',e=>{
+      if(e.pointerId!==pointer)return;
+      this.rotateBy((previous-e.clientX)*.012);previous=e.clientX;
+    });
+    orbit.addEventListener('lostpointercapture',()=>{pointer=null;});
+    orbit.addEventListener('keydown',e=>{
+      if(!['ArrowLeft','ArrowRight','Home'].includes(e.key))return;
+      e.preventDefault();e.stopPropagation();
+      if(e.key==='Home')this.orbitAngle=0;
+      this.rotateBy(e.key==='Home'?0:e.key==='ArrowLeft'?-.18:.18);
+    });
     this.loadState=document.createElement('span');this.loadState.className='archive-load';
     this.loadState.setAttribute('role','status');
     document.getElementById('sel-go').after(this.loadState);
+  }
+  rotateBy(delta){
+    this.orbitAngle=((this.orbitAngle??this.game.titleT*.12)+delta)%(2*Math.PI);
+    const degrees=Math.round(this.orbitAngle*180/Math.PI+360)%360;
+    this.orbit.setAttribute('aria-valuenow',String(degrees));
+  }
+  pad(act, mx, dt){
+    super.pad(act,mx,dt);
+    if(this.orbitAngle!=null && this.open) this.game.titleT=this.orbitAngle/.12-dt;
   }
   changePage(direction){
     const pages=Math.ceil(this.roster.length/pageSize);
@@ -44,6 +89,8 @@ export class SuitSelect extends OriginalSelect {
   }
   configure(opts){
     super.configure(opts);
+    this.orbitAngle=null;
+    this.orbit.setAttribute('aria-valuenow',String(Math.round(this.game.titleT*.12*180/Math.PI)%360));
     this.page=-1;
     this.jump.replaceChildren();
     const groups=new Map();
@@ -57,10 +104,8 @@ export class SuitSelect extends OriginalSelect {
       // browsing a large roster by mouse or touch cannot start a sortie.
       const b=old.cloneNode(true);old.replaceWith(b);b.type='button';
       b.addEventListener('click',()=>this.pick(i));
-      if(s.archive || s.reinforcement){
-        b.classList.add('archive-card');
-        b.querySelector('.sc-pilot').textContent=(s.archive||s.reinforcement).code;
-      }
+      if(s.archive || s.reinforcement)b.classList.add('archive-card');
+      b.querySelector('.sc-pilot').textContent=pilotFor(s.id).name;
       return b;
     });
   }
@@ -69,8 +114,10 @@ export class SuitSelect extends OriginalSelect {
     const start=this.page*pageSize;
     this.roster.slice(start,start+pageSize).forEach((s,j)=>{
       const img=this.cardEls[start+j].querySelector('img:not(.sc-suit)');
-      img.src=(s.archive||s.reinforcement)?unitSprite(s.id):portrait(s.pilot,'#0b1424','idle');
-      img.style.imageRendering=(s.archive||s.reinforcement)?'auto':renderingFor(s.pilot);
+      const pilot=pilotFor(s.id);
+      img.hidden=!pilot.image;
+      if(pilot.image){img.src=pilot.image;img.alt=pilot.name;img.style.imageRendering='auto';}
+      else img.removeAttribute('src');
     });
   }
   pick(i, quiet=false){

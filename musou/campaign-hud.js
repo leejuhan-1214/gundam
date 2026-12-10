@@ -41,6 +41,11 @@ function createTriStarPanel(objective) {
 }
 
 export class HUD extends SideSevenHUD {
+  setPilot(suitId) {
+    super.setPilot(suitId);
+    this.el.portrait.src = this.portraitFor(this.pilot);
+  }
+
   cutin(pilot) {
     const unit=this.game.local?.suit;
     const special=archiveSpecials[unit?.id];

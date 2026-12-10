@@ -91,10 +91,6 @@ AGE-1 타이터스 · krit yamsaso (กฤษณ์ แย้มสระโส)
 https://sketchfab.com/3d-models/gundam-age-titan-2929c5e4c1f747378c37b907bd4822cc
 https://creativecommons.org/licenses/by/4.0/
 
-더 건담 (AGE EXA-LOG) · Tangtou16 · CC BY 4.0
-https://sketchfab.com/3d-models/the-gundam-from-gundam-age-f62f9a1b600a4d848a487a29d062dc8a
-https://creativecommons.org/licenses/by/4.0/
-
 건담 발바토스 제1형태 · みそ太郎 · CC BY-NC 4.0
 https://sketchfab.com/3d-models/1asw-g-08-gundam-barbatos-1st-form-3df9ca48b96e4af2817bf60b35d3f554
 https://creativecommons.org/licenses/by-nc/4.0/
@@ -105,16 +101,4 @@ https://creativecommons.org/licenses/by-nc/4.0/
 
 건담 플라우로스 · Clippard · CC BY 4.0
 https://sketchfab.com/3d-models/gundam-flauros-not-rigged-or-finished-5dbda4db4bd542dd92c53ea3d2333a99
-https://creativecommons.org/licenses/by/4.0/
-
-코어 건담 · Ahbangkun · CC BY 4.0
-https://sketchfab.com/3d-models/core-gundam-7771c21ee244447cb5b140089c93f4e4
-https://creativecommons.org/licenses/by/4.0/
-
-알트론 건담 커스텀 · AlexisVLazcano · CC BY-NC 4.0
-https://sketchfab.com/3d-models/altron-custom-e0246195c8344962b1e7072eb2579971
-https://creativecommons.org/licenses/by-nc/4.0/
-
-플랫 FLAT-L06D · WON · CC BY 4.0
-https://sketchfab.com/3d-models/flat-l06d-flat-by-syd-mead-64fab1166b3245e38204eb562f742f90
 https://creativecommons.org/licenses/by/4.0/

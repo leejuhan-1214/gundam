@@ -1,3 +1,4 @@
+import {pilotFor} from './pilots.js';
 import {campaignReinforcements} from './reinforcement-hero.js';
 import {Hero} from 'dwg-original/src/game/hero.js';
 // Side 7 roster data from jonathanjtan/dwg at bd050412ab1c276a142debcecf94aa99f0251bfe.
@@ -196,6 +197,12 @@ class CampaignTank extends tank.cls {
   }
 }
 Object.assign(tank,{cls:CampaignTank,coop:false});
-export const ROSTER=[...originalRoster,...campaignReinforcements(originalRoster)];
+export const ROSTER=[...originalRoster,...campaignReinforcements(originalRoster)].map(entry=>{
+  const pilot=pilotFor(entry.id);
+  class PilotedSuit extends entry.cls {
+    constructor(game){super(game);this.suit={...this.suit,pilot:pilot.key};}
+  }
+  return {...entry,cls:PilotedSuit,pilot:pilot.key,pilotName:pilot.name,pilotJp:pilot.name};
+});
 export const SOLO_ROSTER = ROSTER.filter(suit => !suit.coop);
 export const suitInfo = id => ROSTER.find(suit => suit.id === id) ?? SOLO_ROSTER[0];

@@ -15,3 +15,18 @@
   #app:has(#title:not(.hidden),#select:not(.hidden)) #rotate{display:none}
   #app #select{padding-inline:12px;box-sizing:border-box}
 }
+
+#app #select .sel-inner{position:relative;z-index:1}
+#app .hangar-orbit{position:absolute;inset:0 0 0 max(52%, min(640px,64%));touch-action:none;cursor:grab;user-select:none;display:flex;align-items:flex-end;justify-content:center;padding:0 0 3vh;box-sizing:border-box}
+#app .hangar-orbit:active{cursor:grabbing}
+#app .hangar-orbit:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+.hangar-orbit span{font:600 13px var(--hangul);color:#fff;background:#101b26c9;padding:5px 10px;border-radius:3px;pointer-events:none}
+#app #sel-cards .sel-card img:not(.sc-suit){object-fit:cover;object-position:center top;width:48px;height:48px;border-radius:50%}
+#app #sel-cards img[hidden]{display:none}
+@media(max-width:650px){
+  #app #select{display:flex;flex-direction:column;padding:0 10px 8px;background:linear-gradient(0deg,#060b16 35%,#060b1600 90%)}
+  #app #select.hidden{display:none}
+  #app #select .hangar-orbit{position:relative;inset:auto;order:-1;flex:1 0 23%;width:100%;align-items:flex-end;justify-content:flex-start;padding:6px}
+  #app #select .sel-inner{max-height:73%;width:100%}
+  #app #sel-cards .sel-card img:not(.sc-suit){width:36px;height:36px}
+}
