@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {RY} from 'dwg-original/src/core/rig.js';
 import {sampleSortiePose, sortiePoseTime, SORTIE_DURATION} from './sortie-pose.js';
+import {poseGuard, showGuard, blocksHit} from './shield-guard.js';
 import {poseBoots} from './footing.js';
 import {createSortieBerth} from './sortie-berth.js';
 import {installSortieYard} from './sortie-yard.js';
@@ -275,6 +276,7 @@ export function withGroundSortie(Base) {
     }
 
     startIntro(x=0,z=-16) {
+      if(this.shieldGuard?.shield)this.shieldGuard.shield.visible=false;
       if (this.game.war?.chapter) {
         this.deployOnGround(x,z);
         return;
@@ -319,6 +321,7 @@ export function withGroundSortie(Base) {
       this.footDeck=this.sortieLift;
       if (this.state==='intro') return this.poseSortie(dt);
       super.applyVisuals(dt);
+      showGuard(this);
       if (this.sortieLift) {
         if (this.state!=='move' || Math.hypot(this.vel.x,this.vel.z)>.04) {
           this.sortieLift*=Math.exp(-9*dt);
@@ -331,6 +334,28 @@ export function withGroundSortie(Base) {
 
     update(dt,act,input) {
       if (this.state!=='intro') {
+        const held=input?.key('guard');
+        if (held && ['move','air','boost','sprint'].includes(this.state)) {
+          this.state='braced';
+          this.stateT=0;
+          this.vel.set(0,Math.min(0,this.vel.y),0);
+          this.aiming=this.hovering=false;
+          this.gunW=0;
+          if(tank)this.queue.length=0;
+        } else if (!held && this.state==='braced') {
+          const next=this.pos.y>0 ? 'air' : 'move';
+          if(tank){this.state=next;this.stateT=0;}
+          else this.setState(next);
+        }
+        if(this.state==='braced'){
+          act={};
+          if(this.pos.y>0){
+            this.vel.y-=(tank ? 30 : 28)*dt;
+            this.pos.y=Math.max(0,this.pos.y+this.vel.y*dt);
+            if(this.pos.y===0)this.vel.y=0;
+          }
+          poseGuard(this,dt);
+        }
         if (!tank) {
           if (this.boostDry) {
             if (this.state==='air' || this.pos.y>.05) {
@@ -385,9 +410,10 @@ export function withGroundSortie(Base) {
       return super.jump(dir,boosted && this.boost>emptyBoost && !this.boostDry);
     }
 
-    takeHit(...args) {
+    takeHit(damage,x,z,heavy,kind) {
       if (this.state==='intro') return false;
-      return super.takeHit(...args);
+      if (blocksHit(this,x,z)) return super.takeHit(damage*.6,x,z,false,'bullet');
+      return super.takeHit(damage,x,z,heavy,kind);
     }
 
     netState() {
@@ -410,6 +436,7 @@ export function withGroundSortie(Base) {
         else if (wasRising || this.bayPhase!==1) {bay.update(1);this.bayPhase=1;}
       }
       super.applyNet(s,dt);
+      showGuard(this);
       if (s.st==='intro') {
         // The core has already interpolated and applied the authoritative pose.
         // Recompute the same support from that pose rather than re-simulating.
@@ -433,6 +460,7 @@ export function withGroundSortie(Base) {
     }
 
     reset() {
+      if(this.shieldGuard?.shield)this.shieldGuard.shield.visible=false;
       releaseSortie(this);
       if (this.sortieBerth) this.sortieBerth.group.visible=false;
       this.boostDry=false;
@@ -448,6 +476,9 @@ export function withGroundSortie(Base) {
   // Tank is a separate native class. Both its initial deploy and 60%-health
   // redeploy use spawn(), while all seven Heroes already call startIntro().
   return class GroundTank extends GroundSortie {
+    computePose(dt) {
+      if(this.state!=='braced')super.computePose(dt);
+    }
     spawn(x,z) {
       super.spawn(x,z);
       this.startIntro(x,z);

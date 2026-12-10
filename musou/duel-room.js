@@ -1,3 +1,4 @@
+import {GUARD_HELD} from './guard-net.js';
 import {SOLO_ROSTER, suitInfo} from './roster.js';
 import {DuelCombat} from './duel-combat.js';
 
@@ -246,7 +247,7 @@ export function installDuelRoom(game) {
     if (d?.y !== 'i' || stage.phase !== 'fight' || game.mode !== 'play') return;
     if (![d.x,d.z,d.m,d.h,d.b].every(Number.isFinite)) return;
     const scale = Math.max(1, Math.hypot(d.x,d.z));
-    onInput(conn, {...d, x:d.x/scale, z:d.z/scale, m:Math.max(0, Math.min(1,d.m)), b:d.b&31, h:d.h&31});
+    onInput(conn, {...d, x:d.x/scale, z:d.z/scale, m:Math.max(0, Math.min(1,d.m)), b:d.b&31, h:d.h&(31 | GUARD_HELD)});
   };
   game.coopStatus = () => {
     const slot = game.slots[1];

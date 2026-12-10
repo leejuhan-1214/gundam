@@ -31,7 +31,7 @@ const labels = {
   'A / D or ← → to choose · Enter when ready · Esc to go back':'A / D 또는 ← → 선택 · Enter 준비 완료 · Esc 뒤로',
   'A / D or ← → to choose · Enter when ready · Esc to leave':'A / D 또는 ← → 선택 · Enter 준비 완료 · Esc 나가기',
   'CO-OP':'협동 플레이', 'Connecting…':'연결 중…', 'Connected.':'연결됨',
-  'WASD move · J attack · K charge · Space jump · Shift boost · I SP · R lock on · Esc pause':'WASD 이동 · J 공격 · K 차지 · Space 점프 · Shift 부스트 · I 필살기 · R 록온 · Esc 일시 정지',
+  'WASD move · J attack · K charge · Space jump · Shift boost · I SP · R lock on · Esc pause':'WASD 이동 · J 공격 · K 차지 · Space 점프 · Shift 부스트 · L 방어 · I 필살기 · R 록온 · Esc 일시 정지',
   'CHANGE SUIT':'기체 변경', 'LEAVE':'나가기', 'PAUSED':'일시 정지', 'RESUME':'계속하기', 'RESTART MISSION':'작전 다시 시작',
   'RESTART TRAINING':'훈련 다시 시작', 'COMBO GUIDE: ON':'콤보 안내 켜짐', 'COMBO GUIDE: OFF':'콤보 안내 꺼짐', 'COMBOS · C':'콤보 · C',
   'QUIT TO TITLE':'타이틀로 돌아가기', 'TITLE':'타이틀', 'MISSION COMPLETE':'작전 성공', 'MISSION FAILED':'작전 실패',
@@ -183,7 +183,31 @@ export function installKorean(app) {
   const credits=app.querySelector('#title .credit');
   credits.textContent='팬이 제작한 헌정 게임입니다. 소츠, 선라이즈, 반다이 남코와 제휴 관계가 없습니다.';
   app.querySelector('.title-inner').append(credits);
+  for (const key of app.querySelectorAll('#title .controls b, #keys b')) {
+    const row=key.parentElement;
+    if (key.textContent==='L / Shift') key.textContent='Shift';
+    else if (key.textContent==='L' && key.nextElementSibling?.textContent==='Shift') {
+      key.nextSibling.remove();
+      key.remove();
+    } else continue;
+    const guard=document.createElement(row.tagName);
+    const cap=document.createElement('b');
+    cap.textContent='L';
+    guard.append(cap,' 길게 · 정면 방어');
+    row.after(guard);
+  }
   localizeTree(app);
+  const drill=app.querySelector('#dr-keys');
+  // The native tutorial lists L as a second boost key on keyboard drills.
+  new MutationObserver(()=>{
+    const rows=drill.querySelectorAll('.dr-seq');
+    if(rows.length!==2)return;
+    for(const key of rows[1].querySelectorAll('kbd'))if(key.textContent==='L')key.textContent='SHIFT';
+    if(rows[0].textContent===rows[1].textContent){
+      drill.querySelector('.dr-or')?.remove();
+      rows[1].remove();
+    }
+  }).observe(drill,{childList:true});
   const observer=new MutationObserver(records=>{
     for(const record of records) {
       if(record.type==='characterData')localizeText(record.target);

@@ -50,8 +50,20 @@ export function officerCfg(name){
   return {...enemies[name],name,unit:name,kind,colors:{...CMD_COLORS,...paint[name]},def:assaultDef(name)};
 }
 
+const enemyAttack = 1.5;
+
 export class Stage extends SideSeven {
+  constructor(game) {
+    super(game);
+    const npcHit = game.allies.npcHit.bind(game.allies);
+    game.allies.npcHit = (ally, damage, ...args) =>
+      npcHit(ally, game.stage === this ? damage * enemyAttack : damage, ...args);
+  }
+
   begin() {
+    // start() selects a fresh difficulty for each sortie. Chapters share it.
+    const base = this.game.difficulty;
+    this.game.difficulty = {...base, dmgTaken:base.dmgTaken * enemyAttack, dropEvery:base.dropEvery * 1.25};
     const chapter = selectedChapter();
     if (Object.hasOwn(earthOperations, chapter)) {
       this.earth.enter(chapter);
