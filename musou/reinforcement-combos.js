@@ -85,7 +85,7 @@ function phase(token,suit,stance) {
   const move=attackPhase(token,suit,stance,spec);
   if(!spec)return [token,move];
   move.shots=move.shots.map((s,i)=>({
-    t:s.t,kind:suit.id==='char-zaku'?'round':spec.kind,ang:s.angle,
+    t:s.t,kind:spec.kind,ang:s.angle,
     side:spec.from==='both'?i%2:0,port:i,pierce:spec.pierce??1,heavy:!!spec.heavy,
   }));
   return [token,move];
@@ -93,10 +93,9 @@ function phase(token,suit,stance) {
 
 export function reinforcementCombos(unit,donor,gun) {
   const {id,kit}=unit, layout=styles[id], {stance,power=1}=donor;
-  const mace=kit==='mace', char=id==='char-zaku';
-  const suit={id,strokes,shell:kit==='bazooka',speed:layout.speed,melee:mace?'mace':char?'hawk':kit==='impact'||id==='flauros'?'claw':'saber'};
+  const mace=kit==='mace';
+  const suit={id,strokes,shell:kit==='bazooka',speed:layout.speed,melee:mace?'mace':kit==='impact'||id==='flauros'?'claw':'saber'};
   const labels={stomp:'발 구르기',snap:'빠른 베기',sidestep:'측면 잔상 베기',foil:'낮은 찌르기'};
-  if(char)labels.sidestep='잔상을 남기며 히트 호크 베기';
   if(mace)Object.assign(labels,{thrust:'메이스 찌르기',back:'되돌려 후리기',hook:'걸어 당기기',skate:'옆으로 파고들기'});
   const label=code=>code.split(' ').map(k=>labels[k]??strokes[k]?.label??volleys[k]?.label??attackNames[k]).join(' → ');
   const moves={},guide=[];
@@ -127,19 +126,13 @@ export function reinforcementCombos(unit,donor,gun) {
   layout.normal.forEach((key,i)=>{
     const name='N'+(i+1);
     const link={next:i<5?'N'+(i+2):'XJ',charge:i<5?'C'+(i+2):'XK'};
-    // Retain the restored Char Zaku's original six swings and firing poses.
-    if(char)moves[name]={...donor.moves[name],...link};
-    else add(name,null,key,link);
+    add(name,null,key,link);
   });
-  guide.push(['J J J J J J',char?'가로베기 → 되베기 → 내려찍기 → 어깨치기 → 올려베기 → 강타':label(layout.normal.join(' ')),'N']);
-  const shots=char?4:mace?2:kit==='bazooka'||kit==='cannon'?3:5;
+  guide.push(['J J J J J J',label(layout.normal.join(' ')),'N']);
+  const shots=mace?2:kit==='bazooka'||kit==='cannon'?3:5;
   const repeat={shot:true,charge:'C1R',maxRepeat:shots,next:'XJ'};
-  if(char) {
-    for(const name of ['C1','C1R'])moves[name]={...donor.moves[name],...repeat};
-  } else {
-    add('C1',null,layout.tap,repeat);
-    add('C1R',null,layout.tap,repeat);
-  }
+  add('C1',null,layout.tap,repeat);
+  add('C1R',null,layout.tap,repeat);
   guide.push(['K',(mace||id==='titus'||id==='flauros'?'':gun+' ')+label(layout.tap)+' · 최대 '+shots+'회','C1']);
   add('CS','K 길게',layout.hold,{armor:true,next:'XJ'});
   const [j,k]=layout.replies;

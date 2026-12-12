@@ -187,6 +187,48 @@ function namedJoints(body, id) {
   return joints;
 }
 
+// The MS-06S field rig owns the whole gait, firing arm and gun. Switch to
+// the shared pose only for the launch cradle, guard and knockdown sequences.
+function zakuFieldPose(unit, joints) {
+  const parts = Object.values(joints).map(node => ({
+    node, rest: node.quaternion.clone(), previous: new T.Quaternion(),
+  }));
+  let staged, blending = false;
+  return (dt, actor, state, animate) => {
+    const next = state.intro || state.guard || actor.state === 'down' || actor.state === 'dead';
+    if (staged !== undefined && staged !== next) blending = true;
+    // Some axes (e.g. wrist roll) are fixed on the field rig. Clear any
+    // rotation left on them by the guard pose before sampling the next frame.
+    if (staged || blending) {
+      for (const {node, previous, rest} of parts) {
+        if (blending) previous.copy(node.quaternion);
+        node.quaternion.copy(rest);
+      }
+    }
+    staged = next;
+    const speed = Math.hypot(state.vx, state.vz);
+    unit.update(dt, {
+      speed,
+      aim: {pitch: actor.gunPitch || 0, yaw: 0},
+      shot: state.shot / 0.18,
+      melee: Math.sin(Math.PI * state.swing / 0.56),
+      boost: speed > 10,
+      airborne: state.y > 0.2,
+    });
+    if (staged) animate(dt, actor);
+    // Limit only the handoff. Never filter the original recoil or swings.
+    if (blending) {
+      let angle = 0;
+      for (const {node, previous} of parts) angle = Math.max(angle, previous.angleTo(node.quaternion));
+      blending = dt > 0 && angle > dt * 16;
+      if (blending) {
+        for (const {node, previous} of parts) node.quaternion.slerp(previous, 1 - dt * 16 / angle);
+      }
+    }
+    return !staged;
+  };
+}
+
 const classic = new Set(['char-zaku', 'dom', 'rick-dom']);
 async function fieldClassic(id) {
   if (!(await preloadZaku(T, loader, [id]))) throw Error(id + ' 모델을 불러오지 못했습니다.');
@@ -199,6 +241,7 @@ async function fieldClassic(id) {
     joints,
     ports: [unit.muzzle],
     muzzle: (out) => unit.muzzle.getWorldPosition(out),
+    fieldPose: id === 'char-zaku' ? zakuFieldPose(unit, joints) : null,
     mechanisms(dt, a) {
       const speed = Math.hypot(a.vx, a.vz);
       unit.update(dt, {
@@ -242,10 +285,13 @@ export async function pilotModel(id) {
   };
   const animate = bindMotion(model.root, model.joints, hoverSuits.has(id), bounds);
   model.pose = (dt, actor, state) => {
+    // A full field pose already sets the hips and boot clearance.
+    if (model.fieldPose) return model.fieldPose(dt, actor, state, animate);
     model.mechanisms?.(dt, state);
     animate(dt, actor);
     model.equipment?.(dt, state);
     gear.equip(state, dt);
+    return false;
   };
   return model;
 }

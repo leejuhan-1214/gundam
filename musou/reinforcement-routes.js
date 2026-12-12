@@ -7,15 +7,6 @@ function style(melee, speed, normal, tap, hold, branches, replies, dash, air) {
 }
 
 export const styles = {
-  'char-zaku':style('히트 호크',1.14,
-    'cut back cleave tackle rise smash','rapid','rushshot heel',
-    [['knee flying', 'back', 'rushshot'],
-     ['skate rapid', 'knee', 'cleave'],
-     ['heel hook', 'flying', 'rapid'],
-     ['rushshot flying', 'hook', 'crush'],
-     ['tackle spin cleave', 'heel', 'spin']],
-    ['flying back','sidestep rapid'], ['flying','heel cleave','rushshot knee'],
-    ['knee','flying','rapid heel','skate cleave']),
   dom:style('히트 사벨',.98,
     'skate back tackle hook cut spin','shell','braceShot',
     [['tackle rise', 'skate', 'shell'],

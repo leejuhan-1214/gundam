@@ -21,104 +21,29 @@ const donors = {
   beam: 'gm',
 };
 
-function pilotEntry(unit, donor) {
-  const close = closeKits.has(unit.kit);
-  const gun = gunName(unit.id, guns[unit.kit][0]);
+// The original MS-06S uses the Zaku pilot's complete move graph, including
+// its firing cadence, repeat windows, stock scaling and aerial strafe.
+function combatKit(unit, donor, gun) {
+  if (unit.id === 'char-zaku') {
+    class RedComet extends donor.cls {
+      fire(shot) {
+        this.firePulse = .18;
+        return super.fire(shot);
+      }
+    }
+    return {Pilot: RedComet, cfg: {...donor.cfg, id: unit.id}, guide: donor.guide, melee: '히트 호크'};
+  }
   const combo = reinforcementCombos(unit, donor.cfg, gun);
   const specials = reinforcementSpecials(unit.id, donor.cfg.stance);
   const moves = {...combo.moves, ...specials.moves};
   const cfg = {...donor.cfg, id:unit.id, guns:['gun','rifle'], moves};
   const guide = [...combo.guide, ...specials.guide];
-  const melee = combo.melee;
-  class CampaignPilot extends donor.cls {
-    constructor(game) {
-      super(game);
-      this.moves = moves;
-      this.suit = {...this.suit, ...cfg, combatId: donor.id, pilot: donor.pilot, hover: hoverSuits.has(unit.id)};
-      this.rig.body.visible = false;
-      // World-space trails and afterimages from the invisible donor do not
-      // share the imported hand's transforms. Drop only those render objects.
-      const trails = [this.trail, ...Object.values(this.trails || {})].filter(Boolean);
-      const donorEffects = new Set([...trails.map((t) => t.mesh), this.ghosts].filter(Boolean));
-      this.owned = this.owned.filter((o) => !donorEffects.has(o));
-      for (const mesh of donorEffects) mesh.removeFromParent();
-      this.shotOrigin = new T.Vector3();
-      this.shotLine = new T.Vector3();
-      this.shotTarget = new T.Vector3();
-      this.sight = new T.Vector3();
-      this.shotSide = 0;
-      if (unit.id === 'titus') this.vulcan = new ZeonTracers(this);
-      this.visualState = {
-        id: unit.id,
-        vx: 0,
-        vz: 0,
-        y: 0,
-        yaw: 0,
-        guard: false,
-        shot: 0,
-        swing: 0,
-        combo: 0,
-        volley: 0,
-        pitch: 0,
-      };
-      this.loadModel().catch(() => {});
-    }
-    loadModel() {
-      if (!this.modelReady)
-        this.modelReady = import('./reinforcements/models.js')
-          .then(({pilotModel}) => pilotModel(unit.id))
-          .then((model) => {
-            this.externalModel = model;
-            const root = model.root;
-            root.name = 'campaign-' + unit.id;
-            root.traverse((n) => {
-              if (n.isMesh) {
-                n.castShadow = true;
-                n.receiveShadow = true;
-              }
-            });
-            this.rig.root.add(root);
-            if (model.gear.blade) {
-              this.edgeTrail = new Trail(this.scene, unit.id === 'arios' ? 0xafffad : 0xff83d3, 8);
-              this.own(this.edgeTrail.mesh);
-              this.edgeTrail.mesh.visible = false;
-              if (!this.attached) this.edgeTrail.mesh.removeFromParent();
-              this.edgeStart = new T.Vector3();
-              this.edgeEnd = new T.Vector3();
-            }
-            this.drawModel(0);
-            return model;
-          })
-          .catch((e) => {
-            this.modelReady = null;
-            throw e;
-          });
-      return this.modelReady;
-    }
+  class UnitPilot extends donor.cls {
     aimGun(shot = false) {
       // Aim the visible arms once per rendered pose. The donor can run this
       // hook several times per shot, which used to overwrite the shoulder
       // before its pose was retargeted onto a different skeleton.
-      if (!this.externalModel || (unit.id === 'char-zaku' && this.gunOut())) super.aimGun(shot);
-    }
-    muzzle(out, side) {
-      if (!this.externalModel || !out?.isVector3) return super.muzzle(out, side);
-      return this.externalModel.muzzle(out, typeof side === 'number' ? side : this.shotSide);
-    }
-    update(dt, act, input) {
-      this.vulcan?.update(dt);
-      super.update(dt, act, input);
-    }
-    reset() {
-      super.reset();
-      this.vulcan?.reset();
-      this.remoteMelee = this.remoteAim = undefined;
-      this.firePulse = 0;
-      if (this.edgeTrail) {
-        this.edgeTrail.hist.length = 0;
-        this.edgeTrail.mesh.visible = false;
-        this.edgeTrail.intensity = 0;
-      }
+      if (!this.externalModel) super.aimGun(shot);
     }
     // The original pilot still handles input and SP stocks. The new phases
     // supply their own flight and damage, independent of the donor's special.
@@ -192,6 +117,98 @@ function pilotEntry(unit, donor) {
       g.fx.muzzle(from, dir, rounds || shell ? 0xffb053 : 0xff99df, heavy || shell ? 1 : .48);
       g.audio.play(rounds ? 'mg' : shell ? 'bazooka' : 'rifle', {at:from, vol:heavy ? .7 : .44});
     }
+  }
+  return {Pilot: UnitPilot, cfg, guide, melee: combo.melee};
+}
+
+function pilotEntry(unit, donor) {
+  const close = closeKits.has(unit.kit);
+  const gun = gunName(unit.id, guns[unit.kit][0]);
+  const {Pilot, cfg, guide, melee} = combatKit(unit, donor, gun);
+  class CampaignPilot extends Pilot {
+    constructor(game) {
+      super(game);
+      this.moves = cfg.moves;
+      this.suit = {...this.suit, ...cfg, combatId: donor.id, pilot: donor.pilot, hover: hoverSuits.has(unit.id)};
+      this.rig.body.visible = false;
+      // World-space trails and afterimages from the invisible donor do not
+      // share the imported hand's transforms. Drop only those render objects.
+      const trails = [this.trail, ...Object.values(this.trails || {})].filter(Boolean);
+      const donorEffects = new Set([...trails.map((t) => t.mesh), this.ghosts].filter(Boolean));
+      this.owned = this.owned.filter((o) => !donorEffects.has(o));
+      for (const mesh of donorEffects) mesh.removeFromParent();
+      this.shotOrigin = new T.Vector3();
+      this.shotLine = new T.Vector3();
+      this.shotTarget = new T.Vector3();
+      this.sight = new T.Vector3();
+      this.shotSide = 0;
+      if (unit.id === 'titus') this.vulcan = new ZeonTracers(this);
+      this.visualState = {
+        id: unit.id,
+        vx: 0,
+        vz: 0,
+        y: 0,
+        yaw: 0,
+        guard: false,
+        shot: 0,
+        swing: 0,
+        combo: 0,
+        volley: 0,
+        pitch: 0,
+      };
+      this.loadModel().catch(() => {});
+    }
+    loadModel() {
+      if (!this.modelReady)
+        this.modelReady = import('./reinforcements/models.js')
+          .then(({pilotModel}) => pilotModel(unit.id))
+          .then((model) => {
+            this.externalModel = model;
+            const root = model.root;
+            root.name = 'campaign-' + unit.id;
+            root.traverse((n) => {
+              if (n.isMesh) {
+                n.castShadow = true;
+                n.receiveShadow = true;
+              }
+            });
+            this.rig.root.add(root);
+            if (model.gear.blade) {
+              this.edgeTrail = new Trail(this.scene, unit.id === 'arios' ? 0xafffad : 0xff83d3, 8);
+              this.own(this.edgeTrail.mesh);
+              this.edgeTrail.mesh.visible = false;
+              if (!this.attached) this.edgeTrail.mesh.removeFromParent();
+              this.edgeStart = new T.Vector3();
+              this.edgeEnd = new T.Vector3();
+            }
+            this.drawModel(0);
+            return model;
+          })
+          .catch((e) => {
+            this.modelReady = null;
+            throw e;
+          });
+      return this.modelReady;
+    }
+    muzzle(out, side) {
+      if (!this.externalModel || !out?.isVector3) return super.muzzle(out, side);
+      return this.externalModel.muzzle(out, typeof side === 'number' ? side : this.shotSide);
+    }
+    update(dt, act, input) {
+      this.vulcan?.update(dt);
+      super.update(dt, act, input);
+    }
+    reset() {
+      super.reset();
+      this.vulcan?.reset();
+      this.remoteMelee = this.remoteAim = undefined;
+      this.firePulse = 0;
+      if (this.edgeTrail) {
+        this.edgeTrail.hist.length = 0;
+        this.edgeTrail.mesh.visible = false;
+        this.edgeTrail.intensity = 0;
+      }
+    }
     drawModel(dt) {
       const m = this.externalModel;
       if (!m) return;
@@ -234,10 +251,10 @@ function pilotEntry(unit, donor) {
       });
       root.position.set(0, 0, 0);
       root.quaternion.copy(this.rig.body.quaternion);
-      m.pose(dt, this, s);
+      const hasFooting = m.pose(dt, this, s);
       if (this.state === 'intro') {
         root.position.y += this.pos.y + (this.sortieDeckHeight || 0) - m.floorY(true);
-      } else if (this.pos.y < 0.08) {
+      } else if (!hasFooting && this.pos.y < 0.08) {
         const deck = this.rig.root.position.y;
         if (hoverSuits.has(unit.id) && this.state === 'move') {
           const clearance = 0.06 + 0.08 * Math.min(1, Math.hypot(s.vx, s.vz) / this.run);
@@ -328,8 +345,8 @@ function pilotEntry(unit, donor) {
       ['J ×6', melee],
       ['K', guide.find(row => row[2] === 'C1')[1]],
       ['J K', guide.find(row => row[2] === 'C2')[1].split(' · ')[0]],
-      ['I', specials.guide[0][1].split(' · ')[0]],
-      ['Space + I', specials.guide[2][1].split(' · ')[0]],
+      ['I', guide.find(row => row[2] === 'SP')[1].split(' · ')[0]],
+      ['Space + I', guide.find(row => row[2] === 'SPA')[1].split(' · ')[0]],
     ],
     guide,
   };

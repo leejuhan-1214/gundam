@@ -17,10 +17,6 @@ const styles = {
     art('GN 협격 · 연사로 파고들어 양옆 베기', 'burst pass cut burst reverse cross'),
     art('녹색 선회 · 회전참과 양팔 연사', 'spin pair cross pair spin burst pair'),
     art('급강하 소사 · 양팔 사격 후 돌진 베기', 'pair burst pair burst pair pass', 'flyby')),
-  'char-zaku':set(0xff936e, 'hawk',
-    art('붉은 삼연격 · 어깨 돌진과 히트 호크 후 발차기', 'ram cut kick pass reverse kick'),
-    art('혜성 추격 · 머신건 소사 후 회전 찍기', 'burst burst pass kick lift spin smash'),
-    art('유성 킥 · 급강하 발차기와 연속 도끼질', 'kick cut reverse lift cut smash', 'dive')),
   dom:set(0xffbc75, 'saber',
     art('호버 돌파 · 바주카 후 히트 사벨 회전참', 'shell ram pass reverse cross spin'),
     art('중포 압박 · 좌우 활주 포격 후 몸통 박치기', 'shell driftL driftR shell driftL driftR ram'),
@@ -301,12 +297,8 @@ function discharge(hero, a, port, lane, target, color, damage, finish) {
   // Most of the shot is spent at the first impact so aerial salvos can
   // clear a formation even when the narrow direct shot only hits one suit.
   const direct=damage*.28;
-  if(hero.suit.id==='char-zaku' && hero.bullets){
-    hero.bullets.fire(from,dir,{kind:'mg',sp:true,dmg:direct});
-  }else{
-    const width=a.heavy?1.3:a.kind==='bits' ? .44 : .76;
-    g.projectiles.heroBeam(hero,from,dir,{sp:true,dmg:direct,kb,up,r:width,w:width*1.48,speed:132,max:.38});
-  }
+  const width=a.heavy?1.3:a.kind==='bits' ? .44 : .76;
+  g.projectiles.heroBeam(hero,from,dir,{sp:true,dmg:direct,kb,up,r:width,w:width*1.48,speed:132,max:.38});
   beamImpact(hero,from,dir,48,a.heavy?1.3:.56,a.radius+1.8,damage-direct,color);
 }
 
