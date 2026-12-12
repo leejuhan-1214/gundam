@@ -2,6 +2,7 @@
 // windows, boosts, stock spending, and co-op pose stream on their field rigs.
 import * as T from 'three';
 import {Hero} from 'dwg-original/src/game/hero.js';
+import {sightPoint} from './arm-motion.js';
 import {Trail} from 'dwg-original/src/fx/fx.js';
 import {P} from 'dwg-original/src/core/rig.js';
 import {assaultDef, zakuDef} from './definitions.js';
@@ -181,8 +182,9 @@ export class ZeonHero extends Hero {
     this.gunAim ||= new T.Vector3();
     // Re-read the articulated muzzle after each turn, including close targets
     // for which moving the shoulder changes the line of sight appreciably.
+    const sight=this.armMotion ? sightPoint(this,this.armMotion.point,this.point.x,this.point.y,this.point.z) : this.point;
     for (let i=0;i<3;i++) {
-      this.gunAim.subVectors(this.point,this.from).normalize();
+      this.gunAim.subVectors(sight,this.from).normalize();
       this.aimGun(true);
       this.muzzle(this.from);
     }

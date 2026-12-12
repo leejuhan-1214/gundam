@@ -90,6 +90,8 @@ const clutch=stroke({torso:[-.10,.46,0],uArmL:[-.89,.2,.46],fArmL:[-1.4,0,0]},
   arc(3.3,105),{weapon:'claw',lead:.11,impact:.24,dur:.51,step:.65,kb:.3,dmg:12});
 strokes.clutch=clutch;
 const grips = {
+  head:{...brace,head:[.06,0,0],torso:[.06,0,0],uArmR:[-.34,0,-.5],uArmL:[-.34,0,.5]},
+  back:{...brace,y:-.22,torso:[.34,0,0],head:[-.26,0,0],uArmR:[-.48,0,-.52],uArmL:[-.48,0,.52]},
   rifle:{torso:[.05,-.48,0],uArmR:[-1.48,0,-.03],fArmR:[-.12,0,0],hand:[1.56,0,0]},
   sniper:{...kneel,...secondHand,y:-.42,torso:[.29,-.48,.05],uArmR:[-1.05,0,-.12],fArmR:[-.66,0,0],hand:[1.52,0,0],head:[.03,-.32,.08]},
   cannon:{...brace,...secondHand,y:-.18,torso:[.26,-.17,0],uArmR:[-.65,0,-.40],fArmR:[-1.16,0,0],hand:[1.71,0,0]},
@@ -130,8 +132,8 @@ const shotOverride = {
 function keyed(keys,stance,scale) {
   return new Clip(keys.map(([t,p,e])=>({t:t*scale,p,e})),stance);
 }
-function meleeMove(key,suit,stance,heavy) {
-  const s=strokes[key], scale=(heavy ? 1.12 : 1)/suit.speed;
+function meleeMove(key,suit,stance,heavy,s=strokes[key]) {
+  const scale=(heavy ? 1.12 : 1)/suit.speed;
   const wind={...footing,...s.wind}, end={...footing,...s.end};
   const last=s.follow ? {...footing,...s.follow} : end;
   const keys=[[0,ready],[s.lead,wind],[s.impact,end,'snap']];
@@ -154,8 +156,7 @@ function meleeMove(key,suit,stance,heavy) {
     wpn:[[0,s.weapon||suit.melee]],hits,ev,strafe,clip:keyed(keys,stance,scale),
     lunge:[[0,0],[s.lead*scale,.04],[s.impact*scale,s.step],[s.dur*scale,s.step*1.1]]};
 }
-function rangedMove(key,id,suit,stance,heavy) {
-  const mode=fireModes[key];
+function rangedMove(key,id,suit,stance,heavy,mode=fireModes[key]) {
   let spec={...mode};
   if (!mode.kind) {
     const primary=shotOverride[id] || {};
@@ -202,7 +203,7 @@ function rangedMove(key,id,suit,stance,heavy) {
 }
 const attackNames = {
   ...Object.fromEntries(Object.entries(signatures).map(([key,move])=>[key,move.label])),
-  bellyBeam:'복부 입자포',
+  clutch:'적 붙잡기',bellyBeam:'복부 입자포',
   cut:'횡베기',back:'되돌려 베기',snap:'속공',thrust:'찌르기',rise:'올려베기',cleave:'내려베기',hook:'걸어 베기',shield:'실드 타격',
   kick:'발차기',heel:'회전 뒤차기',jab:'근접 타격',smash:'강타',
   rake:'당겨 베기',cross:'교차 베기',twin:'양손 연격',spin:'회전 베기',rushcut:'돌진 베기',lunge:'돌진 찌르기',
@@ -216,7 +217,7 @@ const routes={
   sazabi:[['토마호크 역날 연격','hook rake'],['붙잡아 확산 사격','clutch spread'],['판넬 포위망','aperture spread'],['실드 돌파','shield rushcut'],['공중 토마호크 회전','back spin']],
   'gundam-f91':[['사벨 대각선 연격','snap back thrust'],['선회 베스바','heel vsbr'],['베스바·빔 런처 전환 사격','vsbr beamLauncher'],['고속 관통 찌르기','rushcut lunge'],['공중 베스바 추격','rise vsbr']],
   sinanju:[['방패·빔 액스 연무','shield hook rake'],['유탄 추격','kick grenade'],['포구 밀착 유탄','clutch grenade'],['가속 회전 베기','rushcut spin'],['공중 역날 유탄','rake grenade']],
-  'hi-nu':[['사벨 찌르기·되베기','thrust back'],['바주카 대공 추격','rise shell'],['핀 판넬 교차 포화','crossfire shot'],['후퇴 사격·돌진 찌르기','dashshot lunge'],['공중 핀 판넬 협공','cut aperture']],
+  'hi-nu':[['사벨 찌르기·되베기','thrust back'],['바주카 대공 추격','rise shell'],['핀 판넬 교차 포화','crossfire shot'],['전진 사격·돌진 찌르기','dashshot lunge'],['공중 핀 판넬 협공','cut aperture']],
   'gundam-mk-ii':[['방패 밀치기·찌르기','shield thrust'],['붙잡아 라이플 점사','clutch burst'],['무릎치기·하이퍼 바주카','heelLift shell'],['발차기·전진 사격','kick dashshot'],['공중 방패치기·포격','shield shell']],
   'zeta-gundam':[['리버스 사벨 연격','thrust back rise'],['유탄 띄우기·사벨 쇄도','grenade lunge'],['롱 빔 사격·찌르기','pierce thrust'],['가속 사벨 돌파','lunge rushcut'],['공중 나선 추격','spin grenade']],
   'gundam-alex':[['빠른 주먹·사벨 연격','jab snap back'],['붙잡아 개틀링 연사','clutch wrist'],['양팔 개틀링 제압','storm wrist'],['근접 돌파·개틀링','shield wrist'],['공중 회전차기·연사','heel wrist']],
@@ -226,7 +227,15 @@ const routes={
   virtue:[['중량 사벨 파쇄','cleave smash'],['붙잡아 GN 바주카 사격','clutch cannon'],['GN 캐논·바주카 일제사','battery cannon'],['중량 돌진·집속 사격','shield cannon'],['공중 GN 캐논 제압','cut battery']],
 };
 
-function appendMotion(phases) {
+// Other rigs use the same phase clock and contact windows, with their own
+// steps, ranged patterns and equipment. Each call creates fresh hit/shot data.
+export function attackPhase(key,suit,stance,mode) {
+  return mode ? rangedMove(key,suit.id,suit,stance,false,mode)
+    : meleeMove(key,suit,stance,false,suit.strokes?.[key]);
+}
+export {attackNames};
+
+export function appendMotion(phases) {
   const keys=[],hits=[],shots=[],wpn=[],lunge=[],strafe=[[0,0]],ev=[],tomahawk=[];
   let t=0,distance=0,sideDistance=0,turn=0,chain=0,grip=null;
   for(let i=0;i<phases.length;i++){
@@ -335,25 +344,55 @@ export function archiveAttacks(id) {
   const suit=suits[id];
   if(!suit) throw Error('Unknown archive pilot: '+id);
   const stance=poseFrom(ready);
-  const patterns=routes[id];
-  const attackGuide=[['J J J J J J',suit.normal.map(key=>attackNames[key]).join(' → '),'N'],
-    ['K',suit.rangedLabel+' 사격 · 연타로 최대 5회','C1'],['K J',patterns[0][0],'X0']];
-  if(id==='sazabi'){
-    attackGuide[0][1]='오른쪽 빔 날 → 실드 타격 → 왼쪽 날 연격 → 양쪽 날 → 긴 중앙 빔';
-  }
-  const label=string=>string.split(' ').map(key=>attackNames[key]).join(' → ');
-  branches[id].slice(0,5).forEach((combo,i)=>{
+  const patterns=routes[id], branch=branches[id];
+  const names=id==='sazabi'?{...attackNames,axeReturn:'토마호크 역회전'}:attackNames;
+  const label=string=>string.split(' ').map(key=>names[key]).join(' → ');
+  const normal=id==='sazabi'
+    ? '오른날 올려베기 → 실드 치기 → 왼날 되베기 → 당겨 베기 → 양날 걸기 → 중앙 빔 내려찍기'
+    : suit.normal.map(key=>attackNames[key]).join(' → ');
+  const charge={
+    sazabi:'판넬 6기로 여러 방향에서 포격한다',
+    'gundam-f91':'빔 라이플을 충전해 관통 빔을 쏜다',
+    sinanju:'자세를 낮추고 빔 라이플로 강한 한 발을 쏜다',
+    'hi-nu':'핀 판넬 6기로 교차 사격한다',
+    'gundam-mk-ii':'전진하며 빔 라이플을 두 번 쏜다',
+    'zeta-gundam':'하이퍼 메가 런처로 관통 사격한다',
+    'gundam-alex':'양팔 개틀링을 번갈아 9발 쏜다',
+    'gundam-ez8':'한쪽 무릎을 꿇고 기관총으로 3점사한다',
+    'gundam-ground-type':'무릎을 꿇고 180mm 캐논으로 포격한다',
+    'ex-s-gundam':'빔 스마트건으로 관통 사격한다',
+    virtue:'GN 바주카로 고출력 관통 빔을 쏜다',
+  };
+  const shotCount=shotOverride[id]?.count;
+  const ranged=id==='gundam-ez8'?'기관총':suit.rangedLabel;
+  const shot=shotCount?ranged+' '+shotCount+(id==='sazabi'?'발 확산 사격':'점사'):ranged+' 사격';
+  const attackGuide=[
+    ['J J J J J J',normal,'N'],
+    ['K',shot+' · 연타로 최대 5회','C1'],
+    ['K J',patterns[0][0]+' · 기본 6타나 충전 사격 뒤에도 J로 연결','X0'],
+    ['K K J / B K J',patterns[3][0]+' · 2~5회 연속 사격 또는 돌진 차지 후 추격','X3'],
+    ['K 길게',charge[id],'CS'],
+  ];
+  branch.slice(0,5).forEach((combo,i)=>{
     const prefix=Array(i+1).fill('J').join(' ')+' K';
     const j=[0,3,0,3,4][i],k=[1,2,1,2,2][i];
     const action=id==='sazabi' && i===4?'긴 중앙 빔으로 내려찍기 → 복부 입자포':label(combo);
-    attackGuide.push([prefix,action+' · J '+patterns[j][0]+' / K '+patterns[k][0],'C'+(i+2)]);
+    attackGuide.push([prefix,action+' · J '+patterns[j][0].replace(/^공중 /,'')+' / K '+patterns[k][0],'C'+(i+2)]);
   });
-  attackGuide.push(['J J J J J J K',patterns[2][0],'X2'],['K 길게',suit.rangedLabel+' 차지 사격','CS'],
-    ['B J', '부스트 연격 · J 연타로 '+patterns[3][0],'DA'],['B K',label(branches[id][8]),'DC'],['B K J',patterns[3][0],'X3'],
-    ['U J J',label(branches[id].slice(5,7).join(' ')),'JA2'],['U K',label(branches[id][7]),'JC'],
-    ['U J K / U K K',patterns[4][0],'AX']);
+  attackGuide.push(
+    ['J K K',patterns[1][0]+' · '+label(patterns[1][1]),'X1'],
+    ['J J J J J J K',patterns[2][0]+' · '+label(patterns[2][1]),'X2'],
+    ['J J J J J K J',label(patterns[4][1]),'X4'],
+    ['B J','돌진하며 '+attackNames[suit.normal[0]]+' · 연타로 최대 6회 반복','DA'],
+    ['B J J J J J J J',patterns[3][0]+' · K로 '+patterns[2][0],'DAF'],
+    ['B K / B J K',label(branch[8])+' · J '+patterns[3][0]+' / K '+patterns[2][0],'DC'],
+    ['U J',label(branch[5]),'JA'],
+    ['U J J / U K J',label(branch[6])+' · 높이가 충분할 때 첫 공중 공격 뒤에 연결','JA2'],
+    ['U K',label(branch[7]).replace('무릎쏴','캐논 사격'),'JC'],
+    ['U J K / U K K',patterns[4][0]+' · '+label(patterns[4][1])+' · 공중 2타 뒤에도 K로 연결','AX']
+  );
   let moves;
-  const result={stance,meleeLabel:suit.meleeLabel,rangedLabel:suit.rangedLabel,meleeWeapon:suit.melee,
+  const result={stance,meleeLabel:suit.meleeLabel,rangedLabel:ranged,meleeWeapon:suit.melee,
     rangedWeapon:suit.gun,attackGuide,get moves(){return moves??=compileMoves(id,suit,stance);}};
   cached.set(id,result);
   return result;

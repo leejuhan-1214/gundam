@@ -1,3 +1,4 @@
+import {ArmMotion, sightPoint} from './arm-motion.js';
 import {nativeSpecialMove,nativeSpecialCue,moveNativeFlier,fireAirTank,specialLabels} from './sortie-specials.js';
 import {comboCue} from './combo-effects.js';
 import {nativeAirFollowUp,nativeAirLabel,nativeComboMove} from './native-combos.js';
@@ -146,8 +147,32 @@ export function withGundamPower(entry) {
       if(this.gaitSpec)this.gaitSpec={...this.gaitSpec,speed:cfg.run};
     }
     update(dt,act,input){
+      if(this.suit.id===entry.id && this.gaitSpec) {
+        this.armMotion ??= new ArmMotion(this.rig.nodes);
+        this.armMotion.begin(dt,this);
+      }
       this.jumpSpecial=!!act.musou && (act.jump||this.state==='air'||(this.state==='attack'&&this.move?.isAir));
       super.update(dt,act,input);
+    }
+    aimGunTo(x,y,z,out) {
+      if(!this.armMotion)return super.aimGunTo(x,y,z,out);
+      const p=sightPoint(this,this.armMotion.point,x,y,z);
+      return super.aimGunTo(p.x,p.y,p.z,out);
+    }
+    aimGun(shot=false) {
+      const arms=this.armMotion;
+      if(!arms)return super.aimGun(shot);
+      const raised=this.gunOut();
+      if(raised){
+        const yaw=this.aimYaw, direction=this.gunAim;
+        arms.aim(this);
+        super.aimGun(shot);
+        this.aimYaw=yaw;
+        this.gunAim=direction;
+      }
+      // A stale gunAim during the return to a walk used to tug the shoulder
+      // back towards the previous target, even if a new attack had started.
+      if(raised || this.state==='move' || this.state==='air')arms.settle(this,raised);
     }
     spPhase(name,dir,again){
       if(name==='SP_IN'&&this.takeoff!==null&&this.takeoff!==undefined){
@@ -247,10 +272,11 @@ export function withGundamPower(entry) {
   const labels=specialLabels[entry.id];
   let guide=entry.guide;
   const airLabel=nativeAirLabel(entry.id);
-  if(airLabel)guide=guide?.map(row=>row[2]==='JA'?['U J J',airLabel,'JA2','new']:row);
+  if(airLabel)guide=guide?.flatMap(row=>row[2]==='JA'?[row,['U J J / U K J',airLabel,'JA2','new']]:[row]);
   if(labels){
-    const old=(guide||[]).filter(row=>!['S','U S'].includes(row[0]));
-    guide=[...old,['S',labels[0],'SP','new'],['U S',labels[1],'SPA','new']];
+    const attacks=guide.filter(row=>!['SP','SPA','SPC'].includes(row[2]));
+    const held=guide.filter(row=>row[2]==='SPC');
+    guide=[...attacks,['S',labels[0],'SP','new'],...held,['U S',labels[1],'SPA','new']];
   }
   const listed=labels?[...entry.moves.filter(([key])=>key!=='SP'),['I',labels[0]],['Space + I',labels[1]]]:entry.moves;
   return {...entry,cls,guide,moves:listed,...(entry.cfg?{cfg}:{}),stats:cardStats(entry,cfg)};

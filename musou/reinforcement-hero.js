@@ -1,4 +1,8 @@
 import * as T from 'three';
+import {Hero, curve} from 'dwg-original/src/game/hero.js';
+import {reinforcementCombos} from './reinforcement-combos.js';
+import {reinforcementSpecials, specialTick, specialEvent} from './reinforcement-specials.js';
+import {sightPoint} from './arm-motion.js';
 import {Trail} from 'dwg-original/src/fx/fx.js';
 import {ZeonTracers} from './zeon-tracers.js';
 import {gunName} from './reinforcements/equipment.js';
@@ -18,21 +22,19 @@ const donors = {
 };
 
 function pilotEntry(unit, donor) {
-  const close = closeKits.has(unit.kit),
-    remote = unit.kit === 'remote' || unit.kit === 'wire';
-  const gun = gunName(unit.id, guns[unit.kit][0]),
-    melee = close
-      ? guns[unit.kit][0]
-      : unit.id === 'char-zaku'
-        ? '히트 호크'
-        : unit.kit === 'bazooka'
-          ? '히트 사벨'
-          : '근접 연격';
-  let bazookaMoves;
+  const close = closeKits.has(unit.kit);
+  const gun = gunName(unit.id, guns[unit.kit][0]);
+  const combo = reinforcementCombos(unit, donor.cfg, gun);
+  const specials = reinforcementSpecials(unit.id, donor.cfg.stance);
+  const moves = {...combo.moves, ...specials.moves};
+  const cfg = {...donor.cfg, id:unit.id, guns:['gun','rifle'], moves};
+  const guide = [...combo.guide, ...specials.guide];
+  const melee = combo.melee;
   class CampaignPilot extends donor.cls {
     constructor(game) {
       super(game);
-      this.suit = {...this.suit, id: unit.id, combatId: donor.id, pilot: donor.pilot, hover: hoverSuits.has(unit.id)};
+      this.moves = moves;
+      this.suit = {...this.suit, ...cfg, combatId: donor.id, pilot: donor.pilot, hover: hoverSuits.has(unit.id)};
       this.rig.body.visible = false;
       // World-space trails and afterimages from the invisible donor do not
       // share the imported hand's transforms. Drop only those render objects.
@@ -40,22 +42,10 @@ function pilotEntry(unit, donor) {
       const donorEffects = new Set([...trails.map((t) => t.mesh), this.ghosts].filter(Boolean));
       this.owned = this.owned.filter((o) => !donorEffects.has(o));
       for (const mesh of donorEffects) mesh.removeFromParent();
-      if (unit.kit === 'bazooka') {
-        // Each machine-gun burst in the motion becomes a single barrel discharge.
-        bazookaMoves ??= Object.fromEntries(
-          Object.entries(this.moves).map(([name, move]) => {
-            if (!move.shots?.length) return [name, move];
-            const shots = [];
-            for (const shot of move.shots) {
-              const last = shots.at(-1);
-              if (last && shot.t - last.t < 0.22 && !shot.heavy && !last.heavy) last.dmg += shot.dmg ?? 10;
-              else shots.push({...shot, dmg: shot.dmg ?? 10});
-            }
-            return [name, {...move, shots}];
-          })
-        );
-        this.moves = bazookaMoves;
-      }
+      this.shotOrigin = new T.Vector3();
+      this.shotLine = new T.Vector3();
+      this.shotTarget = new T.Vector3();
+      this.sight = new T.Vector3();
       this.shotSide = 0;
       if (unit.id === 'titus') this.vulcan = new ZeonTracers(this);
       this.visualState = {
@@ -106,9 +96,10 @@ function pilotEntry(unit, donor) {
       return this.modelReady;
     }
     aimGun(shot = false) {
-      super.aimGun(shot);
-      if (unit.id !== 'char-zaku' && shot && this.externalModel && this.gunAim)
-        this.externalModel.gear.aim(this.gunAim, 1, this.shotSide);
+      // Aim the visible arms once per rendered pose. The donor can run this
+      // hook several times per shot, which used to overwrite the shoulder
+      // before its pose was retargeted onto a different skeleton.
+      if (!this.externalModel || (unit.id === 'char-zaku' && this.gunOut())) super.aimGun(shot);
     }
     muzzle(out, side) {
       if (!this.externalModel || !out?.isVector3) return super.muzzle(out, side);
@@ -121,95 +112,85 @@ function pilotEntry(unit, donor) {
     reset() {
       super.reset();
       this.vulcan?.reset();
-      this.remoteMelee = undefined;
+      this.remoteMelee = this.remoteAim = undefined;
+      this.firePulse = 0;
       if (this.edgeTrail) {
         this.edgeTrail.hist.length = 0;
         this.edgeTrail.mesh.visible = false;
         this.edgeTrail.intensity = 0;
       }
     }
+    // The original pilot still handles input and SP stocks. The new phases
+    // supply their own flight and damage, independent of the donor's special.
+    set spPower(value) { this.stockMultiplier = value; }
+    get spPower() { return this.stockMultiplier ?? 1; }
+    advanceSpecial(dt, act, dir, input) {
+      Hero.prototype.updateMusou.call(this, dt, act, dir, input);
+    }
+    moveEvent(name, arg) {
+      if (name === 'unit-special') specialEvent(this, arg);
+      else super.moveEvent(name, arg);
+    }
+    onMoveTick(move, t, prev, dt) {
+      super.onMoveTick(move, t, prev, dt);
+      if (move.sp) specialTick(this, move, t, prev, dt);
+      if (move.strafe) {
+        const delta = curve(move.strafe, t) - curve(move.strafe, prev);
+        const steps = Math.ceil(Math.abs(delta) / .34);
+        for (let i = 0; i < steps; i++) {
+          const x = this.pos.x + Math.cos(this.heading) * delta / steps;
+          const z = this.pos.z - Math.sin(this.heading) * delta / steps;
+          if (this.game.world.blocked(x, z, this.radius)) break;
+          this.pos.x = x;
+          this.pos.z = z;
+        }
+      }
+    }
     fire(shot) {
-      if (!this.externalModel) return super.fire(shot);
-      this.firePulse = 0.18;
-      this.shotSide =
-        shot.side === 'L'
-          ? 1
-          : shot.side === 'R'
-            ? 0
-            : typeof shot.side === 'number'
-              ? shot.side
-              : (this.shotSide + 1) % 2;
-      if (this.vulcan && (this.moveName === 'C1' || this.moveName === 'C1R' || shot.kind === 'rifle')) {
-        const from = this.muzzle(new T.Vector3());
-        const target = this.aimAt(this.aimYaw, 37, 0.65);
-        const at = target?.pos || target;
-        const dir = at
-          ? new T.Vector3(at.x, (at.y || 0) + 1.45, at.z).sub(from).normalize()
-          : new T.Vector3(Math.sin(this.aimYaw), 0, Math.cos(this.aimYaw));
-        this.vulcan.fire(from, dir, {kind: 'mg', dmg: 16});
-        this.game.fx.muzzle(from, dir, 0xffb053, 0.48);
-        this.game.audio.play('mg', {at: from, vol: 0.55});
-        return;
+      const g = this.game;
+      this.firePulse = .18;
+      this.shotSide = shot.side ?? 0;
+      this.rig.root.position.copy(this.pos);
+      this.rig.root.rotation.y = this.heading;
+      const remote = shot.kind === 'remote';
+      const from = remote && this.externalModel?.remoteMuzzle
+        ? this.externalModel.remoteMuzzle(this.shotOrigin, shot.port)
+        : this.muzzle(this.shotOrigin, this.shotSide);
+      const reach = shot.kind === 'rail' ? 70 : 40;
+      const enemy = this.aimAt(this.aimYaw, reach, remote ? Math.PI : 1.28);
+      const target = enemy?.pos || enemy;
+      const point = this.shotTarget;
+      if (target) point.set(target.x, (target.y || 0) + 1.65, target.z);
+      else {
+        const d = this.move.isAir ? 11 : reach;
+        point.set(this.pos.x + Math.sin(this.aimYaw)*d, this.move.isAir ? .45 : from.y,
+          this.pos.z + Math.cos(this.aimYaw)*d);
       }
-      if (unit.kit === 'bazooka') {
-        const from = this.muzzle(this.from);
-        const target = this.aimAt(this.aimYaw, 40, 0.75),
-          at = target?.pos || target;
-        const dir = this.line.set(Math.sin(this.aimYaw), 0, Math.cos(this.aimYaw));
-        if (at)
-          dir
-            .set(at.x, (at.y || 0) + 1.6, at.z)
-            .sub(from)
-            .normalize();
-        if (shot.down && !at) dir.set(dir.x, -0.42, dir.z).normalize();
-        this.game.projectiles.shell(this, from, dir, {
-          dmg: shot.dmg,
-          speed: 56,
-          fuse: 0.7,
-          r: 2.1,
-          kb: 4,
-          up: 2.8,
-          big: !!shot.heavy,
-          sp: this.state === 'musou',
-          sound: 'cboom',
+      const dir = this.shotLine.subVectors(point, from).normalize();
+      if (shot.ang) dir.applyAxisAngle(T.Object3D.DEFAULT_UP, shot.ang);
+      if (!remote) {
+        this.gunAim ??= new T.Vector3();
+        sightPoint(this, this.sight, point.x, point.y, point.z);
+        this.gunAim.subVectors(this.sight, from).normalize();
+      }
+      const shell = shot.kind === 'shell', heavy = shot.heavy;
+      const rounds = shot.kind === 'round' || shot.kind === 'mg';
+      if (rounds) {
+        (this.vulcan || this.bullets).fire(from, dir, {...shot, kind:'mg'});
+      } else if (shell) {
+        g.projectiles.shell(this, from, dir, {
+          speed:60, fuse:.74, r:heavy ? 3.7 : 2.45, dmg:shot.dmg, kb:5, up:3,
+          big:!!heavy, lite:!heavy, sound:'cboom',
         });
-        this.game.fx.muzzle(from, dir, 0xffbc6b, 0.9);
-        this.game.audio.play('bazooka', {at: from, vol: 0.7});
-        return;
+      } else {
+        g.projectiles.heroBeam(this, from, dir, {
+          dmg:shot.dmg, kb:heavy ? 6 : 2, up:heavy ? 3 : .5, w:heavy ? 1.42 : .78,
+          r:heavy ? .94 : .58, speed:shot.kind === 'rail' ? 158 : 112, max:.5,
+          pierce:shot.pierce, big:!!heavy,
+        });
       }
-      if (close) {
-        const g = this.game,
-          dir = new T.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
-        const from = this.externalModel.joints.hand.getWorldPosition(new T.Vector3());
-        const reach = unit.kit === 'dragon' ? 7 : 4.8;
-        const pos = from.clone().addScaledVector(dir, reach * 0.4);
-        g.combat.aoe(
-          this,
-          pos.x,
-          pos.y,
-          pos.z,
-          reach * 0.58,
-          shot?.heavy ? 34 : 17,
-          3,
-          shot?.heavy ? 3 : 0,
-          ++g.projectiles.serial,
-          false,
-          this.state === 'musou'
-        );
-        g.fx.ring(pos, 0.35, reach * 0.56, unit.kit === 'impact' ? 0xff88ec : 0xffda9a, 0.22, pos.y, [0, 0]);
-        return;
-      }
-      if (remote && this.state === 'musou' && this.externalModel.remoteMuzzle) {
-        const from = this.externalModel.remoteMuzzle(new T.Vector3(), (this.remoteShot = (this.remoteShot || 0) + 1));
-        const target = this.aimAt(this.heading, 65, Math.PI);
-        const at = target?.pos || target;
-        const dir = at
-          ? new T.Vector3(at.x, (at.y || 0) + 1.3, at.z).sub(from).normalize()
-          : new T.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
-        this.game.projectiles.heroBeam(this, from, dir, {sp: true, dmg: 15, kb: 1, up: 0});
-        return;
-      }
-      return super.fire(shot);
+      g.fx.muzzle(from, dir, rounds || shell ? 0xffb053 : 0xff99df, heavy || shell ? 1 : .48);
+      g.audio.play(rounds ? 'mg' : shell ? 'bazooka' : 'rifle', {at:from, vol:heavy ? .7 : .44});
     }
     drawModel(dt) {
       const m = this.externalModel;
@@ -219,17 +200,16 @@ function pilotEntry(unit, donor) {
         move = this.move,
         progress = move?.dur ? Math.min(1, Math.max(0, this.moveT / move.dur)) : 0;
       const inMove = this.state === 'attack' || this.state === 'musou',
-        hasMeleeWeapon = ['saber', 'dual', 'axe', 'hawk', 'claw', 'mace'].includes(this.wpn),
-        gunPhase =
-          !hasMeleeWeapon &&
-          (this.firePulse > 0 ||
-            this.gunOut() ||
-            move?.rifle ||
-            move?.shot ||
-            (!move?.hits?.length && !!move?.shots?.length)),
-        melee =
-          this.remoteMelee ??
-          (inMove && (hasMeleeWeapon || (!gunPhase && (close || !!move?.hits?.length || !!move?.cuts?.length)))),
+        weapon = inMove && move ? this.weaponAt(move, this.moveT) : null,
+        gunPhase = inMove && (weapon === 'gun' || weapon === 'rifle' ||
+          (!weapon && (move?.rifle || move?.shot || (!move?.hits?.length && !!move?.shots?.length)))),
+        plan = move?.performance,
+        bits = unit.id === 'qubeley' && gunPhase && (plan
+          ? plan.beats[Math.floor(this.moveT / plan.step)]?.kind === 'bits'
+          : move?.remote && (move.shots.find(shot => shot.t >= this.moveT) || move.shots.at(-1))?.kind === 'remote'),
+        melee = this.remoteMelee ?? (inMove && (weapon
+          ? ['saber', 'dual', 'axe', 'hawk', 'claw', 'mace'].includes(weapon)
+          : !gunPhase && (close || !!move?.hits?.length || !!move?.cuts?.length))),
         swing = unit.id === 'char-zaku' ? inMove && (close || !!move?.hits?.length || !!move?.cuts?.length) : melee;
       this.firePulse = Math.max(0, (this.firePulse || 0) - dt);
       Object.assign(s, {
@@ -238,9 +218,11 @@ function pilotEntry(unit, donor) {
         y: this.pos.y,
         yaw: this.heading,
         guard: this.state === 'braced',
-        pitch: Math.asin(T.MathUtils.clamp(this.gunAim?.y || 0, -1, 1)),
-        aimYaw: this.gunAim ? Math.atan2(this.gunAim.x, this.gunAim.z) : (this.aimYaw ?? this.heading),
-        aiming: !melee && !!gunPhase,
+        pitch: this.remoteAim?.[1] ?? Math.asin(T.MathUtils.clamp(this.gunAim?.y || 0, -1, 1)),
+        aimYaw: this.remoteAim?.[0] ?? (this.gunAim ? Math.atan2(this.gunAim.x, this.gunAim.z) : (this.aimYaw ?? this.heading)),
+        aiming: !melee && !!gunPhase && !bits,
+        unarmed: weapon === 'claw',
+        moving: ['move', 'air', 'sprint', 'boost'].includes(this.state),
         melee,
         intro: this.state === 'intro',
         progress,
@@ -248,8 +230,7 @@ function pilotEntry(unit, donor) {
         air: this.pos.y > 0.1,
         shot: this.firePulse,
         swing: swing ? 0.56 * (1 - progress) : 0,
-        combo: Math.max(0, Number(this.moveName?.match(/\d+$/)?.[0]) || 0),
-        volley: this.state === 'musou' ? 1 : 0,
+        volley: this.state === 'musou' || (inMove && move?.remote) ? 1 : 0,
       });
       root.position.set(0, 0, 0);
       root.quaternion.copy(this.rig.body.quaternion);
@@ -312,6 +293,7 @@ function pilotEntry(unit, donor) {
     applyNet(s, dt) {
       super.applyNet(s, dt);
       this.remoteMelee = s.meleeMode;
+      this.remoteAim = s.ra;
       if (this.vulcan) this.vulcan.replay(s.vulcan || [], 0);
       this.remoteVisualVelocity = s.rv;
       this.firePulse = s.rs || 0;
@@ -323,6 +305,7 @@ function pilotEntry(unit, donor) {
       const s = super.netState();
       s.rs = this.firePulse || 0;
       s.meleeMode = !!this.visualState.melee;
+      if (this.visualState.aiming) s.ra = [this.visualState.aimYaw, this.visualState.pitch];
       if (this.vulcan?.rounds.length) s.vulcan = this.vulcan.snapshot();
       s.moveTime = this.moveT;
       s.rv = [this.vel.x, this.vel.z];
@@ -331,7 +314,7 @@ function pilotEntry(unit, donor) {
   }
   return {
     ...donor,
-    cfg: {...donor.cfg, id: unit.id},
+    cfg,
     id: unit.id,
     cls: CampaignPilot,
     reinforcement: unit,
@@ -343,18 +326,12 @@ function pilotEntry(unit, donor) {
     role: unit.code + ' · ' + gun,
     moves: [
       ['J ×6', melee],
-      ['K', gun],
-      ['I', '지상 필살기'],
-      ['Space + I', '공중 필살기'],
+      ['K', guide.find(row => row[2] === 'C1')[1]],
+      ['J K', guide.find(row => row[2] === 'C2')[1].split(' · ')[0]],
+      ['I', specials.guide[0][1].split(' · ')[0]],
+      ['Space + I', specials.guide[2][1].split(' · ')[0]],
     ],
-    guide: [
-      ['J J J J J J', melee, 'N'],
-      ['K', gun, 'C1'],
-      ['J K', '띄우기', 'C2'],
-      ['J J K', '연계 공격', 'C3'],
-      ['S', '지상 필살기', 'SP'],
-      ['U S', '공중 필살기', 'SPA'],
-    ],
+    guide,
   };
 }
 export function campaignReinforcements(existing) {

@@ -2,7 +2,7 @@
 // contact, the launch cutscene and network puppets. Only the selected suits load.
 import {
   BufferGeometry, Color, DataTexture, EquirectangularReflectionMapping, Float32BufferAttribute,
-  Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, RGBAFormat, SRGBColorSpace, Vector3,
+  Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RGBAFormat, SRGBColorSpace, Vector3,
 } from 'three';
 
 import {frameShape,bindFrame} from './archive-joint-frame.js';
@@ -195,13 +195,21 @@ export function bindArchiveArmor(rig, shadows = true) {
   let rifleGrip=null, showRifle=true, aimRifle=false;
   const axis = bind.$rifleAxis && new Vector3(...bind.$rifleAxis).normalize();
   const muzzle = bind.$rifleMuzzle && new Vector3(...bind.$rifleMuzzle);
-  function positionRifle() {
+  // The imported fingers were modeled around the rifle grip. Rotate them
+  // with that grip instead of rotating the rifle out of a motionless fist.
+  const fist = axis && new Group();
+  const raised = axis && new Quaternion().setFromUnitVectors(axis, forward);
+  if (fist) rig.nodes.hand.add(fist);
+  function positionRifle(dt) {
     if (!rifleGrip) return;
     rifleGrip.visible=showRifle;
     // The native aim layer turns the wrist's +Z towards the target. At rest,
     // leave the barrel at the angle authored in the original model.
-    if (aimRifle && axis) rifleGrip.quaternion.setFromUnitVectors(axis,forward);
-    else rifleGrip.quaternion.identity();
+    if (!axis) return;
+    const target = aimRifle ? raised : lowered;
+    if (showRifle && dt != null) rifleGrip.quaternion.rotateTowards(target, 18 * dt);
+    else rifleGrip.quaternion.copy(target);
+    fist.quaternion.copy(rifleGrip.quaternion);
   }
   function materialFor(source) {
     if (!palette.has(source)) {
@@ -234,7 +242,8 @@ export function bindArchiveArmor(rig, shadows = true) {
           rig.nodes.hand.add(rifleGrip);
           positionRifle();
         }
-        (p.mount ? mounted.group(p.mount) : p.rifle ? rifleGrip : rig.nodes[p.bone]).add(mesh);
+        const bone = fist && p.bone === 'hand' ? fist : rig.nodes[p.bone];
+        (p.mount ? mounted.group(p.mount) : p.rifle ? rifleGrip : bone).add(mesh);
         elements.push(mesh);
       }
       jointFrame=bindFrame(rig,plates.frame,shadows);
@@ -282,9 +291,8 @@ export function bindArchiveArmor(rig, shadows = true) {
       mounted.update(state);
       const show = state.showOriginalRifle ?? (!state.weapon || ranged.has(state.weapon));
       const aim = state.aimOriginalRifle ?? (show && state.mode !== 'idle');
-      if (showRifle===show && aimRifle===aim) return;
       showRifle=show; aimRifle=aim;
-      positionRifle();
+      positionRifle(state.dt);
     },
     muzzle(out) {
       return rifleGrip?.visible && muzzle ? rifleGrip.localToWorld(out.copy(muzzle)) : null;
@@ -302,6 +310,7 @@ export function bindArchiveArmor(rig, shadows = true) {
   };
 }
 
+const lowered = new Quaternion();
 const flashColor = new Color(), flashLight = new Color();
 const forward = new Vector3(0,0,1);
 const ranged = new Set(['rifle','sniper','gatling','launcher','cannon','remote']);

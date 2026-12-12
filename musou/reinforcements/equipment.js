@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {bindArmPoses} from './animation.js';
 import {makeArchiveBlade} from '../archive-blades.js';
 
 const steel = new T.MeshStandardMaterial({color: 0x565e64, metalness: 0.65, roughness: 0.4});
@@ -6,11 +7,8 @@ const casing = new T.MeshStandardMaterial({color: 0x343c44, metalness: 0.5, roug
 const rim = new T.MeshStandardMaterial({color: 0xa6adb2, metalness: 0.7, roughness: 0.36});
 const bore = new T.MeshBasicMaterial({color: 0x0c1015});
 const scratch = new T.Vector3(),
-  other = new T.Vector3(),
   inverse = new T.Matrix4();
-const rotation = new T.Quaternion(),
-  basis = new T.Quaternion(),
-  undo = new T.Quaternion();
+const rotation = new T.Quaternion();
 const grips = {
   'zz-gundam': [-0.1, -0.16, 0.15],
   strike: [0, -0.05, 0.07],
@@ -72,12 +70,12 @@ function handMount(hand, position) {
 }
 // Fit a physical port into the actual shell surface, including angled temples
 // and forearms. The same terminal node is used by the muzzle flash and the shot.
-function insetPort(joint, sideY, upY, radius) {
+function insetPort(joint, sideY, upY, radius, axis = new T.Vector3(0, 0, 1)) {
   const boxes = new T.Box3(),
     meshes = [];
   joint.updateWorldMatrix(true, true);
   inverse.copy(joint.matrixWorld).invert();
-  joint.traverse((n) => {
+  joint.traverseVisible((n) => {
     if (!n.isMesh || n.userData.combatFx) return;
     for (let p = n.parent; p !== joint; p = p.parent)
       if (['hand', 'handL', 'HandR', 'HandL', 'head', 'torso'].includes(p.name)) return;
@@ -88,16 +86,17 @@ function insetPort(joint, sideY, upY, radius) {
   const point = new T.Vector3(
     T.MathUtils.lerp(boxes.min.x, boxes.max.x, sideY),
     T.MathUtils.lerp(boxes.min.y, boxes.max.y, upY),
-    boxes.max.z + 0.4
-  );
+    T.MathUtils.lerp(boxes.min.z, boxes.max.z, 0.6)
+  ).addScaledVector(axis, boxes.getSize(scratch).length());
   const ray = new T.Raycaster(
     joint.localToWorld(point.clone()),
-    new T.Vector3(0, 0, -1).applyQuaternion(joint.getWorldQuaternion(rotation))
+    axis.clone().negate().applyQuaternion(joint.getWorldQuaternion(rotation))
   );
   const hit = ray.intersectObjects(meshes, false)[0];
   if (hit) joint.worldToLocal(point.copy(hit.point));
-  else point.z = boxes.max.z;
+  else point.clamp(boxes.min, boxes.max);
   const mount = handMount(joint, point.toArray());
+  mount.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), axis);
   return barrel(mount, 0, 0, -radius * 1.4, radius, radius * 2.15);
 }
 function rifle(mount, kind) {
@@ -131,13 +130,18 @@ export function fitEquipment(id, model) {
   if (rifleTypes[id]) {
     const fitted = rifle(grip, rifleTypes[id]);
     gun = fitted.body;
+    gun.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), hand.position.clone().normalize());
     ports = [fitted.exit];
   } else if (id === 'titus') {
     ports = [0.22, 0.78].map((x) => insetPort(j.head, x, 0.7, 0.043));
   } else if (id === 'bawoo' || id === 'arios') {
-    ports = [j.fArmR, j.fArmL].map((arm, i) => insetPort(arm, i ? 0.68 : 0.32, 0.28, id === 'arios' ? 0.047 : 0.063));
+    ports = [j.fArmR, j.fArmL].map((arm, i) =>
+      insetPort(arm, i ? 0.68 : 0.32, 0.28, id === 'arios' ? 0.047 : 0.063, (i ? j.handL : hand).position.clone().normalize())
+    );
   } else if (id === 'qubeley') {
-    ports = [j.hand, j.handL].map((p, i) => insetPort(p, i ? 0.51 : 0.49, 0.31, 0.052));
+    ports = [j.hand, j.handL].map((p, i) =>
+      insetPort(p, i ? 0.51 : 0.49, 0.31, 0.052, p.position.clone().normalize())
+    );
   }
   const leftMelee = ['dom', 'rick-dom', 'banshee'].includes(id);
   const heldLeft = j.handL;
@@ -164,10 +168,11 @@ export function fitEquipment(id, model) {
     heat = rack;
     heat.visible = false;
   }
-  function equip(state) {
-    const cutting = !!state.melee && !state.guard && !state.intro;
+  const poseArms = bindArmPoses(id, j, ports);
+  function equip(state, dt) {
+    const cutting = !!state.melee && !state.unarmed && !state.guard && !state.intro;
     if (blade) blade.visible = cutting;
-    if (gun) gun.visible = !cutting;
+    if (gun) gun.visible = !cutting && !state.unarmed;
     if (heat) {
       heat.visible = cutting;
       stowed.visible = !cutting;
@@ -181,27 +186,7 @@ export function fitEquipment(id, model) {
         limb.right.quaternion.copy(limb.r);
       }
     }
+    poseArms(state, dt);
   }
-  const mounts = ports.map((port) => {
-    for (let p = port; p; p = p.parent) {
-      if (p === j.uArmR) return {upper: p, hand: j.hand};
-      if (p === j.uArmL) return {upper: p, hand: j.handL};
-    }
-    return null;
-  });
-  function aim(dir, weight, side = 0) {
-    const index = side % ports.length,
-      arm = mounts[index];
-    if (!arm || weight <= 0 || blade?.visible) return;
-    const {upper, hand} = arm,
-      port = ports[index];
-    if (port.name === 'shot-exit') port.getWorldDirection(scratch);
-    else scratch.copy(port.getWorldPosition(other)).sub(hand.getWorldPosition(other)).normalize();
-    rotation.setFromUnitVectors(scratch, other.copy(dir).normalize());
-    upper.parent.getWorldQuaternion(basis);
-    rotation.premultiply(undo.copy(basis).invert()).multiply(basis).multiply(upper.quaternion);
-    upper.quaternion.slerp(rotation, weight);
-    upper.updateWorldMatrix(false, true);
-  }
-  return {ports, gun, blade, equip, aim};
+  return {ports, gun, blade, equip};
 }

@@ -1,4 +1,5 @@
-import {archiveSpecials} from './archive-special-patterns.js';
+import {controlMode, moveRow} from './guide-ui.js';
+import {suitInfo} from './roster.js';
 import {HUD as SideSevenHUD} from 'dwg-original/src/ui/hud.js?native';
 import {drawOperationZone, showOperationBearing} from './operation-navigation.js';
 export * from 'dwg-original/src/ui/hud.js?native';
@@ -13,6 +14,7 @@ function diamond(ctx, x, z, size) {
   ctx.fill();
 }
 
+const guideAlias = {JA:'JA2',JA2:'JA',CS:'C1',C1R:'C1',C1L:'C1',SPC:'SP',DAF:'DA'};
 const triStars = new Map([['gaia','가이아'], ['mash','매시'], ['ortega','오르테가']]);
 
 function createTriStarPanel(objective) {
@@ -41,17 +43,149 @@ function createTriStarPanel(objective) {
 }
 
 export class HUD extends SideSevenHUD {
+  constructor(game) {
+    super(game);
+    // Keep a saved C preference, but start with an unobstructed battlefield.
+    try { this.guideOn=localStorage.getItem('gmusou.guide')==='1'; }
+    catch { this.guideOn=false; }
+    this.guideButton();
+    window.addEventListener('keydown',event=>{
+      if(!this.guideOn || !this.guideList || !['play','guest'].includes(game.mode) ||
+         !document.getElementById('pause').classList.contains('hidden'))return;
+      if(event.code==='PageDown'||event.code==='PageUp'){
+        event.preventDefault();
+        this.guideList.scrollTop+=(event.code==='PageDown'?1:-1)*this.guideList.clientHeight*.85;
+      }
+    });
+  }
+
+  guideButton(){
+    this.el.guideBtn.textContent='전투 중 콤보 표시'+(this.game.isTouch?'':' · C')+(this.guideOn?' 켜짐':' 꺼짐');
+    this.el.guideBtn.setAttribute('aria-pressed',String(this.guideOn));
+  }
+
+  toggleGuide(){
+    super.toggleGuide();
+    this.guideButton();
+  }
+
+  buildGuide(info){
+    const title=document.createElement('div');
+    title.className='gd-head';
+    title.textContent=this.game.isTouch?'콤보':'콤보 · C     PgUp / PgDn';
+    this.guideMode=controlMode(this.game);
+    this.guideList=document.createElement('div');
+    this.guideList.className='gd-list';
+    // A swipe on the optional guide scrolls the list instead of steering.
+    if(this.game.isTouch)this.guideList.onpointerdown=event=>event.stopPropagation();
+    this.el.guide.replaceChildren(title,this.guideList);
+    this.guideRows.clear();
+    for(const data of info.guide){
+      const row=moveRow(data,this.guideMode);
+      this.guideRows.set(data[2],row);
+      this.guideList.append(row);
+    }
+    this.guideFor=info.id;
+    this.guideState='';
+    this.guideActive=null;
+  }
+
+  updateGuide(hero){
+    // A held SP chooses its branch after the cut-in has started.
+    if(hero.state==='musou' && hero.spKind!==this.cutinKind && !this.el.cutin.classList.contains('hidden'))
+      this.specialTitle(hero);
+    const el=this.el.guide;
+    const info=this.guideOn && hero.suit && suitInfo(hero.suit.id);
+    el.classList.toggle('hidden',!info?.guide);
+    if(!info?.guide)return;
+    el.classList.toggle('ducked',!this.el.dialogue.classList.contains('hidden'));
+    if(this.guideFor!==info.id || this.guideMode!==controlMode(this.game))this.buildGuide(info);
+
+    const rows=this.guideRows;
+    // Keep charged SP, second air strikes and K follow-ups on their own rows.
+    const attack=hero.state==='attack';
+    let name=attack?hero.moveName:'';
+    if(hero.state==='musou'){
+      name=hero.spKind==='air'||hero.moveName?.startsWith('SPA')?'SPA':
+        hero.spKind==='charge'||hero.moveName?.startsWith('SPC')?'SPC':'SP';
+    }
+    let hits=0;
+    let nextName=attack?hero.move?.charge:'';
+    if(/^N\d+$/.test(name)){
+      hits=Number(name.slice(1))+Number(hero.buffer==='attack'&&!!hero.move?.next);
+      name='N';
+    }else if(!name && info.id==='guntank' && (hero.cool>0 || hero.combo)){
+      // The tank schedules rounds without entering a named attack clip.
+      name=hero.guideMove;
+      if(name==='N'){
+        hits=hero.guideHits;
+        if(hero.combo)nextName=hero.combo>=2?'C3':'C1';
+      }
+    }else if(name==='JA' && hero.airAttacks===1){
+      hits=2;
+    }
+    if(!rows.has(name))name=guideAlias[name]||'';
+    const current=rows.get(name);
+    const next=nextName!==name && rows.get(nextName);
+    const queued=attack && hero.buffer==='charge';
+    const state=[name,nextName,hits,queued,hero.guideHits,hero.moveName].join('|');
+    if(state===this.guideState)return;
+    this.guideState=state;
+    el.classList.toggle('busy',!!current);
+    // Rows can list two valid inputs. Light the one the pilot used.
+    if(this.guideActive!==name){
+      this.guidePrevious=this.guideActive;
+      this.guideActive=name;
+    }
+    for(const row of rows.values()){
+      const active=row===current, following=row===next;
+      if(!active && !following && !row.matches('.on,.next'))continue;
+      row.classList.toggle('on',active);
+      row.classList.toggle('next',following);
+      const from=active?this.guidePrevious:name;
+      const lines=row.querySelectorAll('.gd-k');
+      let choice=0;
+      if(lines.length>1){
+        if(info.id==='guntank')choice=Number((following?hero.combo+1:hero.guideHits)>lines[0].childElementCount);
+        else if(row.dataset.move==='XJ')choice=Number(from==='N');
+        else if(row.dataset.move==='AX' && from==='JA2' && lines.length>2)choice=2;
+        else choice=Number(['JC','DC','DA'].includes(from));
+      }
+      lines.forEach((line,index)=>{
+        const keys=line.querySelectorAll('b');
+        const done=active?(hits||keys.length):keys.length-(queued?0:1);
+        keys.forEach((key,i)=>{
+          key.classList.toggle('done',index===choice && (active||following) && i<done);
+          key.classList.toggle('cur',index===choice && i===done-1 && (active||following&&queued));
+          key.classList.toggle('nx',index===choice && i===done && following && !queued);
+        });
+      });
+    }
+    if(current){
+      const list=this.guideList;
+      if(current.offsetTop<list.scrollTop || current.offsetTop+current.offsetHeight>list.scrollTop+list.clientHeight)
+        list.scrollTop=current.offsetTop-list.clientHeight*.35;
+    }
+  }
+
   setPilot(suitId) {
     super.setPilot(suitId);
     this.el.portrait.src = this.portraitFor(this.pilot);
   }
 
-  cutin(pilot) {
-    const unit=this.game.local?.suit;
-    const special=archiveSpecials[unit?.id];
+  specialTitle(hero) {
+    const entry=suitInfo(hero.suit.id);
+    this.cutinKind=hero.spKind;
+    const type=hero.spKind==='air'?'SPA':hero.spKind==='charge'?'SPC':'SP';
+    const label=entry.guide.find(row=>row[2]===type)?.[1];
     const title=this.el.cutin.querySelector('.cutin-en');
-    title.textContent=special?.name || 'SP 필살기';
-    title.classList.toggle('archive-special-title',!!special);
+    const name=label?.split(' · ')[0];
+    title.textContent=name && name.length<24 ? name : 'SP 필살기';
+    title.classList.add('archive-special-title');
+  }
+
+  cutin(pilot) {
+    this.specialTitle(this.game.local);
     super.cutin(pilot);
   }
 

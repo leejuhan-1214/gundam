@@ -2,6 +2,8 @@ import {SuitSelect as OriginalSelect} from 'dwg-original/src/ui/select.js?native
 import {hasArchiveAsset, waitForArchiveRig} from './archive-rig.js';
 import {archiveUnits} from './archive-index.js';
 import {unitSprite} from './insignia.js';
+import {suitInfo} from './roster.js';
+import {MoveBook, controlMode} from './guide-ui.js';
 export * from 'dwg-original/src/ui/select.js?native';
 
 const pageSize=6;
@@ -71,14 +73,45 @@ export class SuitSelect extends OriginalSelect {
     });
     this.loadState=document.createElement('span');this.loadState.className='archive-load';
     this.loadState.setAttribute('role','status');
-    document.getElementById('sel-go').after(this.loadState);
+    this.book=new MoveBook(game);
+    const moves=this.moveButton=pageButton('전체 콤보',()=>this.book.open(this.roster[this.idx]),'전체 콤보와 필살기 보기');
+    moves.id='sel-guide';
+    moves.addEventListener('keydown',event=>{
+      if(event.code==='Enter'||event.code==='Space')event.stopPropagation();
+    });
+    document.getElementById('sel-go').after(moves,this.loadState);
+    const pause=document.getElementById('pause');
+    const list=pageButton('전체 콤보와 필살기',()=>this.book.open(suitInfo(game.local.suit.id)),'현재 기체의 전체 콤보와 필살기');
+    list.id='pause-guide';
+    document.getElementById('guide-btn').before(list);
+    // A co-op host can end the mission while a guest is still reading.
+    new MutationObserver(()=>{
+      if(pause.classList.contains('hidden') && !this.open)this.book.dialog.close();
+    }).observe(pause,{attributes:true,attributeFilter:['class']});
   }
   rotateBy(delta){
     this.orbitAngle=((this.orbitAngle??this.game.titleT*.12)+delta)%(2*Math.PI);
     const degrees=Math.round(this.orbitAngle*180/Math.PI+360)%360;
     this.orbit.setAttribute('aria-valuenow',String(degrees));
   }
+  key(code){
+    if(code==='KeyC')this.moveButton.click();
+    else super.key(code);
+  }
   pad(act, mx, dt){
+    const mode=controlMode(this.game);
+    if(this.moveButton.dataset.mode!==mode){
+      this.moveButton.dataset.mode=mode;
+      this.moveButton.textContent=mode==='touch'?'전체 콤보':mode==='pad'?'전체 콤보 · Y':'전체 콤보 · C';
+    }
+    if(this.book.dialog.open){
+      if(mode==='pad'){
+        this.book.body.scrollTop-=this.game.input.move.y*dt*540;
+        if(act.dodge||act.charge)this.book.dialog.close();
+      }
+      return;
+    }
+    if(mode==='pad' && act.charge){this.moveButton.click();return;}
     super.pad(act,mx,dt);
     if(this.orbitAngle!=null && this.open) this.game.titleT=this.orbitAngle/.12-dt;
   }
@@ -179,5 +212,5 @@ export class SuitSelect extends OriginalSelect {
       this.pending=null;this.loadState.textContent='기체를 불러오지 못했습니다. 출격을 눌러 다시 시도하세요.';
     });
   }
-  hide(){this.pending=null;this.loadState.textContent='';super.hide();}
+  hide(){this.book.dialog.close();this.pending=null;this.loadState.textContent='';super.hide();}
 }

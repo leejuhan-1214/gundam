@@ -212,7 +212,12 @@ export function archiveEntry(unit) {
     spColor:unit.tint,spAura:unit.tint,spDome:unit.tint,spAirY:4.8,spAirReach:7.5,
     debris:[0x424b57,0xa5b0b9,unit.tint],
   };
-  const guide=[...profile.attackGuide,['S',special.name,'SP'],['U S',aerialSpecials[unit.id].name,'SPA']];
+  const aerial=aerialSpecials[unit.id];
+  const guide=[...profile.attackGuide,
+    ['S',special.name+' · '+special.description,'SP'],
+    ['S 길게',special.name+' 충전 · SP를 더 쓰면 위력 증가','SPC'],
+    ['U S',aerial.name+' · '+aerial.description,'SPA'],
+  ];
   return {
     id:unit.id,cls:class extends ArchiveHero{constructor(game){super(game,cfg);}},cfg,
     archive:unit,pilot:unit.pilot,pilotName:unit.pilotName,pilotJp:unit.pilotName,

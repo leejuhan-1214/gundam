@@ -99,6 +99,11 @@ function fitDisplay(game) {
 
 async function start() {
   const url = new URL(location.href);
+  if(url.searchParams.has('combos')){
+    document.querySelector('#boot-message p').textContent='기체별 콤보 불러오는 중…';
+    const {showGuidePage}=await import('./guide-page.js');
+    return showGuidePage();
+  }
   if(url.searchParams.get('mode')==='front'){
     url.searchParams.delete('mode');url.searchParams.delete('room');url.searchParams.delete('localnet');
     history.replaceState(history.state,'',url.href);

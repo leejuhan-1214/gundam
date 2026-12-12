@@ -137,29 +137,6 @@ async function fieldCast(id) {
   body.traverse((node) => {
     bone[node.name] = node;
   });
-  const swings = body.animations
-    .filter((clip) => clip.name.startsWith('frontAttack'))
-    .map((clip) => ({
-      duration: clip.duration,
-      curves: clip.tracks.flatMap((track) => {
-        const binding = T.PropertyBinding.parseTrackName(track.name),
-          node = bone[binding.nodeName];
-        return node && ['quaternion', 'position'].includes(binding.propertyName)
-          ? [
-              {
-                target: node[binding.propertyName],
-                sample: track.createInterpolant(),
-                rotation: binding.propertyName === 'quaternion',
-              },
-            ]
-          : [];
-      }),
-    }));
-  const translations = new Map();
-  for (const clip of swings)
-    for (const curve of clip.curves) if (!curve.rotation) translations.set(curve.target, curve.target.clone());
-  const rotSample = new T.Quaternion(),
-    posSample = new T.Vector3();
   const ports = castPorts[id],
     emitters = [bone.frontMuzzle, bone.frontMuzzle2].filter(Boolean);
   if (ports) {
@@ -179,24 +156,11 @@ async function fieldCast(id) {
       if (emitters.length) return emitters[side % emitters.length].getWorldPosition(out);
       return (bone.frontImpact || bone.hand).getWorldPosition(out);
     },
-    mechanisms() {
-      for (const [position, rest] of translations) position.copy(rest);
-    },
     equipment(dt, a) {
       heldAim = a.aiming || a.shot > 0.03 ? 0.46 : Math.max(0, heldAim - dt);
       if (bone.frontCannonR) {
         for (const cannon of [bone.frontCannonR, bone.frontCannonL])
           cannon.rotation.x = soft(cannon.rotation.x, heldAim || a.volley ? 0.57 : 0, dt);
-      }
-      if (swings.length && a.swing > 0) {
-        const clip = swings[a.combo % swings.length],
-          t = Math.max(0, Math.min(1, a.progress));
-        const weight = Math.min(1, t * 10, (1 - t) * 8);
-        for (const curve of clip.curves) {
-          const values = curve.sample.evaluate(t * clip.duration);
-          if (curve.rotation) curve.target.slerp(rotSample.fromArray(values).normalize(), weight);
-          else curve.target.lerp(posSample.fromArray(values), weight);
-        }
       }
     },
   };
@@ -281,15 +245,7 @@ export async function pilotModel(id) {
     model.mechanisms?.(dt, state);
     animate(dt, actor);
     model.equipment?.(dt, state);
-    gear.equip(state);
-    if (id !== 'char-zaku' && state.aiming && !state.melee && !state.intro) {
-      const dir = v.set(
-        Math.sin(state.aimYaw) * Math.cos(state.pitch),
-        Math.sin(state.pitch),
-        Math.cos(state.aimYaw) * Math.cos(state.pitch)
-      );
-      gear.aim(dir, Math.max(actor.gunW || 0, state.shot > 0 ? 1 : 0.65), actor.shotSide);
-    }
+    gear.equip(state, dt);
   };
   return model;
 }

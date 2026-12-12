@@ -3,7 +3,7 @@ import {Clip} from 'dwg-original/src/core/rig.js';
 const airborne={thighR:[-.87,0,-.13],shinR:[1.24,0,0],thighL:[-.32,0,.12],shinL:[.80,0,0]};
 const followUps={
   gm:{
-    label:'공중 내려베기 · J 추가로 실드를 세우고 사벨 올려베기',
+    label:'공중 베기나 사격 후 실드를 세우고 사벨로 올려벤다',
     frames:[
       {...airborne,uArmL:[-.78,.15,.35],fArmL:[-1.31,0,0],uArmR:[-.49,.21,-.33],fArmR:[-.41,0,0],torso:[.26,-.63,.12],roll:.18},
       {...airborne,uArmL:[-1.08,-.18,.24],fArmL:[-.85,0,0],uArmR:[-2.12,.14,-.72],fArmR:[-.22,0,0],hand:[.58,0,0],torso:[-.12,.48,-.05],roll:-.25},
@@ -11,7 +11,7 @@ const followUps={
     hit:{range:4.3,arc:128,up:5},cue:'rise',
   },
   guncannon:{
-    label:'공중 왼손 펀치 · J 추가로 오른발 뻗어차기',
+    label:'공중 펀치나 포격 후 오른발을 뻗어 찬다',
     frames:[
       {...airborne,thighR:[-1.44,-.20,-.18],shinR:[1.58,0,0],torso:[-.12,.48,.13],uArmL:[-.52,0,.50],fArmL:[-1.18,0,0]},
       {...airborne,thighR:[-1.55,-.22,-.29],shinR:[.10,0,0],torso:[-.31,-.49,-.13],roll:.20,uArmL:[-.36,0,.98],uArmR:[.10,0,-.68]},
@@ -19,7 +19,7 @@ const followUps={
     hit:{range:4.5,arc:117,up:2.4,kb:6},cue:'rush',tr:[],
   },
   ball:{
-    label:'공중 앞구르기 · J 추가로 몸통 옆회전과 양쪽 작업 팔 쓸기',
+    label:'앞구르기나 포격 후 옆으로 회전하며 양팔로 쓸어낸다',
     frames:[
       {torso:[-.28,.24,.66],uArmR:[-.94,.44,-.71],fArmR:[-.48,0,0],uArmL:[-.96,-.28,.74],fArmL:[-.46,0,0]},
       {torso:[.27,-.33,3.20],uArmR:[-1.62,.11,-.43],fArmR:[-.18,0,0],uArmL:[-1.62,-.11,.43],fArmL:[-.18,0,0]},

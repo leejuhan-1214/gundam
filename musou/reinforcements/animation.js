@@ -239,3 +239,102 @@ export function bindMotion(root, joints, hover, bounds) {
     for (const leg of feet) solve(leg, weight);
   };
 }
+
+// Calibrate in the imported arm's rest frame. A finger gun, a rifle and a
+// forearm port have different axes. Both barrels on one hand share a single
+// sight line, and paired arms stay raised when alternating fire.
+const front = new Vector3(0, 0, 1);
+function fittedArm(joints, side, ports) {
+  const upper = joints['uArm' + side],
+    lower = joints['fArm' + side],
+    hand = side === 'R' ? joints.hand : joints.handL;
+  const bones = [upper, lower, hand];
+  const rest = bones.map((n) => n.quaternion.clone());
+  const down = lower.position.clone().normalize();
+  const bend = front.clone().addScaledVector(down, -down.z).normalize();
+  const across = vec().crossVectors(down, bend).normalize();
+  const fore = hand.position.clone().normalize();
+  const arm = {upper, lower, hand, bones, rest, down, bend, across, fore, previous: rest.map((q) => q.clone())};
+  const bore = vec();
+  let attached;
+  for (const port of ports) {
+    let mount = port;
+    while (mount && mount !== hand && mount !== lower) mount = mount.parent;
+    if (!mount) continue;
+    attached = mount;
+    if (port.name === 'shot-exit' || port.name === 'Muzzle') bore.add(port.getWorldDirection(vec()));
+    else bore.add(port.getWorldPosition(vec()).sub(mount.getWorldPosition(vec())).normalize());
+  }
+  if (!attached) return arm;
+
+  // Keep the elbow outside the chest, slightly below the line of sight.
+  // Solve the elbow and wrist once, then turn the entire chain in torso space.
+  const out = side === 'R' ? -1 : 1;
+  const shoulder = quat().setFromUnitVectors(down, vec().set(out * 0.18, -0.54, 0.83).normalize());
+  const elbow = quat().setFromUnitVectors(fore.clone().applyQuaternion(rest[1]), front);
+  const align = quat().setFromUnitVectors(bore.normalize(), front);
+  // A low-slung launcher can be at a steeper angle than the palm. Share
+  // that offset with the elbow rather than folding the wrist backwards.
+  const difference = elbow.angleTo(align);
+  if (attached === lower) elbow.copy(align);
+  else if (difference > 0.45) elbow.slerp(align, 1 - 0.45 / difference);
+  elbow.multiply(rest[1]);
+  const wrist = attached === hand
+    ? elbow.clone().invert().multiply(align).multiply(rest[1]).multiply(rest[2])
+    : rest[2];
+  arm.aim = [shoulder, shoulder.clone().invert().multiply(elbow), wrist];
+  return arm;
+}
+
+export function bindArmPoses(id, joints, ports) {
+  const arms = ['R', 'L'].map((side) => fittedArm(joints, side, ports));
+  const angles = new Euler(), turn = quat(), hinge = quat(), direction = vec(), target = vec();
+  let ready = false;
+  return (state, dt) => {
+    const steady = state.moving || state.aiming;
+    if (state.aiming) {
+      const yaw = state.aimYaw, pitch = state.pitch;
+      direction.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      direction.applyQuaternion(joints.torso.getWorldQuaternion(turn).invert());
+      turn.setFromEuler(angles.set(
+        -Math.asin(clamp(direction.y, -0.94, 0.94)) - state.shot * 0.2,
+        clamp(Math.atan2(direction.x, direction.z), -1.15, 1.15),
+        0, 'YXZ'
+      ));
+    }
+    for (const arm of arms) {
+      const {bones, rest, previous, aim, down, fore, bend, across} = arm;
+      if (state.aiming && aim && id !== 'char-zaku') {
+        arm.upper.quaternion.copy(turn).multiply(aim[0]);
+        arm.lower.quaternion.copy(aim[1]);
+        arm.hand.quaternion.copy(aim[2]);
+      } else if (!state.intro && !state.guard) {
+        // Project the retargeted elbow onto its forward hinge. Some casts
+        // stand with straight arms, others already have a pronounced bend.
+        direction.copy(fore).applyQuaternion(arm.lower.quaternion);
+        const flex = clamp(Math.atan2(direction.dot(bend), direction.dot(down)), 0.08, 2.1);
+        target.copy(down).multiplyScalar(Math.cos(flex))
+          .addScaledVector(bend, Math.sin(flex))
+          .addScaledVector(across, clamp(direction.dot(across), -0.27, 0.27)).normalize();
+        arm.lower.quaternion.premultiply(hinge.setFromUnitVectors(direction, target));
+        const wrist = arm.hand.quaternion;
+        const limit = steady ? 0.48 : 1.15;
+        if (wrist.angleTo(rest[2]) > limit) wrist.slerp(rest[2], 1 - limit / wrist.angleTo(rest[2]));
+      }
+      // Keep all three joints on the same clock, including the handoff
+      // from a firing stance to a faster melee stroke.
+      let blend = 1;
+      if (ready && !state.intro && dt > 0) {
+        let largest = 0;
+        for (let i = 0; i < bones.length; i++) largest = Math.max(largest, previous[i].angleTo(bones[i].quaternion));
+        if (largest > 0) blend = steady ? Math.min(dt * 17 / largest, 1 - Math.exp(-49 * dt)) : Math.min(dt * 28 / largest, 1);
+      }
+      for (let i = 0; i < bones.length; i++) {
+        const q = bones[i].quaternion;
+        if (blend < 1) q.slerp(previous[i], 1 - blend);
+        previous[i].copy(q);
+      }
+    }
+    ready = !state.intro;
+  };
+}
