@@ -139,7 +139,7 @@ export function fitEquipment(id, model) {
   } else if (id === 'qubeley') {
     ports = [j.hand, j.handL].map((p, i) => insetPort(p, i ? 0.51 : 0.49, 0.31, 0.052));
   }
-  const leftMelee = ['char-zaku', 'dom', 'rick-dom', 'banshee'].includes(id);
+  const leftMelee = ['dom', 'rick-dom', 'banshee'].includes(id);
   const heldLeft = j.handL;
   const arms = leftMelee
     ? ['uArm', 'fArm', 'hand'].map((k) => {

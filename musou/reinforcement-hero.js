@@ -107,7 +107,8 @@ function pilotEntry(unit, donor) {
     }
     aimGun(shot = false) {
       super.aimGun(shot);
-      if (shot && this.externalModel && this.gunAim) this.externalModel.gear.aim(this.gunAim, 1, this.shotSide);
+      if (unit.id !== 'char-zaku' && shot && this.externalModel && this.gunAim)
+        this.externalModel.gear.aim(this.gunAim, 1, this.shotSide);
     }
     muzzle(out, side) {
       if (!this.externalModel || !out?.isVector3) return super.muzzle(out, side);
@@ -229,7 +230,7 @@ function pilotEntry(unit, donor) {
         melee =
           this.remoteMelee ??
           (inMove && (hasMeleeWeapon || (!gunPhase && (close || !!move?.hits?.length || !!move?.cuts?.length)))),
-        swing = melee;
+        swing = unit.id === 'char-zaku' ? inMove && (close || !!move?.hits?.length || !!move?.cuts?.length) : melee;
       this.firePulse = Math.max(0, (this.firePulse || 0) - dt);
       Object.assign(s, {
         vx: this.remoteVisualVelocity?.[0] ?? this.vel.x,

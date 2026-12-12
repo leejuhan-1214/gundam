@@ -282,7 +282,7 @@ export async function pilotModel(id) {
     animate(dt, actor);
     model.equipment?.(dt, state);
     gear.equip(state);
-    if (state.aiming && !state.melee && !state.intro) {
+    if (id !== 'char-zaku' && state.aiming && !state.melee && !state.intro) {
       const dir = v.set(
         Math.sin(state.aimYaw) * Math.cos(state.pitch),
         Math.sin(state.pitch),
