@@ -131,6 +131,10 @@ function pilotEntry(unit, donor) {
       this.moves = cfg.moves;
       this.suit = {...this.suit, ...cfg, combatId: donor.id, pilot: donor.pilot, hover: hoverSuits.has(unit.id)};
       this.rig.body.visible = false;
+      // The donor's skinned joint covers sit beside its body at the root.
+      // They follow the hidden skeleton and float outside the replacement.
+      const donorFrame = this.rig.root.getObjectByName('articulated-joint-frame');
+      if (donorFrame) donorFrame.visible = false;
       // World-space trails and afterimages from the invisible donor do not
       // share the imported hand's transforms. Drop only those render objects.
       const trails = [this.trail, ...Object.values(this.trails || {})].filter(Boolean);
@@ -313,6 +317,7 @@ function pilotEntry(unit, donor) {
       this.remoteAim = s.ra;
       if (this.vulcan) this.vulcan.replay(s.vulcan || [], 0);
       this.remoteVisualVelocity = s.rv;
+      this.motionDrop = s.md ?? 0;
       this.firePulse = s.rs || 0;
       this.moveT = s.moveTime || 0;
       this.move = this.moves[s.mv] || null;
@@ -326,6 +331,7 @@ function pilotEntry(unit, donor) {
       if (this.vulcan?.rounds.length) s.vulcan = this.vulcan.snapshot();
       s.moveTime = this.moveT;
       s.rv = [this.vel.x, this.vel.z];
+      if (this.motionDrop) s.md = this.motionDrop;
       return s;
     }
   }

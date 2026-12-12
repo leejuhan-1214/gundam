@@ -1,7 +1,9 @@
 // Ground startup on the original player rigs. The host's collision body stays at
 // the spawn. Only the articulated model settles onto its back, knee and boot.
 import * as T from 'three';
-import {RY} from 'dwg-original/src/core/rig.js';
+import {P, RY, makePose} from 'dwg-original/src/core/rig.js';
+import {ActionMotion, limitJointTurns} from './action-motion.js';
+import {vehicleMotion} from './vehicle-motion.js';
 import {sampleSortiePose, sortiePoseTime, SORTIE_DURATION} from './sortie-pose.js';
 import {poseGuard, showGuard, blocksHit} from './shield-guard.js';
 import {floorHeight, poseBoots} from './footing.js';
@@ -222,10 +224,11 @@ export function withGroundSortie(Base) {
     constructor(...args) {
       super(...args);
       if(this.rig.boots.length) this.rig.poseGroundFeet=()=>poseBoots(
-        this.rig,this.state==='move',this.footDt??0,this.footDeck??0,this.state==='intro');
+        this.rig,this.state==='move',this.footDt??0,this.footDeck??0,this.state==='intro',this.suit.id!=='char-zaku');
     }
 
     deployOnGround(x,z) {
+      this.resetMotion();
       releaseSortie(this);
       if (this.sortieBerth) this.sortieBerth.group.visible=false;
       this.pos.set(x,0,z);
@@ -253,6 +256,7 @@ export function withGroundSortie(Base) {
     }
 
     startIntro(x=0,z=-16) {
+      this.resetMotion();
       if(this.shieldGuard?.shield)this.shieldGuard.shield.visible=false;
       if (this.game.war?.chapter) {
         this.deployOnGround(x,z);
@@ -293,11 +297,48 @@ export function withGroundSortie(Base) {
       groundVisual(this,this.stateT);
     }
 
+    resetMotion() {
+      this.renderPose = this.actionMotion = this.fieldStride = null;
+      this.motionDrop = 0;
+    }
+
     applyVisuals(dt) {
       this.footDt=dt;
       this.footDeck=this.sortieLift;
       if (this.state==='intro') return this.poseSortie(dt);
-      super.applyVisuals(dt);
+      const id = this.suit.id;
+      if (id === 'char-zaku' || this.state === 'down' || this.state === 'dead' || this.state === 'off') {
+        this.resetMotion();
+        super.applyVisuals(dt);
+      } else {
+        // The tracked vehicle computes its suspension inside applyVisuals.
+        if (tank) super.applyVisuals(dt);
+        const base = this.pose, drawn = this.sparePose ?? makePose();
+        drawn.set(base);
+        if (tank || id === 'ball') {
+          if (this.state !== 'braced') vehicleMotion(this, dt, drawn);
+        } else {
+          this.actionMotion ??= new ActionMotion(this);
+          this.actionMotion.sample(this,dt,drawn);
+        }
+        limitJointTurns(this,drawn,this.renderPose,dt);
+        this.sparePose = this.renderPose;
+        this.renderPose = drawn;
+        if (tank) {
+          this.rig.applyPose(drawn);
+        } else {
+          // The aim solver, trails and equipment all see the same joints.
+          // Keep the accents out of the next clip's blend source.
+          const twist = this.twist;
+          this.pose = drawn;
+          try {
+            super.applyVisuals(dt);
+            base[P.torso*3+1] += this.twist - twist;
+          } finally {
+            this.pose = base;
+          }
+        }
+      }
       showGuard(this);
       if (this.sortieLift) {
         if (this.state!=='move' || Math.hypot(this.vel.x,this.vel.z)>.04) {
@@ -389,12 +430,15 @@ export function withGroundSortie(Base) {
 
     takeHit(damage,x,z,heavy,kind) {
       if (this.state==='intro') return false;
-      if (blocksHit(this,x,z)) return super.takeHit(damage*.6,x,z,false,'bullet');
-      return super.takeHit(damage,x,z,heavy,kind);
+      const blocked = blocksHit(this,x,z);
+      const hit = blocked ? super.takeHit(damage*.6,x,z,false,'bullet') : super.takeHit(damage,x,z,heavy,kind);
+      if (hit) this.actionMotion?.impact(this,x,z,blocked ? .56 : kind==='bullet' ? .42 : 1);
+      return hit;
     }
 
     netState() {
       const net=super.netState();
+      if (this.renderPose && this.state!=='intro') net.pose=Array.from(this.renderPose);
       const deck=this.sortieBerth?.group;
       if (deck?.visible) net.bay=[deck.position.x,deck.position.z,deck.rotation.y];
       if (this.state==='intro') net.rise=this.stateT;
@@ -403,6 +447,7 @@ export function withGroundSortie(Base) {
     }
 
     applyNet(s,dt) {
+      this.renderPose=null;
       this.footDt=dt;
       this.footDeck=s.standLift;
       const wasRising=this.state==='intro';

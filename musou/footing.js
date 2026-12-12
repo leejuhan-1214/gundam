@@ -18,14 +18,16 @@ export function soleDepth(def) {
   return -shoe.boundingBox.min.y;
 }
 
-export function poseBoots(rig, walking, dt, deckLift = 0, reset = false) {
+export function poseBoots(rig, walking, dt, deckLift = 0, reset = false, easeStep = false) {
   let lowest = Infinity;
   for (const foot of rig.boots) {
     if (walking) {
       foot.getWorldPosition(ankle);
       const clearance = ankle.y - rig.root.position.y - rig.soleDepth;
       lowest = Math.min(lowest, clearance);
-      foot.quaternion.copy(levelRotation(foot.parent.getWorldQuaternion(rotation), clearance));
+      const level = levelRotation(foot.parent.getWorldQuaternion(rotation), clearance);
+      if (easeStep && dt > 0) foot.quaternion.rotateTowards(level, 17 * dt);
+      else foot.quaternion.copy(level);
     } else if (reset) {
       foot.quaternion.identity();
     } else {

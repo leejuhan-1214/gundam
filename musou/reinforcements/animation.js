@@ -66,6 +66,7 @@ export function bindMotion(root, joints, hover, bounds) {
       start: vec(),
       target: vec(),
       planted: false,
+      joints: [thigh, shin, foot].map(node => ({node, last: node.quaternion.clone()})),
     });
   }
   const length = feet.length ? (feet[0].length + feet[1].length) * 0.5 : 1;
@@ -90,7 +91,9 @@ export function bindMotion(root, joints, hover, bounds) {
     turn = 0,
     speed = 0;
   let drift = 0,
-    pitch = 0;
+    pitch = 0, drive = 0, lateral = 0, settling = 0, support = 0;
+  const travelDir = vec(), offset = vec();
+  const cycle = {phase: 0, weight: 0};
 
   function calibrate(actor) {
     const donorBind = new Map();
@@ -112,7 +115,7 @@ export function bindMotion(root, joints, hover, bounds) {
     initialized = true;
   }
 
-  function solve(leg, blend) {
+  function solve(leg) {
     const {thigh, shin, foot, upper, lower, lt, ls} = leg;
     local.copy(leg.target);
     thigh.parent.worldToLocal(local).sub(thigh.position);
@@ -125,16 +128,16 @@ export function bindMotion(root, joints, hover, bounds) {
       .multiplyScalar(along)
       .addScaledVector(forward, Math.sqrt(Math.max(0, lt * lt - along * along)));
     q.setFromUnitVectors(wanted.copy(upper).normalize(), upperDir.copy(knee).normalize());
-    thigh.quaternion.slerp(q, blend);
+    thigh.quaternion.copy(q);
     wanted.copy(dir).multiplyScalar(d).sub(knee).applyQuaternion(q.copy(thigh.quaternion).invert()).normalize();
     q.setFromUnitVectors(local.copy(lower).normalize(), wanted);
-    shin.quaternion.slerp(q, blend);
+    shin.quaternion.copy(q);
     foot.parent.getWorldQuaternion(parent).invert();
     q.copy(parent).multiply(worldYaw).multiply(leg.soleRotation);
-    foot.quaternion.slerp(q, blend);
+    foot.quaternion.copy(q);
   }
 
-  return function animate(dt, actor) {
+  function pose(dt, actor) {
     if (!initialized) calibrate(actor);
     const intro = actor.state === 'intro',
       walking = actor.state === 'move' && actor.pos.y < 0.08;
@@ -150,6 +153,8 @@ export function bindMotion(root, joints, hover, bounds) {
     prevZ = z;
     prevYaw = yaw;
     if (teleport || intro) {
+      settling = drive = lateral = support = 0;
+      travelDir.set(0, 0, 0);
       phase = speed = weight = turn = 0;
       feet.forEach((f) => {
         f.planted = false;
@@ -173,70 +178,119 @@ export function bindMotion(root, joints, hover, bounds) {
     }
     if (intro) return;
 
-    if (hover) {
-      const side = dt && !teleport ? (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / dt : 0;
-      drift = damp(drift, clamp(-side * 0.024 - turn * 0.04, -0.24, 0.24), 8, dt);
-      pitch = damp(pitch, clamp(speed * 0.009, 0, 0.12), 8, dt);
-      if (walking) {
-        hips.quaternion.copy(parts[0].rest);
-        for (const {name, node, rest} of parts) if (/^(thigh|shin|foot)/.test(name)) node.quaternion.copy(rest);
+    const hipOffset = (actor.renderPose ?? actor.pose)[RY] - actor.stance[RY];
+    if (!walking || !feet.length) {
+      if (!hover) hips.position.y += hipOffset / mountScale;
+      else {
+        hips.rotateZ(drift = damp(drift, 0, 8, dt));
+        hips.rotateX(pitch = damp(pitch, 0, 8, dt));
       }
+      weight = support = 0;
+      for (const leg of feet) leg.planted = false;
+      return;
+    }
+
+    const pace = clamp(speed / actor.run, 0, 1);
+    const compression = clamp(actor.motionDrop || 0, 0, 0.16);
+    // The render pose includes the landing dip; remove it from the donor's
+    // crouch before limiting that crouch to the imported leg length.
+    const rise = clamp(hipOffset + compression, -0.025, 0.025);
+    const active = speed > 0.16 || Math.abs(turn) > 0.3;
+    weight = damp(weight, active ? 1 : 0, active ? 18 : 14, dt);
+    if (weight < 0.003) weight = 0;
+    worldYaw.setFromAxisAngle(up, yaw);
+    const acceleration = clamp((travel - speed) / 4, -1, 1);
+    if (hover) {
+      const forwardSpeed = dt && !teleport ? (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / dt : 0;
+      const sideSpeed = dt && !teleport ? (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / dt : 0;
+      drive = damp(drive, clamp(forwardSpeed / actor.run, -1, 1), 10, dt);
+      lateral = damp(lateral, clamp(sideSpeed / actor.run, -1, 1), 10, dt);
+      drift = damp(drift, clamp(-lateral * 0.16 - turn * 0.04, -0.22, 0.22), 9, dt);
+      pitch = damp(pitch, drive * 0.09 + acceleration * 0.14, 10, dt);
+      hips.quaternion.copy(parts[0].rest);
       hips.rotateZ(drift);
       hips.rotateX(pitch);
-      return;
     }
-    // A walking donor has already crouched for its own leg length. Set the
-    // height from the imported legs during weight transfer instead.
-    const hipOffset = actor.pose[RY] - actor.stance[RY];
-    hips.position.y += (walking ? clamp(hipOffset, -0.035, 0.035) : hipOffset) / mountScale;
-    if (!feet.length) return;
-    const stride = length * clamp(0.8 + speed * 0.027, 0.8, 1.23);
-    const active = walking && (speed > 0.16 || Math.abs(turn) > 0.3);
-    weight = damp(weight, active ? 1 : 0, active ? 19 : 14, dt);
-    if ((!walking && actor.pos.y > 0.1) || weight < 0.004) {
-      weight = 0;
-      for (const leg of feet) {
-        leg.planted = false;
-        leg.start.set(0, 0, 0);
-      }
-      return;
-    }
-    phase += (distance + Math.abs(twist) * length * 0.31) / (2 * stride);
-    worldYaw.setFromAxisAngle(up, yaw);
-    const duty = clamp(0.61 - speed * 0.009, 0.43, 0.61);
-    const lead = active && travel > 0.08 ? stride * duty : 0;
-    const vx = travel > 0.08 && distance ? dx / distance : 0,
-      vz = travel > 0.08 && distance ? dz / distance : 0;
+    const stride = length * (0.7 + 0.2 * pace);
+    if (!hover && !teleport) phase = (phase + (distance + Math.abs(twist) * length * 0.24) / (2 * stride)) % 1;
+    // A small settling motion after each heel strike keeps the weight over
+    // the planted foot without lowering the pelvis through the whole stride.
+    const dip = hover ? 0.04 * pace + 0.04 * Math.abs(acceleration)
+      : 0.016 * (1 + Math.cos(phase * Math.PI * 4 - 0.5)) * weight;
+    hips.position.y += (rise - compression - length * dip) / mountScale;
+    const duty = 0.6 - 0.1 * pace;
+    const lead = stride * duty * Math.min(1, speed / 3) * weight;
+    wanted.set(dx, 0, dz).normalize();
+    travelDir.lerp(wanted, 1 - Math.exp(-23 * dt));
     let drop = 0;
     for (const [i, leg] of feet.entries()) {
-      const f = (phase + i * 0.5) % 1,
-        stance = f < duty;
+      const f = (phase + i * 0.5) % 1;
+      const stance = f < duty;
       const floor = actor.rig.root.position.y;
       point.set(leg.rest.x, 0, leg.rest.z).applyQuaternion(worldYaw);
       point.x += x;
       point.z += z;
       point.y = floor + leg.clearance;
-      leg.target.copy(point);
-      if (active && stance) {
-        if (!leg.planted) leg.anchor.copy(point).addScaledVector(wanted.set(vx, 0, vz), lead * (1 - (2 * f) / duty));
-        leg.target.copy(leg.anchor);
+      if (hover) {
+        // The leading boot braces on braking while the other trails the turn.
+        const sign = i ? 1 : -1;
+        offset.set(sign * 0.07 * pace - lateral * 0.14, 0,
+          drive * (sign * 0.09 - 0.11) - pitch * 0.64 + sign * drift * 0.25);
+        leg.target.copy(point).addScaledVector(offset.applyQuaternion(worldYaw), leg.length);
+      } else if (weight && stance) {
+        if (!leg.planted) leg.anchor.copy(point).addScaledVector(travelDir, lead * (1 - 2 * f / duty));
+        leg.target.copy(leg.anchor).lerp(point, 1 - weight);
         leg.target.y = point.y;
         leg.start.copy(leg.target);
-      } else if (active) {
-        if (leg.planted || !leg.start.lengthSq()) leg.start.copy(leg.planted ? leg.anchor : point);
-        const u = (f - duty) / (1 - duty),
-          t = u * u * (3 - 2 * u);
-        leg.target.addScaledVector(wanted.set(vx, 0, vz), lead).lerp(leg.start, 1 - t);
-        leg.target.y = point.y + Math.sin(Math.PI * u) ** 2 * leg.length * clamp(0.065 + speed * 0.006, 0.065, 0.15);
-      } else leg.start.copy(point);
-      leg.planted = active && stance;
+      } else if (weight) {
+        if (!leg.start.lengthSq()) leg.start.copy(point);
+        const u = (f - duty) / (1 - duty), t = u * u * (3 - 2 * u);
+        leg.target.copy(point).addScaledVector(travelDir, lead).lerp(leg.start, (1 - t) * weight);
+        leg.target.y = point.y + Math.sin(Math.PI * u) ** 2 * leg.length * (0.055 + pace * 0.063) * weight;
+      } else {
+        leg.target.copy(point);
+        leg.start.copy(point);
+      }
+      leg.planted = !!weight && stance;
       const hip = leg.thigh.getWorldPosition(point);
-      const planar = Math.hypot(hip.x - leg.target.x, hip.z - leg.target.z);
-      const reach = leg.length * 0.995;
-      drop = Math.max(drop, hip.y - leg.target.y - Math.sqrt(Math.max(0, reach * reach - planar * planar)));
+      // A pivot can carry the planted ankle well beyond the hip. Release
+      // only the excess distance, preserving a soft knee and a forward pole.
+      offset.subVectors(leg.target, hip).setY(0).clampLength(0, leg.length * 0.54);
+      leg.target.x = hip.x + offset.x;
+      leg.target.z = hip.z + offset.z;
+      const reach = leg.length * 0.986;
+      drop = Math.max(drop, hip.y - leg.target.y - Math.sqrt(reach * reach - offset.lengthSq()));
     }
-    hips.position.y -= (Math.min(drop, length * 0.22) * weight) / mountScale;
-    for (const leg of feet) solve(leg, weight);
+    support = Math.max(Math.min(drop, length * 0.16), damp(support, 0, 12, dt));
+    hips.position.y -= support / mountScale;
+    for (const leg of feet) solve(leg);
+  }
+
+  return function animate(dt, actor) {
+    pose(dt, actor);
+    if (actor.suit.id === 'char-zaku') return;
+    const grounded = actor.state === 'move' && actor.pos.y < 0.08;
+    cycle.phase = phase * Math.PI * 2;
+    cycle.weight = hover || !grounded ? 0 : weight;
+    actor.fieldStride = cycle;
+    // Stop a donor/IK handoff from teleporting a knee on the first frame
+    // of takeoff or landing. Away from the ground the clip remains in charge.
+    const smooth = actor.state !== 'intro' && dt > 0 && (grounded || settling > 0);
+    settling = grounded ? 0.16 : Math.max(0, settling - dt);
+    if (smooth) {
+      for (const leg of feet) {
+        for (const {node, last} of leg.joints) {
+          const step = (node === leg.shin ? 20 : 16) * dt;
+          const angle = last.angleTo(node.quaternion);
+          if (angle > step) {
+            node.quaternion.slerp(last, 1 - step / angle);
+            // Release the limiter only when the leg has caught up to the clip.
+            settling = Math.max(settling, dt);
+          }
+        }
+      }
+    }
+    for (const leg of feet) for (const {node, last} of leg.joints) last.copy(node.quaternion);
   };
 }
 
